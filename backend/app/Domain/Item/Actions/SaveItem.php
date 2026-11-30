@@ -8,9 +8,11 @@ use App\Domain\Asset\Actions\AssetWorkflow;
 use App\Domain\Category\Models\Category;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Models\Item;
+use App\Support\ShortReference;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class SaveItem
@@ -22,17 +24,24 @@ final class SaveItem
     public function create(array $data, bool $awaitingFirstReceipt = false): Item
     {
         $data = Arr::only($data, self::EDITABLE);
+        $automaticSku = ! isset($data['sku']) || trim((string) $data['sku']) === '';
+        if ($automaticSku) {
+            $data['sku'] = 'SKU-'.Str::ulid();
+        }
         $data['is_active'] ??= true;
         $data['minimum_stock'] ??= '0';
         $this->assertStockLimits((string) $data['minimum_stock'], isset($data['maximum_stock']) ? (string) $data['maximum_stock'] : null);
 
         try {
-            return DB::transaction(function () use ($data, $awaitingFirstReceipt): Item {
+            return DB::transaction(function () use ($data, $awaitingFirstReceipt, $automaticSku): Item {
                 $this->assertActiveCategory((int) $data['category_id']);
 
                 $item = new Item($data);
                 $item->awaiting_first_receipt = $awaitingFirstReceipt;
                 $item->save();
+                if ($automaticSku) {
+                    ShortReference::assign($item, 'sku', 'SKU');
+                }
 
                 return $this->fullItem($item->getKey());
             }, attempts: 3);
@@ -50,6 +59,11 @@ final class SaveItem
             return DB::transaction(function () use ($item, $data): Item {
                 $locked = Item::query()->lockForUpdate()
                     ->findOrFail($item->getKey());
+                if (isset($data['unit']) && $data['unit'] !== $locked->unit) {
+                    if ($locked->unitIsLocked()) {
+                        throw ValidationException::withMessages(['unit' => ['Satuan tidak dapat diubah setelah barang memiliki saldo atau riwayat transaksi. Buat barang baru untuk satuan berbeda.']]);
+                    }
+                }
                 if (isset($data['item_type']) && $data['item_type'] !== $locked->item_type) {
                     if (DB::table('office_assets')->where('item_id', $locked->id)->exists()) {
                         throw ValidationException::withMessages(['item_type' => ['Barang yang telah memiliki identitas aset tidak dapat diubah jenisnya.']]);

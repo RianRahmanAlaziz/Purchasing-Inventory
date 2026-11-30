@@ -35,6 +35,7 @@ final class PurchaseOrderController extends Controller
         $filter = $request->validate([
             'status' => ['sometimes', Rule::in(['draft', 'pending_approval', 'approved', 'sent', 'received_by_supplier', 'rejected', 'cancelled'])],
             'supplier_id' => ['sometimes', 'integer', Rule::exists('suppliers', 'id')],
+            'without_goods_receipts' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],
         ]);
         $query = PurchaseOrder::query()->visibleTo($request->user())
@@ -47,6 +48,9 @@ final class PurchaseOrderController extends Controller
         }
         if (isset($filter['supplier_id'])) {
             $query->where('supplier_id', $filter['supplier_id']);
+        }
+        if ($request->boolean('without_goods_receipts')) {
+            $query->withOutstandingReceipt();
         }
         $page = $query->orderByDesc('id')->paginate((int) ($filter['per_page'] ?? 15));
 

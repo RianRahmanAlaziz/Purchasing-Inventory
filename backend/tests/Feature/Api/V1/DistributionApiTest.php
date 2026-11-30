@@ -7,6 +7,7 @@ namespace Tests\Feature\Api\V1;
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
 use App\Domain\Distribution\Actions\DistributionWorkflow;
+use App\Domain\Distribution\Actions\RequestDistribution;
 use App\Domain\Distribution\Models\Distribution;
 use App\Domain\Distribution\Models\DistributionItem;
 use App\Domain\Employee\Models\Department;
@@ -135,10 +136,8 @@ final class DistributionApiTest extends TestCase
     private function preparing(): Distribution
     {
         $this->as($this->staff);
-        $result = $this->postJson('/api/v1/distributions', $this->payload())
-            ->assertCreated()->assertJsonPath('data.status', 'preparing');
 
-        return Distribution::query()->findOrFail($result->json('data.id'));
+        return app(RequestDistribution::class)->execute($this->payload(), $this->staff);
     }
 
     private function stock(string $qty = '10.000', ?Item $item = null): void
@@ -167,17 +166,14 @@ final class DistributionApiTest extends TestCase
         $this->postJson('/api/v1/distributions', $this->payload())->assertUnauthorized();
     }
 
-    public function test_employee_without_operational_role_can_request_own_distribution(): void
+    public function test_employee_without_create_permission_cannot_issue_stock_even_with_self_token(): void
     {
+        $this->stock();
         $this->as($this->employeeUser, ['employee:self']);
         $payload = $this->payload();
         unset($payload['employee_id']);
-        $this->postJson('/api/v1/distributions', $payload)
-            ->assertCreated()
-            ->assertJsonPath('data.status', 'preparing')
-            ->assertJsonPath('data.employee_id', $this->employee->id)
-            ->assertJsonPath('data.items.0.quantity', '3.000');
-        $this->assertSame('0.000', (string) $this->item->fresh()->stock_quantity);
+        $this->postJson('/api/v1/distributions', $payload)->assertForbidden();
+        $this->assertSame('10.000', (string) $this->item->fresh()->stock_quantity);
         $this->assertSame(0, $this->outCount());
     }
 
@@ -193,12 +189,77 @@ final class DistributionApiTest extends TestCase
 
     public function test_staff_can_create_distribution_on_behalf_of_employee(): void
     {
+        $this->stock();
         $this->as($this->staff);
         $response = $this->postJson('/api/v1/distributions', $this->payload())
-            ->assertCreated()->assertJsonPath('data.status', 'preparing');
+            ->assertCreated()->assertJsonPath('data.status', 'completed');
         $this->assertSame($this->staff->id, $response->json('data.requested_by'));
         $response->assertJsonPath('data.distribution_number', sprintf('DIST-%06d', $response->json('data.id')));
         $this->assertDatabaseHas('distribution_events', ['distribution_id' => $response->json('data.id'), 'action' => 'preparing']);
+    }
+
+    public function test_create_permission_saves_and_finishes_distribution_once_without_send_permission(): void
+    {
+        $this->stock();
+        $creator = $this->userWith(['distribution.create']);
+        $this->assertFalse($creator->can('distribution.send'));
+        $this->as($creator);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid());
+        $id = $this->postJson('/api/v1/distributions', $this->payload())->assertCreated()
+            ->assertJsonPath('data.status', 'completed')->assertJsonPath('data.sent_by', $creator->id)
+            ->assertJsonPath('data.approved_by', null)->assertJsonPath('data.received_by', null)->json('data.id');
+        $this->postJson('/api/v1/distributions', $this->payload())->assertCreated()->assertJsonPath('data.id', $id);
+        $changed = $this->payload();
+        $changed['items'][0]['quantity'] = '2.000';
+        $this->postJson('/api/v1/distributions', $changed)->assertStatus(409);
+        $this->as($this->userWith(['distribution.create']));
+        $this->postJson('/api/v1/distributions', $this->payload())->assertStatus(409);
+        $this->assertSame('7.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertDatabaseCount('distributions', 1);
+        $this->assertSame(1, $this->outCount());
+        $this->assertSame(['preparing', 'completed'], DB::table('distribution_events')->where('distribution_id', $id)->orderBy('id')->pluck('action')->all());
+    }
+
+    public function test_create_permission_cannot_send_an_existing_distribution_even_when_actor_owns_it(): void
+    {
+        $this->stock();
+        $creator = $this->userWith(['distribution.create']);
+        $legacy = app(RequestDistribution::class)->execute($this->payload(), $creator);
+        $this->as($creator);
+        $this->postJson($this->url($legacy, 'send'))->assertForbidden();
+        $this->assertSame('preparing', $legacy->fresh()->status);
+        $this->assertSame('10.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame(0, $this->outCount());
+    }
+
+    public function test_immediate_distribution_failure_rolls_back_all_lines_and_retry_key(): void
+    {
+        $this->stock('10.000', $this->item);
+        $this->stock('1.000', $this->otherItem);
+        $this->as($this->userWith(['distribution.create']));
+        $this->withHeader('Idempotency-Key', (string) Str::uuid());
+        $payload = $this->payload();
+        $payload['items'][] = ['item_id' => $this->otherItem->id, 'quantity' => '3.000'];
+        $this->postJson('/api/v1/distributions', $payload)->assertStatus(409);
+        $this->assertDatabaseCount('distributions', 0);
+        $this->assertDatabaseCount('distribution_items', 0);
+        $this->assertDatabaseCount('distribution_events', 0);
+        $this->assertSame(0, $this->outCount());
+        $this->assertSame('10.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame('1.000', (string) $this->otherItem->fresh()->stock_quantity);
+        $this->postJson('/api/v1/distributions', $this->payload())->assertCreated()->assertJsonPath('data.status', 'completed');
+        $this->assertSame('7.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame(1, $this->outCount());
+    }
+
+    public function test_invalid_distribution_retry_key_is_rejected_before_stock_issue(): void
+    {
+        $this->stock();
+        $this->as($this->staff);
+        $this->withHeader('Idempotency-Key', 'invalid')->postJson('/api/v1/distributions', $this->payload())
+            ->assertUnprocessable()->assertJsonValidationErrors('idempotency_key');
+        $this->assertDatabaseCount('distributions', 0);
+        $this->assertSame(0, $this->outCount());
     }
 
     public function test_staff_can_distribute_to_unregistered_name_and_complete_without_approval_or_recipient_account(): void
@@ -211,12 +272,12 @@ final class DistributionApiTest extends TestCase
         unset($payload['employee_id']);
         $payload['recipient_name'] = '  Penerima Baru Tanpa Akun  ';
         $id = $this->postJson('/api/v1/distributions', $payload)->assertCreated()
-            ->assertJsonPath('data.status', 'preparing')
+            ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.recipient_name', 'Penerima Baru Tanpa Akun')
             ->assertJsonPath('data.employee_id', null)
             ->assertJsonPath('data.approved_by', null)->json('data.id');
 
-        $this->assertSame('10.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame('7.000', (string) $this->item->fresh()->stock_quantity);
         foreach ([1, 2] as $attempt) {
             $this->postJson('/api/v1/distributions/'.$id.'/send')->assertOk()
                 ->assertJsonPath('data.status', 'completed')
@@ -314,6 +375,7 @@ final class DistributionApiTest extends TestCase
 
     public function test_employee_can_only_view_own_distributions(): void
     {
+        $this->stock();
         $owned = $this->legacyRequested();
         $otherEmployee = Employee::query()->create([
             'department_id' => $this->employee->department_id,
@@ -352,6 +414,7 @@ final class DistributionApiTest extends TestCase
 
     public function test_requester_cannot_approve_their_own_request_even_with_permission(): void
     {
+        $this->stock();
         $actor = $this->userWith(['distribution.create', 'distribution.approve']);
         $this->as($actor);
         $id = $this->postJson('/api/v1/distributions', $this->payload())
@@ -381,13 +444,11 @@ final class DistributionApiTest extends TestCase
         $this->assertSame('0.000', (string) $this->item->fresh()->stock_quantity);
     }
 
-    public function test_send_only_from_preparing_and_decrements_stock_with_audit(): void
+    public function test_legacy_requested_distribution_can_finish_without_approval_and_decrements_stock_with_audit(): void
     {
         $this->stock();
         $distribution = $this->legacyRequested();
         $this->as($this->staff);
-        $this->postJson($this->url($distribution, 'send'))->assertStatus(409);
-        $this->postJson($this->url($distribution, 'prepare'))->assertOk();
         $this->postJson($this->url($distribution, 'send'))
             ->assertOk()->assertJsonPath('data.status', 'completed');
         $this->getJson('/api/v1/distributions/'.$distribution->id)->assertOk()
@@ -451,8 +512,7 @@ final class DistributionApiTest extends TestCase
         $this->as($this->staff);
         $data = $this->payload();
         $data['items'][] = ['item_id' => $this->otherItem->id, 'quantity' => '3.000'];
-        $id = $this->postJson('/api/v1/distributions', $data)->assertCreated()->json('data.id');
-        $distribution = Distribution::query()->findOrFail($id);
+        $distribution = app(RequestDistribution::class)->execute($data, $this->staff);
         $this->postJson($this->url($distribution, 'send'))->assertStatus(409);
         $this->assertSame('preparing', $distribution->fresh()->status);
         $this->assertSame('10.000', (string) $this->item->fresh()->stock_quantity);

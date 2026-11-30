@@ -17,6 +17,7 @@ import { documentMoney, lineTotals, orderTotals } from "../utils/totals";
 import { apiLine, clearPoFormInput, emptyLine, keepPoFormInput, legacyLine, poPayload, readBrowserDraft,
   readPoFormInput, snapshotCompany, type DraftLine, type PoFormInput, type TaxOption } from "../utils/api-draft";
 import { ITEM_UNITS } from "@/lib/item-units";
+import { DecimalInput } from "@/components/ui/DecimalInput";
 
 type Props = { row?: Row; onClose: () => void; onSaved: () => void };
 
@@ -52,6 +53,7 @@ function OrderForm({ row, onClose, onSaved }: Props) {
   }));
   const [input, setInput] = useState(() => readPoFormInput(inputKey, sourceVersion) ?? initialInput);
   const [recovered, setRecovered] = useState(() => input !== initialInput);
+  const [resetVersion, setResetVersion] = useState(0);
   const { companyChoice, supplierId, supplierName, supplierAddress, employeeName, departmentName,
     date, expectedDate, notes, lines, orderRateIds } = input;
   const { companies, activeId, ready: companiesReady, error: companyError } = useCompanies();
@@ -120,6 +122,7 @@ function OrderForm({ row, onClose, onSaved }: Props) {
   function resetInput() {
     clearPoFormInput(inputKey);
     setInput(initialInput);
+    setResetVersion(current => current + 1);
     setRecovered(false);
     setError("");
   }
@@ -196,7 +199,7 @@ function OrderForm({ row, onClose, onSaved }: Props) {
         <div className="line-editors">{resolvedLines.map((line, index) => {
           const selectedRate = rates.find(rate => String(rate.id) === line.taxRateId) ?? line.taxOption;
           const unavailable = !!line.taxRateId && !taxes.loading && !!taxes.data && !rates.some(rate => String(rate.id) === line.taxRateId);
-          return <fieldset className="line-editor" key={line.id}>
+          return <fieldset className="line-editor" key={resetVersion + "-" + line.id}>
             <legend>Barang {index + 1}</legend>
             <PoAutocomplete label="Barang" ariaLabel={"Barang " + (index + 1)} kind="items" value={line.itemName} disabled={busy}
               onChange={name => updateLine(line.id, { itemId: "", itemName: name, stockUnit: undefined,
@@ -211,12 +214,12 @@ function OrderForm({ row, onClose, onSaved }: Props) {
             </label>}
             <label>Deskripsi barang<input required maxLength={200} value={line.description} placeholder="Deskripsi barang" onChange={event => updateLine(line.id, { description: event.target.value })}/></label>
             <div className="line-numbers">
-              <label>Jumlah<input type="number" required min="0.001" step="0.001" value={line.quantity} onChange={event => updateLine(line.id, { quantity: event.target.value })}/></label>
+              <label>Jumlah<DecimalInput required min="0.001" value={line.quantity} onChange={quantity => updateLine(line.id, { quantity })}/></label>
               <label>Satuan<select aria-label={"Satuan barang " + (index + 1)} required value={line.unit} title={line.itemId ? "Satuan mengikuti stok barang" : undefined} onChange={event => updateLine(line.id, { unit: event.target.value })}>
                 {[...new Set([line.unit, ...ITEM_UNITS])].map(unit => <option key={unit} value={unit} disabled={!!line.itemId && !!line.stockUnit && unit !== line.stockUnit}>{unit}</option>)}
               </select></label>
-              <label>Harga satuan (Rp)<input type="number" required min="0" step="0.01" value={line.unitPrice} onChange={event => updateLine(line.id, { unitPrice: event.target.value })}/></label>
-              <label>Diskon (%)<input type="number" required min="0" max="100" step="0.0001" value={line.discountPercent} onChange={event => updateLine(line.id, { discountPercent: event.target.value })}/></label>
+              <label>Harga satuan (Rp)<DecimalInput required min="0" places={2} value={line.unitPrice} onChange={unitPrice => updateLine(line.id, { unitPrice })}/></label>
+              <label>Diskon (%)<DecimalInput required min="0" max="100" places={4} value={line.discountPercent} onChange={discountPercent => updateLine(line.id, { discountPercent })}/></label>
               {taxScope === "line" && <label>Pajak<select aria-label={"Pajak barang " + (index + 1)} value={line.taxRateId} title={selectedRate?.label}
                 onChange={event => updateLine(line.id, { taxRateId: event.target.value, taxOption: rates.find(rate => String(rate.id) === event.target.value) })}>
                 <option value="">Tanpa pajak</option>

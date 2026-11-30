@@ -186,8 +186,8 @@ final class MultiPtTransferAssetApiTest extends TestCase
         ]]];
         $id = $this->postJson('/api/v1/goods-receipts', $payload)->assertCreated()
             ->assertJsonPath('data.company_id', $this->origin->id)->json('data.id');
-        $this->assertSame([], $this->assets($item));
-        $this->assertSame(0, $this->balance($item, $this->origin));
+        $this->assertSame(2, count($this->assets($item)));
+        $this->assertSame(2000, $this->balance($item, $this->origin));
         $this->postJson('/api/v1/goods-receipts/'.$id.'/confirm')->assertOk();
         $this->postJson('/api/v1/goods-receipts/'.$id.'/confirm')->assertOk();
         $this->assertSame(2000, $this->balance($item, $this->origin));

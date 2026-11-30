@@ -34,6 +34,12 @@ final class ItemController extends Controller
         $query = Item::query()->inInventory()->withStockAlert(isset($filters['company_id']) ? (int) $filters['company_id'] : null)
             ->with('balances.company')->with('category:id,code,name,is_active');
 
+        if (isset($filters['company_id'])) {
+            $query->whereHas('balances', static function (Builder $balance) use ($filters): void {
+                $balance->where('company_id', (int) $filters['company_id']);
+            });
+        }
+
         if (isset($filters['search']) && trim($filters['search']) !== '') {
             $search = trim($filters['search']);
             $query->where(static function (Builder $q) use ($search): void {

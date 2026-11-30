@@ -69,6 +69,11 @@ final class RequestDistribution
                 'requested_at' => now(),
             ]);
             ShortReference::assign($distribution, 'distribution_number', 'DIST');
+            if (isset($data['creation_key'])) {
+                $distribution->forceFill([
+                    'creation_key' => $data['creation_key'], 'creation_fingerprint' => $data['creation_fingerprint'],
+                ])->save();
+            }
 
             foreach ($lines as $line) {
                 try {

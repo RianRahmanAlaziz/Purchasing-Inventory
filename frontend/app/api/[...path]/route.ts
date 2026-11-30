@@ -41,7 +41,7 @@ async function forward(request: NextRequest, context: Context) {
     const body = read ? null : await request.arrayBuffer();
     if (body?.byteLength) {
       const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-      const uploadPath = /^(?:(?:documents|invoices)(?:\/[1-9][0-9]*)?|purchase-orders\/[1-9][0-9]*\/invoice-document)$/.test(path);
+      const uploadPath = /^(?:(?:documents|invoices)(?:\/[1-9][0-9]*)?|purchase-orders\/[1-9][0-9]*\/invoice-document|items\/import(?:\/preview)?)$/.test(path);
       const upload = method === "POST" && uploadPath && contentType === "multipart/form-data";
       if (body.byteLength > (upload ? 6 : 4) * 1024 * 1024) return json({ message: "Ukuran permintaan terlalu besar." }, 413);
       if (contentType !== "application/json" && !upload) return json({ message: "Format permintaan tidak didukung." }, 415);
@@ -51,13 +51,13 @@ async function forward(request: NextRequest, context: Context) {
       method,
       headers,
       body: body?.byteLength ? body : undefined,
-    }, login ? undefined : token);
+    }, login ? undefined : token, /^items\/import(?:\/preview)?$/.test(path) ? 60_000 : 15_000);
 
     if (method === "HEAD" || upstream.status === 204) {
       return new NextResponse(null, { status: upstream.status, headers: { "Cache-Control": "no-store" } });
     }
     if (!upstream.headers.get("content-type")?.includes("application/json")) {
-      const downloadPath = /^(?:(?:documents|invoices)\/[1-9][0-9]*\/download|(?:purchase-orders|orders)\/[1-9][0-9]*\/invoice-document)$/.test(path);
+      const downloadPath = /^(?:(?:documents|invoices)\/[1-9][0-9]*\/download|(?:purchase-orders|orders)\/[1-9][0-9]*\/invoice-document|items\/import\/template)$/.test(path);
       if (upstream.ok && method === "GET" && downloadPath) {
         return new NextResponse(upstream.body, { status: upstream.status, headers: {
           "Content-Type": upstream.headers.get("content-type") || "application/octet-stream",

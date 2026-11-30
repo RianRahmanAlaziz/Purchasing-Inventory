@@ -8,6 +8,7 @@ use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
 use App\Domain\Employee\Models\Department;
 use App\Domain\Employee\Models\Employee;
+use App\Domain\Inventory\Services\StockService;
 use App\Domain\Item\Models\Item;
 use App\Domain\Purchasing\Actions\PurchaseOrderWorkflow;
 use App\Domain\Purchasing\Actions\SaveDraftPurchaseOrder;
@@ -19,6 +20,7 @@ use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -52,7 +54,7 @@ final class GoodsReceiptApiTest extends TestCase
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
         $this->company = Company::query()->create(['name' => 'PT Pengujian GoodsReceiptApiTest', 'address' => 'Alamat pengujian']);
 
-        foreach (['grn.view', 'grn.create', 'grn.confirm', 'po.approve.hr'] as $permission) {
+        foreach (['grn.view', 'grn.create', 'grn.confirm', 'po.approve.hr', 'inventory.adjust'] as $permission) {
             Permission::findOrCreate($permission, 'web');
         }
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -169,6 +171,144 @@ final class GoodsReceiptApiTest extends TestCase
         $this->getJson('/api/v1/goods-receipts')->assertUnauthorized();
     }
 
+    private function completedReceipt(PurchaseOrder $po, string $received = '10.000', string $damaged = '0.000'): GoodsReceipt
+    {
+        $id = $this->postJson('/api/v1/goods-receipts', $this->payload($po, $received, $damaged))->assertCreated()->json('data.id');
+
+        return GoodsReceipt::query()->findOrFail($id);
+    }
+
+    private function correctionPayload(GoodsReceipt $receipt, string $received, string $damaged = '0.000'): array
+    {
+        $line = $receipt->items()->sole();
+
+        return ['reason' => 'Koreksi hasil pemeriksaan fisik penerimaan', 'items' => [[
+            'goods_receipt_item_id' => $line->id, 'qty_received' => $received, 'qty_damaged' => $damaged,
+            'expected_qty_received' => (string) $line->qty_received, 'expected_qty_damaged' => (string) $line->qty_damaged,
+        ]]];
+    }
+
+    public function test_audited_correction_reduces_stock_and_reopens_order_without_changing_po_approval(): void
+    {
+        $this->signIn($this->userWith(['grn.create', 'grn.view', 'inventory.adjust']));
+        $po = $this->po();
+        $receipt = $this->completedReceipt($po);
+        $completedAt = Order::query()->where('purchase_order_id', $po->id)->sole()->completed_at;
+        $this->assertNotNull($completedAt);
+        $payload = $this->correctionPayload($receipt, '6.000');
+        $key = (string) Str::uuid();
+        $url = '/api/v1/goods-receipts/'.$receipt->id.'/corrections';
+        $this->withHeader('Idempotency-Key', $key)->postJson($url, $payload)->assertOk()
+            ->assertJsonPath('data.status', 'partially_received')
+            ->assertJsonPath('data.corrections.0.order_status_before', 'completed')
+            ->assertJsonPath('data.corrections.0.order_status_after', 'partially_received')
+            ->assertJsonPath('data.corrections.0.items.0.quantity_change', '-4.000');
+        $this->postJson($url, $payload)->assertOk()->assertJsonCount(1, 'data.corrections');
+        $this->assertSame('6.000', (string) $this->item->fresh()->stock_quantity);
+        $order = Order::query()->where('purchase_order_id', $po->id)->sole();
+        $this->assertSame('partially_received', $order->status);
+        $this->assertNull($order->completed_at);
+        $this->assertSame('sent', $po->fresh()->status);
+        $this->assertDatabaseHas('stock_movements', ['goods_receipt_item_id' => $receipt->items()->sole()->id, 'quantity_change' => '10.000']);
+        $this->assertSame(1, DB::table('stock_movements')->where('movement_type', 'grn_correction')->count());
+        $this->getJson('/api/v1/goods-receipts/purchase-orders')->assertOk()->assertJsonPath('data.0.id', $po->id);
+        $payload['items'][0]['qty_received'] = '7.000';
+        $this->postJson($url, $payload)->assertStatus(409);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson($url, $payload)->assertStatus(409);
+        $this->assertSame('6.000', (string) $this->item->fresh()->stock_quantity);
+    }
+
+    public function test_correction_cannot_make_pt_stock_negative_after_goods_were_used(): void
+    {
+        $actor = $this->userWith(['grn.create', 'inventory.adjust']);
+        $this->signIn($actor);
+        $po = $this->po();
+        $receipt = $this->completedReceipt($po);
+        app(StockService::class)->adjustTo((int) $this->item->id, '10.000', '3.000',
+            'Stok telah digunakan untuk pekerjaan', (int) $actor->id, (string) Str::uuid(), (int) $this->company->id);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/goods-receipts/'.$receipt->id.'/corrections',
+            $this->correctionPayload($receipt, '2.000'))->assertStatus(409);
+        $this->assertSame('3.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame('10.000', (string) $receipt->items()->sole()->qty_received);
+        $this->assertDatabaseCount('goods_receipt_corrections', 0);
+        $this->assertDatabaseCount('goods_receipt_correction_items', 0);
+        $this->assertSame('completed', Order::query()->where('purchase_order_id', $po->id)->sole()->status);
+    }
+
+    public function test_correction_from_all_damaged_to_usable_supports_later_receipt_and_complete_audit(): void
+    {
+        $this->item->forceFill(['awaiting_first_receipt' => true])->save();
+        $this->signIn($this->userWith(['grn.create', 'inventory.adjust']));
+        $po = $this->po();
+        $receipt = $this->completedReceipt($po, '10.000', '10.000');
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/goods-receipts/'.$receipt->id.'/corrections',
+            $this->correctionPayload($receipt, '10.000', '6.000'))->assertOk();
+        $this->assertSame('4.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertFalse($this->item->fresh()->awaiting_first_receipt);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid());
+        $this->completedReceipt($po, '6.000');
+        $this->assertSame('10.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame('completed', Order::query()->where('purchase_order_id', $po->id)->sole()->status);
+    }
+
+    public function test_correction_allows_zero_receipt_with_full_compensating_audit(): void
+    {
+        $this->signIn($this->userWith(['grn.create', 'inventory.adjust']));
+        $po = $this->po();
+        $receipt = $this->completedReceipt($po);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/goods-receipts/'.$receipt->id.'/corrections',
+            $this->correctionPayload($receipt, '0.000'))->assertOk();
+        $this->assertSame('0.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame('pending', Order::query()->where('purchase_order_id', $po->id)->sole()->status);
+        $this->assertSame('0.000', (string) $receipt->items()->sole()->qty_received);
+        $this->assertSame('-10.000', DB::table('stock_movements')->where('movement_type', 'grn_correction')->sole()->quantity_change);
+    }
+
+    public function test_correction_cannot_exceed_po_or_use_another_receipts_line(): void
+    {
+        $this->signIn($this->userWith(['grn.create', 'inventory.adjust']));
+        $po = $this->po();
+        $receipt = $this->completedReceipt($po, '4.000');
+        $other = $this->completedReceipt($this->po(), '2.000');
+        $url = '/api/v1/goods-receipts/'.$receipt->id.'/corrections';
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson($url, $this->correctionPayload($receipt, '11.000'))->assertUnprocessable();
+        $foreign = $this->correctionPayload($other, '1.000');
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson($url, $foreign)->assertUnprocessable();
+        $this->assertDatabaseCount('goods_receipt_corrections', 0);
+        $this->assertSame('6.000', (string) $this->item->fresh()->stock_quantity);
+    }
+
+    public function test_correction_cannot_retire_or_duplicate_asset_units(): void
+    {
+        $this->item->update(['item_type' => 'office_asset']);
+        $this->signIn($this->userWith(['grn.create', 'inventory.adjust']));
+        $receipt = $this->completedReceipt($this->po());
+        $url = '/api/v1/goods-receipts/'.$receipt->id.'/corrections';
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson($url, $this->correctionPayload($receipt, '5.000'))->assertUnprocessable();
+        $this->assertDatabaseCount('office_assets', 10);
+        $this->assertDatabaseCount('goods_receipt_corrections', 0);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson($url, $this->correctionPayload($receipt, '11.000', '1.000'))->assertOk();
+        $this->assertDatabaseCount('office_assets', 10);
+        $this->assertSame('10.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame(0, DB::table('stock_movements')->where('movement_type', 'grn_correction')->count());
+    }
+
+    public function test_correction_requires_both_permissions_reason_key_and_changed_quantities(): void
+    {
+        $this->signIn($this->userWith(['grn.create']));
+        $receipt = $this->completedReceipt($this->po());
+        $url = '/api/v1/goods-receipts/'.$receipt->id.'/corrections';
+        $body = $this->correctionPayload($receipt, '9.000');
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson($url, $body)->assertForbidden();
+        $this->signIn($this->userWith(['inventory.adjust']));
+        $this->postJson($url, $body)->assertForbidden();
+        $this->signIn($this->userWith(['grn.create', 'inventory.adjust']));
+        $this->withHeader('Idempotency-Key', 'bad')->postJson($url, $body)->assertUnprocessable();
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson($url, $this->correctionPayload($receipt, '10.000'))->assertUnprocessable();
+        $this->assertDatabaseCount('goods_receipt_corrections', 0);
+    }
+
     public function test_dynamic_viewer_can_read_but_cannot_create_or_confirm(): void
     {
         $po = $this->po();
@@ -186,17 +326,17 @@ final class GoodsReceiptApiTest extends TestCase
         $this->postJson($this->confirmUrl($grn))->assertForbidden();
     }
 
-    public function test_creating_pending_grn_does_not_mutate_stock_or_order(): void
+    public function test_saving_receipt_with_create_permission_immediately_updates_stock_and_order(): void
     {
         $po = $this->po();
         $this->signIn($this->userWith(['grn.create']));
         $this->postJson('/api/v1/goods-receipts', $this->payload($po))
             ->assertCreated()
-            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.status', 'partially_received')
             ->assertJsonPath('data.items.0.qty_received', '4.000');
-        $this->assertSame('0.000', (string) $this->item->fresh()->stock_quantity);
-        $this->assertDatabaseCount('stock_movements', 0);
-        $this->assertSame('pending', Order::query()->where('purchase_order_id', $po->id)->value('status'));
+        $this->assertSame('4.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertSame('partially_received', Order::query()->where('purchase_order_id', $po->id)->value('status'));
     }
 
     public function test_grn_created_by_backend_has_generated_number_and_actor(): void
@@ -208,6 +348,64 @@ final class GoodsReceiptApiTest extends TestCase
             ->assertCreated();
         $result->assertJsonPath('data.grn_number', sprintf('GRN-%06d', $result->json('data.id')));
         $this->assertSame($actor->id, $result->json('data.created_by'));
+    }
+
+    public function test_receipt_save_replay_is_bound_to_actor_and_payload_without_extra_confirmation_permission(): void
+    {
+        $po = $this->po();
+        $actor = $this->userWith(['grn.create']);
+        $this->assertFalse($actor->can('grn.confirm'));
+        $this->signIn($actor);
+        $key = (string) Str::uuid();
+        $id = $this->withHeader('Idempotency-Key', $key)->postJson('/api/v1/goods-receipts', $this->payload($po))
+            ->assertCreated()->assertJsonPath('data.status', 'partially_received')->assertJsonPath('data.confirmed_by', $actor->id)->json('data.id');
+        $this->postJson('/api/v1/goods-receipts', $this->payload($po))->assertCreated()->assertJsonPath('data.id', $id);
+        $this->postJson('/api/v1/goods-receipts', $this->payload($po, '5.000'))->assertStatus(409);
+        $this->signIn($this->userWith(['grn.create']));
+        $this->postJson('/api/v1/goods-receipts', $this->payload($po))->assertStatus(409);
+        $this->assertSame('4.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+    }
+
+    public function test_failed_receipt_save_rolls_back_document_stock_and_key_before_valid_retry(): void
+    {
+        $po = $this->po();
+        $this->signIn($this->userWith(['grn.create']));
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/goods-receipts', $this->payload($po, '11.000'))->assertStatus(409);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertDatabaseCount('goods_receipt_items', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertSame('0.000', (string) $this->item->fresh()->stock_quantity);
+        $this->postJson('/api/v1/goods-receipts', $this->payload($po))->assertCreated()->assertJsonPath('data.status', 'partially_received');
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertSame('4.000', (string) $this->item->fresh()->stock_quantity);
+    }
+
+    public function test_saving_legacy_pending_receipt_can_replay_after_it_has_finished(): void
+    {
+        $grn = $this->pending($this->po());
+        $actor = $this->userWith(['grn.create']);
+        $this->signIn($actor);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid());
+        foreach ([1, 2] as $attempt) {
+            $this->patchJson('/api/v1/goods-receipts/'.$grn->id, ['notes' => 'Pemeriksaan selesai saat disimpan'])
+                ->assertOk()->assertJsonPath('data.status', 'partially_received')->assertJsonPath('data.confirmed_by', $actor->id);
+        }
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertSame('4.000', (string) $this->item->fresh()->stock_quantity);
+    }
+
+    public function test_invalid_receipt_retry_key_is_rejected_without_a_document(): void
+    {
+        $po = $this->po();
+        $this->signIn($this->userWith(['grn.create']));
+        $this->withHeader('Idempotency-Key', 'invalid')->postJson('/api/v1/goods-receipts', $this->payload($po))
+            ->assertUnprocessable()->assertJsonValidationErrors('idempotency_key');
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_cannot_create_grn_from_draft_or_approved_po(): void
@@ -265,7 +463,7 @@ final class GoodsReceiptApiTest extends TestCase
             ->assertUnprocessable();
     }
 
-    public function test_update_pending_grn_does_not_affect_inventory(): void
+    public function test_saving_legacy_pending_receipt_immediately_finishes_inventory(): void
     {
         $grn = $this->pending($this->po());
         $this->signIn($this->userWith(['grn.create']));
@@ -276,10 +474,10 @@ final class GoodsReceiptApiTest extends TestCase
                 'qty_received' => '6.000', 'qty_damaged' => '1.000',
             ]],
         ])->assertOk()
-            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.status', 'discrepancy')
             ->assertJsonPath('data.items.0.qty_received', '6.000');
-        $this->assertSame('0.000', (string) $this->item->fresh()->stock_quantity);
-        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertSame('5.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertDatabaseCount('stock_movements', 1);
     }
 
     public function test_partial_confirmation_increases_only_usable_stock_and_order_status(): void

@@ -11,6 +11,11 @@ use Illuminate\Validation\Validator;
 
 final class StoreGoodsReceiptRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
+    }
+
     public function authorize(): bool
     {
         return $this->user()?->can('grn.create') ?? false;
@@ -49,6 +54,7 @@ final class StoreGoodsReceiptRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'idempotency_key' => ['nullable', 'uuid'],
             'purchase_order_id' => ['required', 'integer', Rule::exists('purchase_orders', 'id')],
             'company_id' => ['sometimes', 'required', 'integer', 'exists:companies,id,deleted_at,NULL'],
             'received_date' => ['required', 'date_format:Y-m-d'],

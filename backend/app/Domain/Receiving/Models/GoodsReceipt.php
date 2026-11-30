@@ -41,6 +41,11 @@ final class GoodsReceipt extends Model
         return $this->hasMany(GoodsReceiptItem::class);
     }
 
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(GoodsReceiptCorrection::class)->orderBy('id');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

@@ -34,6 +34,7 @@ export type Column = {
   label: string;
   key: string;
   format?: "date" | "datetime" | "money" | "quantity" | "status" | "effective-tax-rate";
+  statusLabels?: Record<string, string>;
 };
 
 export type Operation = {

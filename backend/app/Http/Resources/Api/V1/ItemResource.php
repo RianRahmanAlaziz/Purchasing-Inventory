@@ -16,6 +16,7 @@ final class ItemResource extends JsonResource
             'sku' => $this->sku,
             'name' => $this->name,
             'unit' => $this->unit,
+            'unit_locked' => $this->resource->unitIsLocked(),
             // DECIMAL dikirim sebagai string, menjaga presisi angka.
             'stock_quantity' => $this->company_stock_quantity ?? $this->stock_quantity,
             'total_stock_quantity' => $this->stock_quantity,

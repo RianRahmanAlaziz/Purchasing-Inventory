@@ -9,7 +9,7 @@ export type ApiUser = {
 };
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly errors: Record<string, string[]> = {}) {
     super(message);
   }
 }
@@ -28,7 +28,9 @@ export async function api<T>(path: string, { body, ...options }: ApiOptions = {}
     if (response.status === 401 && path !== "auth/login") window.location.replace("/login");
     const fields = Object.values(payload?.errors ?? {}).flat().filter(value => typeof value === "string");
     const message = fields.length ? fields.join(" ") : payload?.message || `Permintaan gagal (${response.status}).`;
-    throw new ApiError(message, response.status);
+    const errors = Object.fromEntries(Object.entries(payload?.errors ?? {}).map(([key, value]) =>
+      [key, (Array.isArray(value) ? value : [value]).filter((entry): entry is string => typeof entry === "string")]));
+    throw new ApiError(message, response.status, errors);
   }
   return payload as ApiResult<T>;
 }

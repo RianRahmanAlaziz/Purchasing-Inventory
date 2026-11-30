@@ -21,7 +21,18 @@ final class OrderStatusSync
 
     public function afterConfirmedGrn(int $purchaseOrderId): Order
     {
-        return DB::transaction(function () use ($purchaseOrderId): Order {
+        return $this->synchronize($purchaseOrderId);
+    }
+
+    /** An audited correction can reduce recorded progress without changing PO approval. */
+    public function afterCorrection(int $purchaseOrderId, int $correctionId): Order
+    {
+        return $this->synchronize($purchaseOrderId, $correctionId);
+    }
+
+    private function synchronize(int $purchaseOrderId, ?int $correctionId = null): Order
+    {
+        return DB::transaction(function () use ($purchaseOrderId, $correctionId): Order {
             $po = PurchaseOrder::query()
                 ->lockForUpdate()
                 ->findOrFail($purchaseOrderId);
@@ -37,6 +48,11 @@ final class OrderStatusSync
 
             if ($order === null || $order->status === OrderStatus::Cancelled->value) {
                 throw new OrderConflict('Order aktif untuk PO tersebut tidak ditemukan.');
+            }
+            if ($correctionId !== null && ! DB::table('goods_receipt_corrections as correction')
+                ->join('goods_receipts as receipt', 'receipt.id', '=', 'correction.goods_receipt_id')
+                ->where('correction.id', $correctionId)->where('receipt.purchase_order_id', $purchaseOrderId)->exists()) {
+                throw new OrderConflict('Perubahan progres harus memiliki audit koreksi penerimaan yang sesuai.');
             }
 
             $progress = $this->progress->calculate($po);
@@ -55,6 +71,11 @@ final class OrderStatusSync
                 ->whereIn('gr.status', ['fully_received', 'partially_received', 'discrepancy'])
                 ->whereColumn('gri.qty_received', '>', 'gri.qty_damaged')
                 ->whereNull('sm.id')
+                ->whereNotExists(function ($correction): void {
+                    $correction->selectRaw('1')->from('goods_receipt_correction_items as corrected')
+                        ->join('stock_movements as corrected_movement', 'corrected_movement.goods_receipt_correction_item_id', '=', 'corrected.id')
+                        ->whereColumn('corrected.goods_receipt_item_id', 'gri.id');
+                })
                 ->exists();
 
             if ($missingMovement) {
@@ -68,7 +89,7 @@ final class OrderStatusSync
                 default => OrderStatus::Pending,
             };
 
-            // Jangan pernah menurunkan status yang sudah tercapai.
+            // Penerimaan biasa tidak menurunkan progres; koreksi yang diaudit boleh menghitung ulang.
             $rank = [
                 OrderStatus::Pending->value => 0,
                 OrderStatus::Confirmed->value => 1,
@@ -80,7 +101,7 @@ final class OrderStatusSync
                 throw new OrderConflict('Status Order tidak valid.');
             }
 
-            if ($rank[$target->value] < $rank[$order->status]) {
+            if ($correctionId === null && $rank[$target->value] < $rank[$order->status]) {
                 throw new OrderConflict('Progres penerimaan tidak boleh menurunkan status Order.');
             }
 
@@ -88,6 +109,8 @@ final class OrderStatusSync
                 $updates = ['status' => $target->value];
                 if ($target === OrderStatus::Completed) {
                     $updates['completed_at'] = $order->completed_at ?? now();
+                } elseif ($correctionId !== null) {
+                    $updates['completed_at'] = null;
                 }
                 $order->update($updates);
             }

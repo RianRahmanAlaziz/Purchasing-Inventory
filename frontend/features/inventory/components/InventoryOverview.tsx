@@ -6,31 +6,35 @@ import { useApiData } from "@/features/modules/hooks/useApiData";
 import { Icon } from "@/components/ui/Icon";
 import { formatQuantity } from "@/lib/quantity";
 import { CompanySelect } from "./CompanySelect";
+import { inventoryItemCounts, type InventoryBalanceRow } from "../utils/overview-metrics";
+import { useSession } from "@/features/auth/Session";
 
-type Balance = { item_id: number; item_name: string; company_id: number | null; company_name: string | null; quantity: string };
 type Overview = {
-  balances: Balance[];
+  balances: InventoryBalanceRow[];
   totals: { available: string; in_transit: string; assets_available: number; assets_in_use: number; unallocated: string };
-  low_stock: { item_id: number; item_name: string; company_id: number | null; company_name: string | null; quantity: string }[];
+  low_stock: InventoryBalanceRow[];
 };
 
 export function InventoryOverview({ companyId = "", revision = 0, showCompanyFilter = false }: {
   companyId?: string; revision?: number; showCompanyFilter?: boolean;
 }) {
   const [selection, setSelection] = useState("");
+  const user = useSession();
   const selected = showCompanyFilter ? selection : companyId;
   const overview = useApiData<Overview>("inventory/overview" + (selected ? "?company_id=" + selected : ""), revision);
   const totals = overview.data?.totals;
+  const balances = overview.data?.balances.filter(balance => balance.company_id !== null || Number(balance.quantity) > 0) ?? [];
+  const lowStock = overview.data?.low_stock.filter(balance => balance.company_id !== null) ?? [];
+  const counts = inventoryItemCounts(overview.data?.balances ?? [], overview.data?.low_stock ?? []);
   const metrics = totals ? [
-    { label: "Stok tersedia", value: totals.available, icon: "stock", tone: "mint" },
-    { label: "Dalam perjalanan", value: totals.in_transit, icon: "truck", tone: "blue" },
-    { label: "Aset tersedia", value: totals.assets_available, icon: "box", tone: "lavender" },
-    { label: "Aset digunakan", value: totals.assets_in_use, icon: "employee", tone: "peach" },
-    { label: "Belum dipetakan", value: totals.unallocated, icon: "alert", tone: Number(totals.unallocated) > 0 ? "peach" : "blue" },
+    { label: "Jenis barang tersedia", value: counts.available, icon: "stock", tone: "mint" },
+    { label: "Jenis barang menipis", value: counts.low, icon: "alert", tone: "peach" },
+    { label: "Unit aset tersedia", value: totals.assets_available, icon: "box", tone: "lavender" },
+    { label: "Unit aset digunakan", value: totals.assets_in_use, icon: "employee", tone: "blue" },
   ] : [];
 
   return <section className="panel module-panel inventory-overview">
-    <div className="panel-header"><div><h2>Persediaan per PT</h2><p>{selected ? "Saldo PT yang dipilih." : "Ringkasan seluruh PT. Jumlah merupakan gabungan satuan barang."}</p></div>
+    <div className="panel-header"><div><h2>Persediaan per PT</h2><p>{selected ? "Ringkasan PT yang dipilih." : "Ringkasan seluruh PT. Jumlah stok dilihat per barang beserta satuannya."}</p></div>
       {showCompanyFilter && <CompanySelect compact value={selection} onChange={setSelection} label="Filter PT persediaan"/>}
     </div>
     {overview.loading && <p className="loading-state" role="status">Memuat persediaan...</p>}
@@ -40,21 +44,22 @@ export function InventoryOverview({ companyId = "", revision = 0, showCompanyFil
         <span className={"stat-icon " + metric.tone}><Icon name={metric.icon} size={17}/></span>
         <div><small>{metric.label}</small><strong>{formatQuantity(metric.value)}</strong></div>
       </div>)}</div>
-      {Number(totals.unallocated) > 0 && <p className="form-hint">Stok lama belum ditetapkan ke PT. Petakan melalui detail Stok Barang setelah lokasi fisik diperiksa.</p>}
+      {Number(totals.in_transit) > 0 && <p className="form-hint">Ada barang dalam perjalanan antar-PT. {user.permissions.includes("inventory.transfer.view") ? <Link className="text-link" href="/inventory-transfers?status=sent">Lihat transfer yang perlu diterima</Link> : "Petugas penerima dapat memeriksa rincian transfer."}</p>}
+      {Number(totals.unallocated) > 0 && <p className="form-hint">{!selected && counts.unallocated ? counts.unallocated + " jenis barang memiliki stok lama" : "Ada stok lama"} yang belum ditetapkan ke PT. Periksa lokasi fisiknya, lalu buka rincian barang untuk memetakan stok.</p>}
       {showCompanyFilter && <>
         <div className="table-scroll"><table>
           <thead><tr><th>Barang</th><th>PT</th><th>Stok tersedia</th></tr></thead>
-          <tbody>{overview.data?.balances.slice(0, 20).map(balance => <tr key={`${balance.item_id}-${balance.company_id ?? "unallocated"}`}>
-            <td>{balance.item_name}</td><td>{balance.company_name ?? "Belum dipetakan"}</td><td>{formatQuantity(balance.quantity)}</td>
+          <tbody>{balances.slice(0, 20).map(balance => <tr key={`${balance.item_id}-${balance.company_id ?? "unallocated"}`}>
+            <td>{balance.item_name}</td><td>{balance.company_name ?? "Belum dipetakan"}</td><td>{formatQuantity(balance.quantity)} {balance.unit ?? ""}</td>
           </tr>)}</tbody>
         </table></div>
-        {overview.data?.balances.length === 0 && <p className="form-hint">Belum ada saldo persediaan.</p>}
+        {balances.length === 0 && <p className="form-hint">Belum ada saldo persediaan.</p>}
         <Link className="text-link" href={"/items" + (selected ? "?company_id=" + selected : "")}>Lihat seluruh stok</Link>
         <h3>Stok menipis per PT</h3>
-        {overview.data?.low_stock.map(balance => <p key={`${balance.item_id}-${balance.company_id}`}>
-          {balance.item_name} · {balance.company_name ?? "Belum dipetakan"} · {formatQuantity(balance.quantity)}
+        {lowStock.map(balance => <p key={`${balance.item_id}-${balance.company_id}`}>
+          {balance.item_name} · {balance.company_name ?? "Belum dipetakan"} · {formatQuantity(balance.quantity)} {balance.unit ?? ""}
         </p>)}
-        {overview.data?.low_stock.length === 0 && <p className="form-hint">Tidak ada stok menipis.</p>}
+        {lowStock.length === 0 && <p className="form-hint">Tidak ada stok menipis di PT yang terdaftar.</p>}
       </>}
     </>}
   </section>;

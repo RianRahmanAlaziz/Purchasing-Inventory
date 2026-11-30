@@ -1,5 +1,8 @@
 # Multi-PT Inventory dan Aset Kantor
 
+Revisi alur Simpan langsung serta impor Excel tanggal 28 November 2026
+ada di [IMMEDIATE_STOCK_AND_IMPORT.md](IMMEDIATE_STOCK_AND_IMPORT.md).
+
 ## Audit baseline
 
 Baseline `a3d6858` dari `origin/main`, dikerjakan di `main`. Checkout awal
@@ -194,7 +197,7 @@ SELECT item_id, quantity FROM inventory_balances
 WHERE company_id IS NULL AND quantity <> 0;
 ```
 
-## Verifikasi aktual — 26 November 2026
+## Verifikasi aktual â€” 26 November 2026
 
 | Gate | Hasil |
 |---|---|

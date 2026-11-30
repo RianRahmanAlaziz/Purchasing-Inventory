@@ -26,6 +26,21 @@ final class GoodsReceiptResource extends JsonResource
             'confirmed_by' => $this->confirmed_by,
             'confirmed_at' => $this->confirmed_at?->toIso8601String(),
             'notes' => $this->notes,
+            'corrections' => $this->whenLoaded('corrections', fn (): array => $this->corrections->map(static fn ($correction): array => [
+                'id' => $correction->id, 'reason' => $correction->reason, 'created_by' => $correction->created_by,
+                'actor_name' => $correction->actor?->name, 'created_at' => $correction->created_at?->toIso8601String(),
+                'status_before' => $correction->status_before, 'status_after' => $correction->status_after,
+                'order_status_before' => $correction->order_status_before, 'order_status_after' => $correction->order_status_after,
+                'items' => $correction->items->map(static function ($line): array {
+                    $poLine = $line->receiptItem?->purchaseOrderItem;
+
+                    return ['id' => $line->id, 'goods_receipt_item_id' => $line->goods_receipt_item_id,
+                        'sku' => $poLine?->item_sku_snapshot, 'name' => $poLine?->item_name_snapshot, 'unit' => $poLine?->unit_snapshot,
+                        'qty_received_before' => $line->qty_received_before, 'qty_damaged_before' => $line->qty_damaged_before,
+                        'qty_received_after' => $line->qty_received_after, 'qty_damaged_after' => $line->qty_damaged_after,
+                        'quantity_change' => $line->quantity_change, 'stock_movement_id' => $line->movement?->id];
+                })->values()->all(),
+            ])->values()->all()),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(
                 static function ($line): array {
                     $poLine = $line->relationLoaded('purchaseOrderItem')
@@ -39,6 +54,7 @@ final class GoodsReceiptResource extends JsonResource
                         'sku' => $poLine?->item_sku_snapshot,
                         'name' => $poLine?->item_name_snapshot,
                         'unit' => $poLine?->unit_snapshot,
+                        'item_type' => $poLine?->relationLoaded('item') ? $poLine->item?->item_type : null,
                         'qty_received' => $line->qty_received,
                         'qty_damaged' => $line->qty_damaged,
                         'notes' => $line->notes,

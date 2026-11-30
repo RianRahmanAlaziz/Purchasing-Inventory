@@ -26,10 +26,10 @@ final class CompanyInventoryController extends Controller
         $data = $request->validate([
             'item_id' => ['required', 'integer', 'exists:items,id'],
             'company_id' => ['required', 'integer', 'exists:companies,id,deleted_at,NULL'],
-            'quantity' => ['required', 'string', 'regex:/^[0-9]{1,15}(?:\.[0-9]{1,3})?$/D'],
+            'quantity' => ['required', 'string', 'regex:/^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?$/D'],
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
             'idempotency_key' => ['required', 'uuid'],
-        ]);
+        ], ['quantity.regex' => 'Gunakan jumlah tanpa nol di depan atau pemisah ribuan, misalnya 1 atau 1.500.']);
         try {
             return ApiResponse::success($action->execute($data, (int) $request->user()->id)->toArray());
         } catch (StockConflictException $exception) {
@@ -51,7 +51,7 @@ final class CompanyInventoryController extends Controller
             ->leftJoin('companies as c', 'c.id', '=', 'b.company_id')
             ->when($companyId, fn ($q) => $q->where('b.company_id', $companyId))
             ->where('i.awaiting_first_receipt', false)
-            ->select('b.item_id', 'i.name as item_name', 'b.company_id', 'c.name as company_name', 'b.quantity', 'i.minimum_stock', 'i.is_active')->get();
+            ->select('b.item_id', 'i.name as item_name', 'i.unit', 'b.company_id', 'c.name as company_name', 'b.quantity', 'i.minimum_stock', 'i.is_active')->get();
         $assets = DB::table('office_assets')->when($companyId, fn ($q) => $q->where('company_id', $companyId));
         $transit = DB::table('inventory_transfer_items as l')->join('inventory_transfers as t', 't.id', '=', 'l.inventory_transfer_id')
             ->where('t.status', 'sent')->when($companyId, fn ($q) => $q->where(function ($q) use ($companyId): void {

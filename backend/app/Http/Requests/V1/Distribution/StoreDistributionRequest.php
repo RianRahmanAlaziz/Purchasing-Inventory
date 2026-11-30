@@ -13,6 +13,7 @@ final class StoreDistributionRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
+        $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
         if (! $this->has('employee_id') && ! $this->filled('recipient_name')) {
             $mine = $this->user()?->employee()
                 ->where('is_active', true)->value('id');
@@ -24,24 +25,13 @@ final class StoreDistributionRequest extends FormRequest
 
     public function authorize(): bool
     {
-        $user = $this->user();
-        if ($user === null) {
-            return false;
-        }
-        if ($user->can('distribution.create')) {
-            return true;
-        }
-        $mine = $user->employee()->where('is_active', true)->value('id');
-
-        return $mine !== null
-            && ! $this->filled('recipient_name')
-            && (int) $this->input('employee_id') === (int) $mine
-            && $user->tokenCan('employee:self');
+        return $this->user()?->can('distribution.create') ?? false;
     }
 
     public function rules(): array
     {
         return [
+            'idempotency_key' => ['nullable', 'uuid'],
             'employee_id' => [
                 'required_without:recipient_name', 'nullable', 'integer', Rule::exists('employees', 'id')->where('is_active', true),
             ],

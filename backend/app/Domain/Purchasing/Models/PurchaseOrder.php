@@ -7,6 +7,7 @@ namespace App\Domain\Purchasing\Models;
 use App\Domain\Employee\Models\Department;
 use App\Domain\Employee\Models\Employee;
 use App\Domain\Finance\Models\Invoice;
+use App\Domain\Receiving\Models\GoodsReceipt;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -109,6 +110,28 @@ final class PurchaseOrder extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseOrderItem::class);
+    }
+
+    public function goodsReceipts(): HasMany
+    {
+        return $this->hasMany(GoodsReceipt::class);
+    }
+
+    /** A partial, damaged or pending receipt must not hide the remaining purchase. */
+    public function scopeWithOutstandingReceipt(Builder $query): Builder
+    {
+        return $query->whereExists(function ($lines): void {
+            $lines->selectRaw('1')->from('purchase_order_items as receivable_line')
+                ->whereColumn('receivable_line.purchase_order_id', 'purchase_orders.id')
+                ->where('receivable_line.quantity', '>', function ($received): void {
+                    $received->selectRaw('COALESCE(SUM(receivable_gri.qty_received - receivable_gri.qty_damaged), 0)')
+                        ->from('goods_receipt_items as receivable_gri')
+                        ->join('goods_receipts as receivable_gr', 'receivable_gr.id', '=', 'receivable_gri.goods_receipt_id')
+                        ->whereColumn('receivable_gri.purchase_order_item_id', 'receivable_line.id')
+                        ->whereNotNull('receivable_gr.confirmed_at')
+                        ->whereIn('receivable_gr.status', ['fully_received', 'partially_received', 'discrepancy']);
+                });
+        });
     }
 
     public function taxes(): HasMany

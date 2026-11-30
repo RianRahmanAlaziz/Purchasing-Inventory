@@ -9,7 +9,7 @@ import { useSession } from "@/features/auth/Session";
 import { api } from "@/lib/api";
 import { NotificationMenu } from "./NotificationMenu";
 
-export function TopNav({ onMenu }: { onMenu: () => void }) {
+export function TopNav({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
   const path = usePathname();
   const user = useSession();
   const menu = useRef<HTMLDetailsElement>(null);
@@ -44,7 +44,8 @@ export function TopNav({ onMenu }: { onMenu: () => void }) {
   }
 
   return <header className="topnav">
-    <div className="breadcrumb"><button className="icon-button mobile-menu" onClick={onMenu} aria-label="Buka menu"><Icon name="menu"/></button><span>Workspace</span><Icon name="chevron" size={14}/><strong>{title}</strong></div>
+    <div className="breadcrumb"><button id="workspace-menu-trigger" className="icon-button mobile-menu" onClick={onMenu}
+      aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} aria-controls="workspace-navigation"><Icon name="menu"/></button><span>Workspace</span><Icon name="chevron" size={14}/><strong>{title}</strong></div>
     <div className="topnav-actions">
       {user.permissions.includes("po.view") && <NotificationMenu key={user.id}/>}
       <details className="account-menu" ref={menu} onKeyDown={event => {

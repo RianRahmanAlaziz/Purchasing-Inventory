@@ -1,0 +1,56 @@
+.button.dashboard-stats-toggle,
+.button.sidebar-close {
+  display: none;
+}
+
+.order-form label,
+.editor-label {
+  color: #425466;
+}
+
+.item-import-modal .inventory-company-filter {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+}
+
+.item-import-modal td small {
+  display: block;
+  margin-top: 4px;
+}
+
+@media screen and (max-width: 760px) {
+  .sidebar:not(.open) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .sidebar .brand {
+    margin-bottom: 14px;
+  }
+
+  .button.sidebar-close {
+    display: inline-flex;
+    width: 100%;
+    margin-bottom: 12px;
+  }
+}
+
+@media screen and (max-width: 540px) {
+  .dashboard-stats:not(.expanded) .dashboard-stat-secondary {
+    display: none;
+  }
+
+  .button.dashboard-stats-toggle {
+    display: inline-flex;
+    margin: 0 0 18px;
+  }
+
+  .dashboard-stats .stat-card {
+    padding-bottom: 14px;
+  }
+
+  .inventory-overview .inventory-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

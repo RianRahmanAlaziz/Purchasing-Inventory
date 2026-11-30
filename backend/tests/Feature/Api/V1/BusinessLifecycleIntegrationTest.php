@@ -6,10 +6,12 @@ namespace Tests\Feature\Api\V1;
 
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
+use App\Domain\Distribution\Actions\RequestDistribution;
 use App\Domain\Employee\Models\Department;
 use App\Domain\Employee\Models\Employee;
 use App\Domain\Item\Models\Item;
 use App\Domain\Purchasing\Models\PurchaseOrder;
+use App\Domain\Receiving\Actions\SaveGoodsReceipt;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -188,9 +190,9 @@ final class BusinessLifecycleIntegrationTest extends TestCase
     {
         $this->signIn($this->warehouse);
 
-        return (int) $this->postJson('/api/v1/goods-receipts',
-            $this->grnPayload($poId, $received, $damaged)
-        )->assertCreated()->assertJsonPath('data.status', 'pending')->json('data.id');
+        return (int) app(SaveGoodsReceipt::class)->create(
+            $this->grnPayload($poId, $received, $damaged), (int) $this->warehouse->id
+        )->id;
     }
 
     private function confirmGrn(int $grnId): void
@@ -203,7 +205,7 @@ final class BusinessLifecycleIntegrationTest extends TestCase
     {
         $this->signIn($this->warehouse);
 
-        return (int) $this->postJson('/api/v1/distributions', [
+        return (int) app(RequestDistribution::class)->execute([
             'company_id' => $this->company->id,
             'recipient_name' => 'Penerima operasional tanpa akun',
             'purpose' => 'Pemakaian perlengkapan kerja hasil pengadaan',
@@ -211,7 +213,7 @@ final class BusinessLifecycleIntegrationTest extends TestCase
                 'item_id' => $this->item->id,
                 'quantity' => $quantity,
             ]],
-        ])->assertCreated()->assertJsonPath('data.status', 'preparing')->json('data.id');
+        ], $this->warehouse)->id;
     }
 
     private function stock(): string

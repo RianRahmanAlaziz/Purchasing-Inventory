@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Distribution\Actions\DistributionWorkflow;
-use App\Domain\Distribution\Actions\RequestDistribution;
+use App\Domain\Distribution\Actions\RecordDistribution;
 use App\Domain\Distribution\Actions\SelectDistributionCompany;
 use App\Domain\Distribution\Enums\DistributionStatus;
 use App\Domain\Distribution\Exceptions\DistributionConflict;
@@ -114,12 +114,12 @@ final class DistributionController extends Controller
         ]));
     }
 
-    public function store(StoreDistributionRequest $request, RequestDistribution $action): JsonResponse
+    public function store(StoreDistributionRequest $request, RecordDistribution $action): JsonResponse
     {
         return $this->perform($request, fn () => $action->execute(
             $request->validated(),
             $request->user()
-        ), 'Distribusi dibuat dan siap diserahkan.', 201);
+        ), 'Distribusi tersimpan dan stok barang diperbarui.', 201);
     }
 
     public function location(Request $request, Distribution $distribution, SelectDistributionCompany $action): JsonResponse

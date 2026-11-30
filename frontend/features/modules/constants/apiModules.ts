@@ -6,6 +6,8 @@ import { formatQuantity } from "@/lib/quantity";
 import { get, records, type ApiModule, type Column, type Field, type Operation, type OptionSource, type Row } from "../api-types";
 
 const status: Column = { key: "status", label: "Status", format: "status" };
+const purchaseOrderStatus: Column = { ...status, statusLabels: { sent: "Dikirim ke supplier", received_by_supplier: "Dikonfirmasi supplier" } };
+const orderStatus: Column = { ...status, statusLabels: { confirmed: "Dikonfirmasi supplier", completed: "Barang selesai diterima" } };
 const active: Column = { key: "is_active", label: "Status", format: "status" };
 const activeField: Field = { key: "is_active", label: "Aktif", type: "boolean" };
 const name: Column = { key: "name", label: "Nama" };
@@ -70,7 +72,7 @@ const purchaseOrders: ApiModule = {
   loadDetail: true,
   columns: [
     { key: "po_number", label: "No. PO" }, { key: "supplier_name_snapshot", label: "Supplier" },
-    { key: "order_date", label: "Tanggal", format: "date" }, { key: "total_amount", label: "Total", format: "money" }, status,
+    { key: "order_date", label: "Tanggal", format: "date" }, { key: "total_amount", label: "Total", format: "money" }, purchaseOrderStatus,
     { key: "cancellation.status", label: "Pembatalan", format: "status" },
   ],
   details: [
@@ -250,7 +252,7 @@ export const apiModules: Record<string, ApiModule> = {
     date: "created_at", status: "stock_level",
     details: [{ key: "id", label: "ID barang" }, { key: "unallocated_quantity", label: "Stok lama belum dipetakan", format: "quantity" }], loadDetail: true,
     groups: [{ key: "company_balances", title: "Saldo per PT", columns: [{ key: "company_name", label: "PT" }, { key: "quantity", label: "Stok tersedia", format: "quantity" }] }],
-    fields: [{ key: "sku", label: "SKU", required: true }, { ...nameField, maxLength: 200 },
+    fields: [{ key: "sku", label: "Kode barang (opsional)" }, { ...nameField, maxLength: 200 },
       { key: "category_id", from: "category.id", label: "Kategori produk", type: "id", required: true, source: categories },
       { key: "item_type", label: "Jenis barang", required: true, initial: "consumable", choices: [
         { value: "consumable", label: "Barang Habis Pakai" }, { value: "office_asset", label: "Aset Kantor" },
@@ -301,18 +303,18 @@ export const apiModules: Record<string, ApiModule> = {
   orders: {
     endpoint: "orders", title: "Order Management", description: "Pantau order yang terbentuk setelah PO disetujui.",
     columns: [{ key: "purchase_order.po_number", label: "No. PO" }, { key: "purchase_order.supplier_name", label: "Supplier" },
-      { key: "purchase_order.total_amount", label: "Total", format: "money" }, { key: "created_at", label: "Dibuat", format: "date" }, status,
+      { key: "purchase_order.total_amount", label: "Total", format: "money" }, { key: "created_at", label: "Dibuat", format: "date" }, orderStatus,
       { key: "purchase_order.invoice_upload_status", label: "Invoice", format: "status" }],
     date: "created_at", status: "status",
     loadDetail: true,
-    details: [{ key: "confirmed_at", label: "Dikonfirmasi", format: "datetime" }, { key: "completed_at", label: "Selesai", format: "datetime" },
+    details: [{ key: "confirmed_at", label: "Dikonfirmasi supplier", format: "datetime" }, { key: "completed_at", label: "Barang selesai diterima", format: "datetime" },
       { key: "purchase_order.invoice_file_name", label: "Berkas invoice" }],
     groups: [{ key: "receiving_progress.items", title: "Progres penerimaan", columns: [...lineColumns,
       { key: "ordered_quantity", label: "Dipesan", format: "quantity" }, { key: "usable_received_quantity", label: "Diterima baik", format: "quantity" }, { key: "remaining_quantity", label: "Sisa", format: "quantity" }] }],
   },
   "goods-receipts": {
-    endpoint: "goods-receipts", title: "Penerimaan Barang", description: "Catat barang yang datang. Konfirmasi penerimaan untuk memperbarui stok.",
-    mutations: { create: "grn.create", edit: "grn.create" },
+    endpoint: "goods-receipts", title: "Penerimaan Barang", description: "Simpan barang yang diterima untuk langsung menambah stok PT tujuan.",
+    mutations: { create: "grn.create", edit: "grn.create" }, loadDetail: true,
     columns: [{ key: "grn_number", label: "No. Penerimaan" }, { key: "po_number", label: "No. PO" },
       { key: "received_date", label: "Tanggal terima", format: "date" }, status],
     date: "received_date", status: "status", details: [notes, { key: "confirmed_at", label: "Dikonfirmasi", format: "datetime" }],
@@ -320,9 +322,8 @@ export const apiModules: Record<string, ApiModule> = {
       { key: "qty_received", label: "Diterima", format: "quantity" }, { key: "qty_damaged", label: "Rusak", format: "quantity" }, notes] }],
     fields: [
       { key: "purchase_order_id", label: "Purchase Order", type: "id", required: true, createOnly: true, resetLines: true, source: {
-        path: "purchase-orders",
-        options: rows => rows.filter(row => ["sent", "received_by_supplier"].includes(String(row.status)))
-          .map(row => ({ value: String(row.id), label: row.po_number + " · " + row.supplier_name_snapshot })),
+        path: "goods-receipts/purchase-orders",
+        options: rows => rows.map(row => ({ value: String(row.id), label: row.po_number + " · " + (row.supplier_name_snapshot ?? row.supplier_name ?? "Supplier") })),
       } },
       { key: "company_id", label: "PT tujuan penerimaan", type: "id", required: true, source: inventoryCompanies },
       { key: "received_date", label: "Tanggal penerimaan", type: "date", required: true, initial: workspaceToday }, notesField,
@@ -332,18 +333,18 @@ export const apiModules: Record<string, ApiModule> = {
         single: true,
         path: (values, row) => {
           const id = row?.purchase_order_id ?? values.purchase_order_id;
-          return /^[1-9][0-9]*$/.test(String(id)) ? "purchase-orders/" + id : null;
+          return /^[1-9][0-9]*$/.test(String(id)) ? "goods-receipts/purchase-orders/" + id : null;
         },
-        options: rows => records(rows[0], "items").map(line => ({ value: String(line.id), label: line.sku + " · " + line.name })),
+        options: rows => records(rows[0], "items").filter(line => Number(line.remaining_quantity) > 0).map(line => ({ value: String(line.id), label: line.sku + " · " + line.name + " · sisa " + formatQuantity(line.remaining_quantity) + " " + line.unit })),
       } },
-      { key: "qty_received", label: "Jumlah diterima", type: "quantity", required: true, min: 0.001 },
+      { key: "qty_received", label: "Total diterima (termasuk rusak)", type: "quantity", required: true, min: 0.001 },
       { key: "qty_damaged", label: "Jumlah rusak", type: "quantity", required: true, initial: "0" }, lineNotes,
     ] },
     edit: pending,
-    operations: row => pending(row) ? [{ label: "Konfirmasi penerimaan", suffix: "confirm", permission: "grn.confirm" }] : [],
+    operations: () => [],
   },
   distributions: {
-    endpoint: "distributions", title: "Distribusi Barang", description: "Catat penerima, siapkan barang, lalu selesaikan penyerahan tanpa persetujuan tambahan.",
+    endpoint: "distributions", title: "Distribusi Barang", description: "Simpan distribusi untuk langsung menyerahkan barang dan memperbarui stok PT asal.",
     mutations: { create: "distribution.create" },
     loadDetail: true,
     columns: [{ key: "distribution_number", label: "No. Distribusi" }, { key: "recipient_name", label: "Penerima" },
@@ -364,9 +365,9 @@ export const apiModules: Record<string, ApiModule> = {
       }
       switch (row.status) {
         case "requested":
-        case "approved": return [{ label: "Mulai persiapan", suffix: "prepare", permission: "distribution.prepare" }];
+        case "approved":
         case "preparing":
-        case "sent": return [{ label: "Selesaikan distribusi", suffix: "send", permission: "distribution.send" }];
+        case "sent": return [{ label: "Distribusikan", suffix: "send", permission: "distribution.send" }];
         default: return [];
       }
     },

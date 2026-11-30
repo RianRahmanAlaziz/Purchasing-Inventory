@@ -95,6 +95,17 @@ final class MultiCompanyInventoryTest extends TestCase
             ]);
     }
 
+    public function test_reconciliation_rejects_leading_zero_quantity_as_validation_error(): void
+    {
+        $this->legacyStock();
+        $this->postJson('/api/v1/inventory/reconcile', [
+            'item_id' => $this->item->id, 'company_id' => $this->ga->id, 'quantity' => '001.000',
+            'reason' => 'Alokasi fisik stok lama', 'idempotency_key' => (string) Str::uuid(),
+        ])->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->assertSame('10.000', (string) $this->item->fresh()->stock_quantity);
+        $this->assertSame(0, DB::table('stock_movements')->where('movement_type', 'allocation_out')->count());
+    }
+
     private function legacyStock(string $quantity = '10.000'): void
     {
         app(StockService::class)->adjustTo(
@@ -127,6 +138,90 @@ final class MultiCompanyInventoryTest extends TestCase
         $this->getJson('/api/v1/items?search=MC-001&company_id='.$this->k35->id)->assertOk()
             ->assertJsonPath('data.0.stock_quantity', '3.250')
             ->assertJsonPath('data.0.total_stock_quantity', '13.250');
+    }
+
+    public function test_item_company_filter_requires_a_registered_balance_and_combines_with_low_stock(): void
+    {
+        $this->item->update(['name' => 'PTFILTER GA saja', 'minimum_stock' => '2.000']);
+        $makeItem = fn (string $sku, string $name, string $minimum = '2.000'): Item => Item::query()->create([
+            'category_id' => $this->item->category_id, 'sku' => $sku, 'name' => 'PTFILTER '.$name,
+            'unit' => 'pcs', 'item_type' => 'consumable', 'minimum_stock' => $minimum, 'is_active' => true,
+        ]);
+        $k35Only = $makeItem('PTFILTER-K35', 'K35 saja');
+        $shared = $makeItem('PTFILTER-SHARED', 'dua PT');
+        $zero = $makeItem('PTFILTER-ZERO', 'saldo GA habis', '0.000');
+        $unallocated = $makeItem('PTFILTER-LEGACY', 'belum dialokasikan');
+        $unregistered = $makeItem('PTFILTER-MASTER', 'master tanpa saldo');
+        $stock = app(StockService::class);
+        foreach ([
+            [$this->item, $this->ga, '0.000', '5.000'],
+            [$k35Only, $this->k35, '0.000', '1.000'],
+            [$shared, $this->ga, '0.000', '1.000'],
+            [$shared, $this->k35, '0.000', '9.000'],
+            [$zero, $this->ga, '0.000', '1.000'],
+            [$zero, $this->ga, '1.000', '0.000'],
+            [$unallocated, null, '0.000', '5.000'],
+        ] as [$item, $company, $expected, $target]) {
+            $stock->adjustTo((int) $item->id, $expected, $target, 'Saldo pengujian filter PT',
+                (int) $this->operator->id, (string) Str::uuid(), $company?->id);
+        }
+        $balanceSnapshot = DB::table('inventory_balances')->orderBy('id')->get()->toJson();
+        $movementCount = DB::table('stock_movements')->count();
+        $url = '/api/v1/items?search=PTFILTER';
+
+        $global = $this->getJson($url)->assertOk()->assertJsonPath('meta.pagination.total', 6);
+        $this->assertEqualsCanonicalizing(
+            [$this->item->id, $k35Only->id, $shared->id, $zero->id, $unallocated->id, $unregistered->id],
+            array_column($global->json('data'), 'id'),
+        );
+        $ga = $this->getJson($url.'&company_id='.$this->ga->id)->assertOk()->assertJsonPath('meta.pagination.total', 3);
+        $this->assertEqualsCanonicalizing([$this->item->id, $shared->id, $zero->id], array_column($ga->json('data'), 'id'));
+        $gaRows = collect($ga->json('data'))->keyBy('id');
+        $this->assertSame('1.000', $gaRows[$shared->id]['stock_quantity']);
+        $this->assertSame('10.000', $gaRows[$shared->id]['total_stock_quantity']);
+        $this->assertSame('0.000', $gaRows[$zero->id]['stock_quantity']);
+
+        $k35 = $this->getJson($url.'&company_id='.$this->k35->id)->assertOk()->assertJsonPath('meta.pagination.total', 2);
+        $this->assertEqualsCanonicalizing([$k35Only->id, $shared->id], array_column($k35->json('data'), 'id'));
+        foreach ([
+            [$this->ga, '1', [$shared->id, $zero->id]],
+            [$this->ga, '0', [$this->item->id]],
+            [$this->k35, '1', [$k35Only->id]],
+            [$this->k35, '0', [$shared->id]],
+        ] as [$company, $lowStock, $expectedIds]) {
+            $filtered = $this->getJson($url.'&company_id='.$company->id.'&low_stock='.$lowStock)->assertOk()
+                ->assertJsonPath('meta.pagination.total', count($expectedIds));
+            $this->assertEqualsCanonicalizing($expectedIds, array_column($filtered->json('data'), 'id'));
+        }
+        $this->getJson($url.'&company_id='.$this->ga->id.'&per_page=2')->assertOk()
+            ->assertJsonCount(2, 'data')->assertJsonPath('meta.pagination.total', 3)->assertJsonPath('meta.pagination.last_page', 2);
+        $this->getJson($url.'&company_id='.$this->ga->id.'&per_page=2&page=2')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $this->item->id);
+        $this->assertSame($balanceSnapshot, DB::table('inventory_balances')->orderBy('id')->get()->toJson());
+        $this->assertSame($movementCount, DB::table('stock_movements')->count());
+    }
+
+    public function test_company_item_membership_keeps_exhausted_source_and_adds_transfer_destination_only_on_receipt(): void
+    {
+        $this->operator->givePermissionTo(['inventory.transfer.create', 'inventory.transfer.send', 'inventory.transfer.receive']);
+        $this->adjust($this->ga, '0.000', '3.000')->assertCreated();
+        $workflow = app(TransferWorkflow::class);
+        $transfer = $workflow->save([
+            'from_company_id' => $this->ga->id, 'to_company_id' => $this->k35->id,
+            'items' => [['item_id' => $this->item->id, 'quantity' => '3.000']],
+        ], $this->operator);
+        $workflow->send($transfer, $this->operator);
+
+        $url = '/api/v1/items?search=MC-001&company_id=';
+        $this->getJson($url.$this->ga->id)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.stock_quantity', '0.000');
+        $this->getJson($url.$this->k35->id)->assertOk()->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.pagination.total', 0);
+        $workflow->receive($transfer, $this->operator);
+        $this->getJson($url.$this->k35->id)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.stock_quantity', '3.000');
+        $this->getJson($url.$this->ga->id)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.stock_quantity', '0.000');
     }
 
     public function test_adjustment_replay_cannot_be_reused_for_a_different_pt(): void

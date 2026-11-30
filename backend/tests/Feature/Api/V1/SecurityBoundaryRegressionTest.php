@@ -6,6 +6,7 @@ namespace Tests\Feature\Api\V1;
 
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
+use App\Domain\Distribution\Actions\RequestDistribution;
 use App\Domain\Employee\Models\Department;
 use App\Domain\Employee\Models\Employee;
 use App\Domain\Item\Models\Item;
@@ -169,11 +170,12 @@ final class SecurityBoundaryRegressionTest extends TestCase
     public function test_employee_cannot_view_or_receive_other_employees_distribution(): void
     {
         $this->login($this->employeeUser, ['employee:self']);
-        $distributionId = $this->postJson('/api/v1/distributions', [
+        $distributionId = app(RequestDistribution::class)->execute([
             'company_id' => $this->company->id,
+            'employee_id' => $this->employee->id,
             'purpose' => 'Penggunaan barang untuk pekerjaan',
             'items' => [['item_id' => $this->item->id, 'quantity' => '1.000']],
-        ])->assertCreated()->json('data.id');
+        ], $this->employeeUser)->id;
 
         $other = User::factory()->create(['is_active' => true]);
         Employee::query()->create([

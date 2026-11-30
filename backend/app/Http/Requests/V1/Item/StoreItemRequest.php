@@ -43,7 +43,7 @@ final class StoreItemRequest extends FormRequest
                 Rule::exists('categories', 'id')->where('is_active', true),
             ],
             'sku' => [
-                'required', 'string', 'max:80',
+                'sometimes', 'nullable', 'string', 'max:80',
                 'regex:/^[A-Z0-9][A-Z0-9._-]*$/',
                 Rule::unique('items', 'sku'),
             ],
