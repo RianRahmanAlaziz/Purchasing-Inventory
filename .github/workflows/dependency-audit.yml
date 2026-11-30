@@ -1,0 +1,66 @@
+name: Dependency Security Audit
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/composer.json'
+      - 'backend/composer.lock'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - '.github/workflows/dependency-audit.yml'
+  pull_request:
+    branches:
+      - main
+      - production
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer-audit:
+    name: Composer security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+      - name: Validate Composer manifest and lockfile
+        run: composer validate --no-interaction --no-check-publish
+      - name: Audit locked PHP dependencies
+        run: composer audit --locked --no-interaction
+
+  npm-audit:
+    name: NPM security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Audit production dependencies
+        run: npm audit --package-lock-only --omit=dev --audit-level=moderate
+      - name: Audit all frontend dependencies
+        if: success() || failure()
+        run: npm audit --package-lock-only --audit-level=high
