@@ -1,0 +1,67 @@
+name: Frontend Next.js Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+      - production
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-tests:
+    name: Next.js / Node.js 24
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash
+
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      APP_ORIGIN: http://localhost:3000
+      LARAVEL_API_URL: http://127.0.0.1:8000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Generate Next.js types
+        run: npx --no-install next typegen
+
+      - name: Run TypeScript check
+        run: npx --no-install tsc --noEmit
+
+      - name: Run frontend tests
+        run: |
+          mapfile -d '' -t tests < <(find features lib -type f -name '*.test.mjs' -print0)
+          if (( ${#tests[@]} == 0 )); then
+            echo 'No frontend tests found.' >&2
+            exit 1
+          fi
+          node --test "${tests[@]}"
+
+      - name: Build Next.js for production
+        run: npm run build
