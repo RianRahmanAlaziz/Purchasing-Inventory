@@ -13,6 +13,7 @@ type Overview = {
   balances: InventoryBalanceRow[];
   totals: { available: string; in_transit: string; assets_available: number; assets_in_use: number; unallocated: string };
   low_stock: InventoryBalanceRow[];
+  counts?: ReturnType<typeof inventoryItemCounts>;
 };
 
 export function InventoryOverview({ companyId = "", revision = 0, showCompanyFilter = false }: {
@@ -21,11 +22,14 @@ export function InventoryOverview({ companyId = "", revision = 0, showCompanyFil
   const [selection, setSelection] = useState("");
   const user = useSession();
   const selected = showCompanyFilter ? selection : companyId;
-  const overview = useApiData<Overview>("inventory/overview" + (selected ? "?company_id=" + selected : ""), revision);
+  const params = new URLSearchParams();
+  if (selected) params.set("company_id", selected);
+  if (!showCompanyFilter) params.set("summary_only", "1");
+  const overview = useApiData<Overview>("inventory/overview" + (params.size ? "?" + params.toString() : ""), revision);
   const totals = overview.data?.totals;
   const balances = overview.data?.balances.filter(balance => balance.company_id !== null || Number(balance.quantity) > 0) ?? [];
   const lowStock = overview.data?.low_stock.filter(balance => balance.company_id !== null) ?? [];
-  const counts = inventoryItemCounts(overview.data?.balances ?? [], overview.data?.low_stock ?? []);
+  const counts = overview.data?.counts ?? inventoryItemCounts(overview.data?.balances ?? [], overview.data?.low_stock ?? []);
   const metrics = totals ? [
     { label: "Jenis barang tersedia", value: counts.available, icon: "stock", tone: "mint" },
     { label: "Jenis barang menipis", value: counts.low, icon: "alert", tone: "peach" },

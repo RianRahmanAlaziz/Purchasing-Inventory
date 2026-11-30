@@ -327,6 +327,48 @@ final class MultiCompanyInventoryTest extends TestCase
             ->assertJsonPath('data.totals.controlled_quantity', '10.000');
     }
 
+    public function test_summary_only_counts_distinct_items_and_preserves_totals_per_pt(): void
+    {
+        $this->item->update(['minimum_stock' => '2.000']);
+        $this->adjust($this->ga, '0.000', '5.000')->assertCreated();
+        $this->adjust($this->k35, '0.000', '1.000')->assertCreated();
+        $url = '/api/v1/inventory/overview';
+
+        $full = $this->getJson($url)->assertOk();
+        $this->getJson($url.'?summary_only=1')->assertOk()
+            ->assertJsonPath('data.summary_only', true)
+            ->assertJsonCount(0, 'data.balances')
+            ->assertJsonCount(0, 'data.low_stock')
+            ->assertJsonPath('data.counts.available', 1)
+            ->assertJsonPath('data.counts.low', 1)
+            ->assertJsonPath('data.counts.unallocated', 0)
+            ->assertJsonPath('data.totals', $full->json('data.totals'));
+
+        foreach ([[$this->ga, 0], [$this->k35, 1]] as [$company, $low]) {
+            $filteredUrl = $url.'?company_id='.$company->id;
+            $detail = $this->getJson($filteredUrl)->assertOk();
+            $this->getJson($filteredUrl.'&summary_only=1')->assertOk()
+                ->assertJsonPath('data.counts.available', 1)
+                ->assertJsonPath('data.counts.low', $low)
+                ->assertJsonPath('data.counts.unallocated', 0)
+                ->assertJsonPath('data.totals', $detail->json('data.totals'))
+                ->assertJsonCount(0, 'data.balances')
+                ->assertJsonCount(0, 'data.low_stock');
+        }
+    }
+
+    public function test_summary_only_flag_is_validated_and_defaults_to_full_response(): void
+    {
+        $this->adjust($this->ga, '0.000', '5.000')->assertCreated();
+        $url = '/api/v1/inventory/overview';
+        $full = $this->getJson($url)->assertOk()->assertJsonMissingPath('data.summary_only');
+        $this->getJson($url.'?summary_only=0')->assertOk()
+            ->assertJsonPath('data.balances', $full->json('data.balances'))
+            ->assertJsonMissingPath('data.summary_only');
+        $this->getJson($url.'?summary_only=invalid')->assertUnprocessable()
+            ->assertJsonValidationErrors('summary_only');
+    }
+
     private function legacyDistribution(): Distribution
     {
         $distribution = Distribution::query()->create([
