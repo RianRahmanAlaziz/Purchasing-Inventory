@@ -44,9 +44,25 @@ final class MultiPtTransferAssetApiTest extends TestCase
         parent::setUp();
         $this->assertSame('testing', app()->environment());
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
-        foreach (['inventory.transfer.view', 'inventory.transfer.create', 'inventory.transfer.send', 'inventory.transfer.receive',
-            'assets.view', 'assets.manage', 'distribution.create', 'distribution.send', 'distribution.view',
-            'grn.create', 'grn.confirm', 'grn.view', 'items.manage', 'companies.manage'] as $permission) {
+        foreach (
+            [
+                'inventory.transfer.view',
+                'inventory.transfer.create',
+                'inventory.transfer.send',
+                'inventory.transfer.receive',
+                'assets.view',
+                'assets.manage',
+                'distribution.create',
+                'distribution.send',
+                'distribution.view',
+                'grn.create',
+                'grn.confirm',
+                'grn.view',
+                'items.view',
+                'items.manage',
+                'companies.manage'
+            ] as $permission
+        ) {
             Permission::findOrCreate($permission, 'web');
         }
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -64,7 +80,7 @@ final class MultiPtTransferAssetApiTest extends TestCase
 
     private function actor(array $permissions): User
     {
-        $role = Role::findOrCreate('multi_pt_test_role_'.(++$this->serial), 'web');
+        $role = Role::findOrCreate('multi_pt_test_role_' . (++$this->serial), 'web');
         $role->syncPermissions($permissions);
         $actor = User::factory()->create(['is_active' => true])->assignRole($role);
         Sanctum::actingAs($actor, ['*']);
@@ -75,9 +91,13 @@ final class MultiPtTransferAssetApiTest extends TestCase
     private function item(bool $asset = false): Item
     {
         return Item::query()->create([
-            'category_id' => $this->category->id, 'sku' => 'MULTI-'.Str::upper(Str::random(8)),
-            'name' => $asset ? 'Mouse Aset' : 'Kertas Habis Pakai', 'unit' => 'pcs',
-            'item_type' => $asset ? 'office_asset' : 'consumable', 'minimum_stock' => '1.000', 'is_active' => true,
+            'category_id' => $this->category->id,
+            'sku' => 'MULTI-' . Str::upper(Str::random(8)),
+            'name' => $asset ? 'Mouse Aset' : 'Kertas Habis Pakai',
+            'unit' => 'pcs',
+            'item_type' => $asset ? 'office_asset' : 'consumable',
+            'minimum_stock' => '1.000',
+            'is_active' => true,
         ]);
     }
 
@@ -85,11 +105,23 @@ final class MultiPtTransferAssetApiTest extends TestCase
     {
         $company ??= $this->origin;
         DB::transaction(function () use ($item, $quantity, $company): void {
-            app(InventoryLedger::class)->change($item, (int) $company->id, $quantity, (int) $this->operator->id,
-                'adjustment', ['operation_key' => 'test:'.Str::uuid()], 'Saldo awal pengujian multi PT');
+            app(InventoryLedger::class)->change(
+                $item,
+                (int) $company->id,
+                $quantity,
+                (int) $this->operator->id,
+                'adjustment',
+                ['operation_key' => 'test:' . Str::uuid()],
+                'Saldo awal pengujian multi PT'
+            );
             if ($item->item_type === 'office_asset') {
-                app(AssetWorkflow::class)->registerUnits($item, (int) $company->id, intdiv($quantity, 1000), (int) $this->operator->id,
-                    ['source_type' => 'test_stock', 'source_id' => (int) $item->id * 100000 + (int) $company->id]);
+                app(AssetWorkflow::class)->registerUnits(
+                    $item,
+                    (int) $company->id,
+                    intdiv($quantity, 1000),
+                    (int) $this->operator->id,
+                    ['source_type' => 'test_stock', 'source_id' => (int) $item->id * 100000 + (int) $company->id]
+                );
             }
         });
     }
@@ -101,9 +133,13 @@ final class MultiPtTransferAssetApiTest extends TestCase
 
     private function payload(Item $item, string $quantity = '3.000', array $assetIds = []): array
     {
-        return ['from_company_id' => $this->origin->id, 'to_company_id' => $this->destination->id,
-            'transfer_date' => '2026-11-26', 'notes' => 'Pemindahan stok untuk pengujian',
-            'items' => [['item_id' => $item->id, 'quantity' => $quantity, 'asset_ids' => $assetIds]]];
+        return [
+            'from_company_id' => $this->origin->id,
+            'to_company_id' => $this->destination->id,
+            'transfer_date' => '2026-11-26',
+            'notes' => 'Pemindahan stok untuk pengujian',
+            'items' => [['item_id' => $item->id, 'quantity' => $quantity, 'asset_ids' => $assetIds]]
+        ];
     }
 
     private function draft(array $payload): int
@@ -114,7 +150,7 @@ final class MultiPtTransferAssetApiTest extends TestCase
 
     private function transferAction(int $id, string $action): TestResponse
     {
-        return $this->postJson('/api/v1/inventory-transfers/'.$id.'/'.$action);
+        return $this->postJson('/api/v1/inventory-transfers/' . $id . '/' . $action);
     }
 
     private function assets(Item $item): array
@@ -124,7 +160,7 @@ final class MultiPtTransferAssetApiTest extends TestCase
 
     private function assetAction(int $id, string $action, array $data = [], ?string $key = null): TestResponse
     {
-        return $this->postJson('/api/v1/assets/'.$id.'/'.$action, $data + ['operation_key' => $key ?? (string) Str::uuid()]);
+        return $this->postJson('/api/v1/assets/' . $id . '/' . $action, $data + ['operation_key' => $key ?? (string) Str::uuid()]);
     }
 
     private function admin(array $permissions): User
@@ -138,18 +174,32 @@ final class MultiPtTransferAssetApiTest extends TestCase
     private function sentPo(Item $item, string $quantity): PurchaseOrder
     {
         $supplier = Supplier::query()->firstOrCreate(['code' => 'MULTI-PT-SUP'], [
-            'name' => 'Supplier Multi PT', 'normalized_name' => 'supplier multi pt', 'is_active' => true,
+            'name' => 'Supplier Multi PT',
+            'normalized_name' => 'supplier multi pt',
+            'is_active' => true,
         ]);
         $po = PurchaseOrder::query()->create([
-            'po_number' => 'PO-MULTI-'.Str::ulid(), 'company_id' => $this->origin->id,
+            'po_number' => 'PO-MULTI-' . Str::ulid(),
+            'company_id' => $this->origin->id,
             'company_snapshot' => ['id' => $this->origin->id, 'name' => $this->origin->name],
-            'supplier_id' => $supplier->id, 'supplier_name_snapshot' => $supplier->name, 'supplier_code_snapshot' => $supplier->code,
-            'created_by' => $this->operator->id, 'order_date' => '2026-11-26', 'status' => 'sent', 'sent_at' => now(),
-            'requested_for_employee_name_snapshot' => 'Budi', 'requested_for_department_name_snapshot' => 'General Affairs',
+            'supplier_id' => $supplier->id,
+            'supplier_name_snapshot' => $supplier->name,
+            'supplier_code_snapshot' => $supplier->code,
+            'created_by' => $this->operator->id,
+            'order_date' => '2026-11-26',
+            'status' => 'sent',
+            'sent_at' => now(),
+            'requested_for_employee_name_snapshot' => 'Budi',
+            'requested_for_department_name_snapshot' => 'General Affairs',
         ]);
         $po->items()->create([
-            'item_id' => $item->id, 'item_sku_snapshot' => $item->sku, 'item_name_snapshot' => $item->name,
-            'unit_snapshot' => $item->unit, 'quantity' => $quantity, 'unit_price' => '10000.00', 'line_subtotal' => '20000.00',
+            'item_id' => $item->id,
+            'item_sku_snapshot' => $item->sku,
+            'item_name_snapshot' => $item->name,
+            'unit_snapshot' => $item->unit,
+            'quantity' => $quantity,
+            'unit_price' => '10000.00',
+            'line_subtotal' => '20000.00',
         ]);
         Order::query()->create(['purchase_order_id' => $po->id, 'status' => 'pending']);
 
@@ -162,14 +212,16 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $this->stock($item, 1000);
         $po = $this->sentPo($item, '1.500');
         $this->admin(['items.manage', 'items.view']);
-        $this->patchJson('/api/v1/items/'.$item->id, ['item_type' => 'office_asset'])
+        $this->patchJson('/api/v1/items/' . $item->id, ['item_type' => 'office_asset'])
             ->assertUnprocessable()->assertJsonValidationErrors('item_type');
         $po->items()->update(['quantity' => '2.000']);
         app(SaveGoodsReceipt::class)->create([
-            'purchase_order_id' => $po->id, 'company_id' => $this->origin->id, 'received_date' => '2026-11-26',
+            'purchase_order_id' => $po->id,
+            'company_id' => $this->origin->id,
+            'received_date' => '2026-11-26',
             'items' => [['purchase_order_item_id' => $po->items()->firstOrFail()->id, 'qty_received' => '1.500', 'qty_damaged' => '0.000']],
         ], (int) $this->operator->id);
-        $this->patchJson('/api/v1/items/'.$item->id, ['item_type' => 'office_asset'])
+        $this->patchJson('/api/v1/items/' . $item->id, ['item_type' => 'office_asset'])
             ->assertUnprocessable()->assertJsonValidationErrors('item_type');
         $this->assertSame('consumable', $item->fresh()->item_type);
         $this->assertSame([], $this->assets($item));
@@ -182,24 +234,28 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $this->actor(['grn.create', 'grn.confirm', 'grn.view']);
         $first = $this->sentPo($item, '2.000');
         $payload = ['purchase_order_id' => $first->id, 'received_date' => '2026-11-26', 'items' => [[
-            'purchase_order_item_id' => $first->items()->sole()->id, 'qty_received' => '2.000', 'qty_damaged' => '0.000',
+            'purchase_order_item_id' => $first->items()->sole()->id,
+            'qty_received' => '2.000',
+            'qty_damaged' => '0.000',
         ]]];
         $id = $this->postJson('/api/v1/goods-receipts', $payload)->assertCreated()
             ->assertJsonPath('data.company_id', $this->origin->id)->json('data.id');
         $this->assertSame(2, count($this->assets($item)));
         $this->assertSame(2000, $this->balance($item, $this->origin));
-        $this->postJson('/api/v1/goods-receipts/'.$id.'/confirm')->assertOk();
-        $this->postJson('/api/v1/goods-receipts/'.$id.'/confirm')->assertOk();
+        $this->postJson('/api/v1/goods-receipts/' . $id . '/confirm')->assertOk();
+        $this->postJson('/api/v1/goods-receipts/' . $id . '/confirm')->assertOk();
         $this->assertSame(2000, $this->balance($item, $this->origin));
         $this->assertSame(2, OfficeAsset::query()->where('item_id', $item->id)->where('company_id', $this->origin->id)->count());
 
         $second = $this->sentPo($item, '2.000');
         $payload = ['purchase_order_id' => $second->id, 'company_id' => $this->destination->id, 'received_date' => '2026-11-26', 'items' => [[
-            'purchase_order_item_id' => $second->items()->sole()->id, 'qty_received' => '2.000', 'qty_damaged' => '1.000',
+            'purchase_order_item_id' => $second->items()->sole()->id,
+            'qty_received' => '2.000',
+            'qty_damaged' => '1.000',
         ]]];
         $other = $this->postJson('/api/v1/goods-receipts', $payload)->assertCreated()->json('data.id');
-        $this->postJson('/api/v1/goods-receipts/'.$other.'/confirm')->assertOk()->assertJsonPath('data.status', 'discrepancy');
-        $this->postJson('/api/v1/goods-receipts/'.$other.'/confirm')->assertOk();
+        $this->postJson('/api/v1/goods-receipts/' . $other . '/confirm')->assertOk()->assertJsonPath('data.status', 'discrepancy');
+        $this->postJson('/api/v1/goods-receipts/' . $other . '/confirm')->assertOk();
         $this->assertSame(2000, $this->balance($item, $this->origin));
         $this->assertSame(1000, $this->balance($item, $this->destination));
         $this->assertSame(3, OfficeAsset::query()->where('item_id', $item->id)->count());
@@ -213,11 +269,13 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $this->actor(['distribution.create', 'distribution.send', 'distribution.view', 'assets.manage']);
         $asset = $this->assets($item)[0];
         $id = $this->postJson('/api/v1/distributions', [
-            'company_id' => $this->origin->id, 'recipient_name' => 'Budi Tanpa Akun', 'purpose' => 'Pemakaian mouse kantor',
+            'company_id' => $this->origin->id,
+            'recipient_name' => 'Budi Tanpa Akun',
+            'purpose' => 'Pemakaian mouse kantor',
             'items' => [['item_id' => $item->id, 'quantity' => '1.000', 'asset_ids' => [$asset]]],
         ])->assertCreated()->json('data.id');
-        $this->postJson('/api/v1/distributions/'.$id.'/send')->assertOk()->assertJsonPath('data.status', 'completed');
-        $this->postJson('/api/v1/distributions/'.$id.'/send')->assertOk();
+        $this->postJson('/api/v1/distributions/' . $id . '/send')->assertOk()->assertJsonPath('data.status', 'completed');
+        $this->postJson('/api/v1/distributions/' . $id . '/send')->assertOk();
         $this->assertSame(2000, $this->balance($item, $this->origin));
         $this->assertDatabaseHas('office_assets', ['id' => $asset, 'company_id' => $this->origin->id, 'status' => 'in_use', 'holder_name' => 'Budi Tanpa Akun']);
         $this->assertSame(1, DB::table('stock_movements')->where('item_id', $item->id)->where('movement_type', 'distribution_out')->count());
@@ -232,14 +290,14 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $this->stock($item, 2000);
         $this->stock($item, 3000, $this->destination);
         $this->admin(['items.manage']);
-        $this->patchJson('/api/v1/items/'.$item->id, ['item_type' => 'office_asset'])->assertOk()->assertJsonPath('data.item_type', 'office_asset');
-        $this->patchJson('/api/v1/items/'.$item->id, ['item_type' => 'office_asset'])->assertOk();
+        $this->patchJson('/api/v1/items/' . $item->id, ['item_type' => 'office_asset'])->assertOk()->assertJsonPath('data.item_type', 'office_asset');
+        $this->patchJson('/api/v1/items/' . $item->id, ['item_type' => 'office_asset'])->assertOk();
         $this->assertSame(2, OfficeAsset::query()->where('item_id', $item->id)->where('company_id', $this->origin->id)->count());
         $this->assertSame(3, OfficeAsset::query()->where('item_id', $item->id)->where('company_id', $this->destination->id)->count());
         $this->assertSame(5, OfficeAsset::query()->where('item_id', $item->id)->distinct()->count('asset_code'));
         $this->assertSame(2000, $this->balance($item, $this->origin));
         $this->assertSame(3000, $this->balance($item, $this->destination));
-        $this->patchJson('/api/v1/items/'.$item->id, ['item_type' => 'consumable'])->assertUnprocessable();
+        $this->patchJson('/api/v1/items/' . $item->id, ['item_type' => 'consumable'])->assertUnprocessable();
     }
 
     public function test_in_transit_consumable_cannot_be_reclassified_until_received(): void
@@ -249,7 +307,7 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $id = $this->draft($this->payload($item, '2.000'));
         $this->transferAction($id, 'send')->assertOk();
         $this->admin(['items.manage', 'inventory.transfer.receive']);
-        $this->patchJson('/api/v1/items/'.$item->id, ['item_type' => 'office_asset'])->assertUnprocessable();
+        $this->patchJson('/api/v1/items/' . $item->id, ['item_type' => 'office_asset'])->assertUnprocessable();
         $this->assertSame([], $this->assets($item));
         $this->transferAction($id, 'receive')->assertOk();
         $this->assertSame(1000, $this->balance($item, $this->origin));
@@ -261,14 +319,14 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $item = $this->item();
         $this->stock($item, 1000);
         $admin = $this->admin(['companies.manage', 'inventory.transfer.create', 'inventory.transfer.send', 'inventory.transfer.receive', 'assets.manage']);
-        $this->deleteJson('/api/v1/companies/'.$this->origin->id)->assertStatus(409);
+        $this->deleteJson('/api/v1/companies/' . $this->origin->id)->assertStatus(409);
         $transfer = $this->draft($this->payload($item, '1.000'));
         $this->transferAction($transfer, 'send')->assertOk();
         $this->assertSame(0, $this->balance($item, $this->origin));
-        $this->deleteJson('/api/v1/companies/'.$this->origin->id)->assertStatus(409);
-        $this->deleteJson('/api/v1/companies/'.$this->destination->id)->assertStatus(409);
+        $this->deleteJson('/api/v1/companies/' . $this->origin->id)->assertStatus(409);
+        $this->deleteJson('/api/v1/companies/' . $this->destination->id)->assertStatus(409);
         $this->transferAction($transfer, 'receive')->assertOk();
-        $this->deleteJson('/api/v1/companies/'.$this->origin->id)->assertOk();
+        $this->deleteJson('/api/v1/companies/' . $this->origin->id)->assertOk();
         $this->assertNotNull(Company::withTrashed()->findOrFail($this->origin->id)->deleted_at);
 
         $assetItem = $this->item(true);
@@ -276,12 +334,12 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $this->stock($assetItem, 1000, $heldLocation);
         $this->assetAction($this->assets($assetItem)[0], 'assign', ['holder_name' => 'Budi'])->assertOk();
         $this->assertSame(0, $this->balance($assetItem, $heldLocation));
-        $this->deleteJson('/api/v1/companies/'.$heldLocation->id)->assertStatus(409);
+        $this->deleteJson('/api/v1/companies/' . $heldLocation->id)->assertStatus(409);
 
         $empty = Company::query()->create(['name' => 'PT Kosong Dapat Dihapus']);
         $admin->default_company_id = $empty->id;
         $admin->save();
-        $this->deleteJson('/api/v1/companies/'.$empty->id)->assertOk();
+        $this->deleteJson('/api/v1/companies/' . $empty->id)->assertOk();
         $this->assertNull($admin->fresh()->default_company_id);
     }
 
@@ -413,7 +471,7 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $consumable = $this->item();
         $this->stock($consumable, 1250);
         $this->assertSame([], $this->assets($consumable));
-        $this->getJson('/api/v1/assets?item_id='.$consumable->id)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/assets?item_id=' . $consumable->id)->assertOk()->assertJsonCount(0, 'data');
         $asset = $this->item(true);
         $this->stock($asset, 2000);
         $this->postJson('/api/v1/inventory-transfers', $this->payload($asset, '1.500', [$this->assets($asset)[0]]))->assertStatus(409);
@@ -439,7 +497,7 @@ final class MultiPtTransferAssetApiTest extends TestCase
         $this->assetAction($ids[0], 'assign', ['holder_name' => 'Budi'])->assertForbidden();
         $this->actor(['distribution.create']);
         $this->getJson('/api/v1/assets')->assertForbidden();
-        $this->getJson('/api/v1/inventory/asset-options?company_id='.$this->origin->id.'&item_id='.$item->id)
+        $this->getJson('/api/v1/inventory/asset-options?company_id=' . $this->origin->id . '&item_id=' . $item->id)
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $ids[0])
             ->assertJsonMissingPath('data.0.holder_name')->assertJsonMissingPath('data.0.events');
     }
