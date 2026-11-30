@@ -163,7 +163,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::delete('/{supplier}', [SupplierController::class,  'destroy'])->whereNumber('supplier')->middleware('can:suppliers.delete')->name('destroy');
     });
 
-    Route::prefix('categories')->name('categories.')->middleware($masterAccess)->group(function (): void {
+    Route::prefix('categories')->name('categories.')->group(function (): void {
         Route::get('/', [CategoryController::class,  'index'])->middleware('can:categories.view')->name('index');
         Route::post('/', [CategoryController::class,  'store'])->middleware('can:categories.manage')->name('store');
         Route::get('/{category}', [CategoryController::class,   'show'])->whereNumber('category')->middleware('can:categories.view')->name('show');

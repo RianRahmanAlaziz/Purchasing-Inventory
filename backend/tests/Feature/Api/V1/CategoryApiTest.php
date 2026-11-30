@@ -41,9 +41,9 @@ final class CategoryApiTest extends TestCase
         parent::tearDown();
     }
 
-    private function actingWith(array $permissions): void
+    private function actingWith(array $permissions, string $roleName = 'super_admin'): void
     {
-        $role = Role::findOrCreate('super_admin', 'web');
+        $role = Role::findOrCreate($roleName, 'web');
         $role->syncPermissions($permissions);
 
         $user = User::factory()->create(['is_active' => true]);
@@ -63,6 +63,55 @@ final class CategoryApiTest extends TestCase
     public function test_guest_cannot_read_categories(): void
     {
         $this->getJson('/api/v1/categories')->assertUnauthorized();
+    }
+
+    public function test_staff_hr_ga_can_manage_categories_when_granted_both_permissions(): void
+    {
+        $this->actingWith(['categories.view', 'categories.manage'], 'staff_hr_ga');
+
+        $id = $this->postJson('/api/v1/categories', [
+            'code' => 'GA-DELEGATED',
+            'name' => 'Kategori Delegasi GA',
+        ])->assertCreated()->json('data.id');
+        $this->getJson('/api/v1/categories')->assertOk();
+        $this->getJson('/api/v1/categories/'.$id)->assertOk();
+        $this->patchJson('/api/v1/categories/'.$id, ['name' => 'Kategori Delegasi GA Baru'])->assertOk();
+        $this->deleteJson('/api/v1/categories/'.$id)->assertOk();
+        $this->assertDatabaseMissing('categories', ['id' => $id]);
+    }
+
+    public function test_staff_hr_ga_with_view_permission_cannot_mutate_categories(): void
+    {
+        $this->actingWith(['categories.view'], 'staff_hr_ga');
+        $category = $this->category('GA-VIEW', 'Kategori Baca GA');
+
+        $this->getJson('/api/v1/categories')->assertOk();
+        $this->getJson('/api/v1/categories/'.$category->id)->assertOk();
+        $this->postJson('/api/v1/categories', ['code' => 'GA-NO-WRITE', 'name' => 'Kategori Tanpa Tulis'])->assertForbidden();
+        $this->patchJson('/api/v1/categories/'.$category->id, ['name' => 'Tidak Diizinkan'])->assertForbidden();
+        $this->deleteJson('/api/v1/categories/'.$category->id)->assertForbidden();
+    }
+
+    public function test_manage_only_permission_does_not_grant_category_read_access(): void
+    {
+        $this->actingWith(['categories.manage'], 'staff_hr_ga');
+        $category = $this->category('GA-MANAGE', 'Kategori Mutasi GA');
+
+        $this->getJson('/api/v1/categories')->assertForbidden();
+        $this->getJson('/api/v1/categories/'.$category->id)->assertForbidden();
+        $this->patchJson('/api/v1/categories/'.$category->id, ['name' => 'Kategori Mutasi GA Baru'])->assertOk();
+    }
+
+    public function test_staff_hr_ga_without_category_permissions_cannot_access_categories(): void
+    {
+        $this->actingWith([], 'staff_hr_ga');
+        $category = $this->category('GA-DENIED', 'Kategori Terlarang GA');
+
+        $this->getJson('/api/v1/categories')->assertForbidden();
+        $this->getJson('/api/v1/categories/'.$category->id)->assertForbidden();
+        $this->postJson('/api/v1/categories', [])->assertForbidden();
+        $this->patchJson('/api/v1/categories/'.$category->id, [])->assertForbidden();
+        $this->deleteJson('/api/v1/categories/'.$category->id)->assertForbidden();
     }
 
     public function test_viewer_can_read_but_cannot_write(): void

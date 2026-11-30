@@ -85,10 +85,10 @@ final class RoleAccessTest extends TestCase
         }
     }
 
-    public function test_only_super_admin_can_access_master_data_even_if_other_roles_have_permissions(): void
+    public function test_other_master_data_remains_super_admin_only_even_with_permissions(): void
     {
         $adminRole = Role::findByName('super_admin', 'web');
-        $masters = ['companies', 'suppliers', 'categories', 'tax-types', 'tax-rates', 'departments', 'employees'];
+        $masters = ['companies', 'suppliers', 'tax-types', 'tax-rates', 'departments', 'employees'];
         $permissions = collect([
             'companies.view', 'companies.manage', 'suppliers.view', 'suppliers.create',
             'categories.view', 'categories.manage', 'taxes.view', 'taxes.manage',
@@ -111,6 +111,8 @@ final class RoleAccessTest extends TestCase
                 $this->getJson('/api/v1/'.$path)->assertForbidden();
                 $this->postJson('/api/v1/'.$path, [])->assertForbidden();
             }
+            $this->getJson('/api/v1/categories')->assertOk();
+            $this->postJson('/api/v1/categories', [])->assertUnprocessable();
             if ($role !== 'staff_hr') {
                 $this->postJson('/api/v1/items', [])->assertForbidden();
                 $this->getJson('/api/v1/items/category-options')->assertForbidden();

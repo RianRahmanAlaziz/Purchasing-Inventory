@@ -43,9 +43,11 @@ export function isSuperAdmin(user: ApiUser) {
 
 export function visibleNavigation(user: ApiUser) {
   const permissions = new Set(user.permissions);
-  return navigation.filter(group => !group.masterData || isSuperAdmin(user)).map(group => ({
+  return navigation.map(group => ({
     ...group,
     items: group.items.filter(item => {
+      // Kategori dapat didelegasikan melalui permission; master data lainnya tetap khusus Super Admin.
+      if (group.masterData && item.slug !== "categories" && !isSuperAdmin(user)) return false;
       if (item.slug === "distributions" && user.employee_id !== null) return true;
       if (item.slug === "purchase-orders" && !isSuperAdmin(user)
         && (user.roles.includes("hr") || user.roles.includes("general_manager"))) return false;
