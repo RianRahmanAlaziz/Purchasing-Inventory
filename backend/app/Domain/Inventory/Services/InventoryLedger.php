@@ -20,7 +20,9 @@ final class InventoryLedger
         }
         // Serialize all locations of an item in the same order as existing stock workflows.
         $locked = Item::query()->lockForUpdate()->findOrFail($item->id);
-        if (! DB::table('inventory_balances')->where('item_id', $item->id)->exists()) {
+        // A locking read sees committed rows even when this transaction already has an older snapshot.
+        if (DB::table('inventory_balances')->where('item_id', $item->id)
+            ->orderBy('location_key')->lockForUpdate()->first(['id']) === null) {
             DB::table('inventory_balances')->insert([
                 'item_id' => $item->id, 'company_id' => null, 'location_key' => 0,
                 'quantity' => $locked->getRawOriginal('stock_quantity'), 'created_at' => now(), 'updated_at' => now(),
@@ -47,18 +49,25 @@ final class InventoryLedger
         if ($item->item_type === 'office_asset' && $difference % 1000 !== 0) {
             throw new StockConflictException('Aset kantor harus menggunakan jumlah unit utuh.');
         }
-        DB::table('inventory_balances')->updateOrInsert(
-            ['item_id' => $item->id, 'location_key' => $companyId ?? 0],
-            ['company_id' => $companyId, 'quantity' => StockDecimal::format($after), 'updated_at' => now(), 'created_at' => now()],
-        );
-        // Compatibility projection only; never increment the old column independently.
-        $total = DB::table('inventory_balances')->where('item_id', $item->id)->sum('quantity');
-        try {
-            StockDecimal::parse((string) $total);
-        } catch (\InvalidArgumentException) {
-            throw new StockConflictException('Total stok melampaui kapasitas.');
+        DB::table('inventory_balances')->upsert([
+            [
+                'item_id' => $item->id, 'location_key' => $companyId ?? 0,
+                'company_id' => $companyId, 'quantity' => StockDecimal::format($after),
+                'updated_at' => now(), 'created_at' => now(),
+            ],
+        ], ['item_id', 'location_key'], ['quantity', 'updated_at']);
+
+        // Read all current balances under lock; a plain SUM can use an old snapshot.
+        // Keep the compatibility projection exact, including the unallocated bucket.
+        $balances = DB::table('inventory_balances')->where('item_id', $item->id)
+            ->orderBy('location_key')->lockForUpdate()->get(['quantity']);
+        $total = 0;
+        foreach ($balances as $balance) {
+            $total = StockDecimal::add($total, StockDecimal::parse((string) $balance->quantity));
         }
-        DB::table('items')->where('id', $item->id)->update(['stock_quantity' => $total, 'updated_at' => now()]);
+        DB::table('items')->where('id', $item->id)->update([
+            'stock_quantity' => StockDecimal::format($total), 'updated_at' => now(),
+        ]);
 
         return StockMovement::query()->create(array_merge($references, [
             'item_id' => $item->id, 'company_id' => $companyId, 'created_by' => $actorId,

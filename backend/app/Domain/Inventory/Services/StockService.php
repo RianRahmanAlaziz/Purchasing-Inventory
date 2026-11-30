@@ -64,10 +64,10 @@ final class StockService
 
                 $item = Item::query()->lockForUpdate()->findOrFail($itemId);
 
-                // Setelah lock, cek sekali lagi karena request lain mungkin baru commit.
+                // Gunakan current read setelah lock agar replay tidak memakai snapshot lama.
                 $prior = StockAdjustment::query()
                     ->where('idempotency_key', $idempotencyKey)
-                    ->first();
+                    ->lockForUpdate()->first();
 
                 if ($prior !== null) {
                     return $this->replayOrConflict($prior, $fingerprint);
@@ -272,6 +272,10 @@ final class StockService
     {
         if ($prior->request_fingerprint === null || ! hash_equals($prior->request_fingerprint, $fingerprint)) {
             throw new StockConflictException('Idempotency-Key sudah dipakai untuk permintaan berbeda.');
+        }
+
+        if (DB::transactionLevel() > 0) {
+            return $prior->load(['movement' => fn ($query) => $query->lockForUpdate()]);
         }
 
         return $prior->load('movement');
