@@ -25,6 +25,7 @@ final class ItemController extends Controller
             'company_id' => ['sometimes', 'integer', 'exists:companies,id'],
             'search' => ['sometimes', 'string', 'max:100'],
             'category_id' => ['sometimes', 'integer', Rule::exists('categories', 'id')],
+            'item_type' => ['sometimes', 'string', Rule::in(['consumable', 'office_asset'])],
             'is_active' => ['sometimes', 'boolean'],
             'low_stock' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],
@@ -38,6 +39,10 @@ final class ItemController extends Controller
             $query->whereHas('balances', static function (Builder $balance) use ($filters): void {
                 $balance->where('company_id', (int) $filters['company_id']);
             });
+        }
+
+        if (isset($filters['item_type'])) {
+            $query->where('items.item_type', $filters['item_type']);
         }
 
         if (isset($filters['search']) && trim($filters['search']) !== '') {

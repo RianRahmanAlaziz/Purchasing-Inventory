@@ -13,6 +13,7 @@ use App\Support\ApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 final class CompanyInventoryController extends Controller
 {
@@ -47,12 +48,15 @@ final class CompanyInventoryController extends Controller
     {
         $data = $request->validate([
             'company_id' => ['sometimes', 'integer', 'exists:companies,id'],
+            'item_type' => ['sometimes', 'string', Rule::in(['consumable', 'office_asset'])],
             'summary_only' => ['sometimes', 'boolean'],
         ]);
         $companyId = $data['company_id'] ?? null;
+        $itemType = $data['item_type'] ?? null;
         $summaryOnly = $request->boolean('summary_only');
         $balanceQuery = DB::table('inventory_balances as b')->join('items as i', 'i.id', '=', 'b.item_id')
             ->when($companyId, fn ($q) => $q->where('b.company_id', $companyId))
+            ->when($itemType, fn ($q) => $q->where('i.item_type', $itemType))
             ->where('i.awaiting_first_receipt', false);
         $counts = null;
 
@@ -78,22 +82,25 @@ final class CompanyInventoryController extends Controller
             $available = StockDecimal::format($balances->reduce(fn (int $sum, $row): int => $sum + StockDecimal::parse((string) $row->quantity), 0));
         }
 
-        $assets = DB::table('office_assets')->when($companyId, fn ($q) => $q->where('company_id', $companyId));
-        $transit = DB::table('inventory_transfer_items as l')->join('inventory_transfers as t', 't.id', '=', 'l.inventory_transfer_id')
-            ->where('t.status', 'sent')->when($companyId, fn ($q) => $q->where(function ($q) use ($companyId): void {
-                $q->where('t.from_company_id', $companyId)->orWhere('t.to_company_id', $companyId);
-            }))->sum('l.quantity');
+        $assets = DB::table('office_assets as a')->join('items as i', 'i.id', '=', 'a.item_id')
+            ->when($companyId, fn ($q) => $q->where('a.company_id', $companyId))
+            ->when($itemType, fn ($q) => $q->where('i.item_type', $itemType));
+        $transitQuery = DB::table('inventory_transfer_items as l')->join('inventory_transfers as t', 't.id', '=', 'l.inventory_transfer_id')
+            ->join('items as i', 'i.id', '=', 'l.item_id')
+            ->where('t.status', 'sent')->when($itemType, fn ($q) => $q->where('i.item_type', $itemType));
+        $transit = (clone $transitQuery)->when($companyId, fn ($q) => $q->where(function ($q) use ($companyId): void {
+            $q->where('t.from_company_id', $companyId)->orWhere('t.to_company_id', $companyId);
+        }))->sum('l.quantity');
 
         $assetCounts = (clone $assets)->selectRaw(<<<'SQL'
-            COUNT(CASE WHEN status = 'available' THEN 1 END) AS available_units,
-            COUNT(CASE WHEN status = 'in_use' THEN 1 END) AS used_units,
-            COUNT(CASE WHEN status = 'damaged' THEN 1 END) AS damaged_units
+            COUNT(CASE WHEN a.status = 'available' THEN 1 END) AS available_units,
+            COUNT(CASE WHEN a.status = 'in_use' THEN 1 END) AS used_units,
+            COUNT(CASE WHEN a.status = 'damaged' THEN 1 END) AS damaged_units
             SQL)->first();
         $usedAssets = (int) $assetCounts->used_units;
         $damagedAssets = (int) $assetCounts->damaged_units;
-        $controlledTransit = $companyId === null ? $transit : DB::table('inventory_transfer_items as l')
-            ->join('inventory_transfers as t', 't.id', '=', 'l.inventory_transfer_id')
-            ->where('t.status', 'sent')->where('t.from_company_id', $companyId)->sum('l.quantity');
+        $controlledTransit = $companyId === null ? $transit : (clone $transitQuery)
+            ->where('t.from_company_id', $companyId)->sum('l.quantity');
         $controlled = StockDecimal::parse($available) + StockDecimal::parse((string) $controlledTransit) + ($usedAssets + $damagedAssets) * 1000;
 
         return ApiResponse::success([
@@ -103,7 +110,8 @@ final class CompanyInventoryController extends Controller
                 'assets_available' => (int) $assetCounts->available_units,
                 'assets_in_use' => $usedAssets, 'assets_damaged' => $damagedAssets,
                 'controlled_quantity' => StockDecimal::format($controlled),
-                'unallocated' => (string) DB::table('inventory_balances')->whereNull('company_id')->sum('quantity')],
+                'unallocated' => (string) DB::table('inventory_balances as b')->join('items as i', 'i.id', '=', 'b.item_id')
+                    ->whereNull('b.company_id')->when($itemType, fn ($q) => $q->where('i.item_type', $itemType))->sum('b.quantity')],
             'low_stock' => $balances->filter(fn ($b) => $b->is_active && StockDecimal::parse((string) $b->quantity) <= StockDecimal::parse((string) $b->minimum_stock))->values()->all(),
         ]);
     }

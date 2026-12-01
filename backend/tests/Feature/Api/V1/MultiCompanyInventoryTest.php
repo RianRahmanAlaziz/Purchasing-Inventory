@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
+use App\Domain\Asset\Actions\AssetWorkflow;
+use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
 use App\Domain\Distribution\Models\Distribution;
+use App\Domain\Inventory\Services\InventoryLedger;
 use App\Domain\Inventory\Services\StockService;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Models\Item;
@@ -367,6 +370,153 @@ final class MultiCompanyInventoryTest extends TestCase
             ->assertJsonMissingPath('data.summary_only');
         $this->getJson($url.'?summary_only=invalid')->assertUnprocessable()
             ->assertJsonValidationErrors('summary_only');
+    }
+
+    /** @return array<string, Item> */
+    private function itemTypeFixture(): array
+    {
+        $this->item->update(['name' => 'TYPEFILTER Habis pakai bersama', 'minimum_stock' => '2.000']);
+        $items = ['consumable' => $this->item];
+        foreach ([
+            ['consumable_zero', 'consumable', '0.000'],
+            ['consumable_legacy', 'consumable', '2.000'],
+            ['asset', 'office_asset', '2.000'],
+            ['asset_zero', 'office_asset', '0.000'],
+            ['asset_legacy', 'office_asset', '0.000'],
+        ] as [$key, $type, $minimum]) {
+            $items[$key] = Item::query()->create([
+                'category_id' => $this->item->category_id, 'sku' => 'TYPEFILTER-'.strtoupper($key),
+                'name' => 'TYPEFILTER '.$key, 'unit' => 'pcs', 'item_type' => $type,
+                'minimum_stock' => $minimum, 'is_active' => true,
+            ]);
+        }
+        $stock = app(StockService::class);
+        foreach ([
+            ['consumable', $this->ga, '0.000', '6.000'],
+            ['consumable', $this->k35, '0.000', '1.000'],
+            ['consumable_zero', $this->ga, '0.000', '1.000'],
+            ['consumable_zero', $this->ga, '1.000', '0.000'],
+            ['consumable_legacy', null, '0.000', '3.000'],
+            ['asset', $this->ga, '0.000', '6.000'],
+            ['asset', $this->k35, '0.000', '3.000'],
+            ['asset_zero', $this->ga, '0.000', '1.000'],
+        ] as [$key, $company, $expected, $target]) {
+            $stock->adjustTo((int) $items[$key]->id, $expected, $target, 'Saldo pengujian tab jenis barang',
+                (int) $this->operator->id, (string) Str::uuid(), $company?->id);
+        }
+        DB::transaction(function () use ($items): void {
+            app(InventoryLedger::class)->change($items['asset_legacy'], null, 2000, (int) $this->operator->id,
+                'legacy_opening', ['operation_key' => 'type-filter:'.Str::uuid()], 'Saldo aset lama belum diketahui PT');
+        });
+        $this->operator->givePermissionTo(['assets.manage', 'inventory.transfer.create', 'inventory.transfer.send']);
+        $assets = OfficeAsset::query()->where('item_id', $items['asset']->id)->where('company_id', $this->ga->id)->orderBy('id')->get();
+        $workflow = app(AssetWorkflow::class);
+        $workflow->transition($assets[0], $this->operator, 'assign', ['holder_name' => 'Pemegang pengujian', 'operation_key' => (string) Str::uuid()]);
+        $workflow->transition($assets[1], $this->operator, 'condition', ['condition' => 'damaged', 'operation_key' => (string) Str::uuid()]);
+        $zeroAsset = OfficeAsset::query()->where('item_id', $items['asset_zero']->id)->firstOrFail();
+        $workflow->transition($zeroAsset, $this->operator, 'assign', ['holder_name' => 'Pemegang saldo nol', 'operation_key' => (string) Str::uuid()]);
+        $transfers = app(TransferWorkflow::class);
+        $transfer = $transfers->save([
+            'from_company_id' => $this->ga->id, 'to_company_id' => $this->k35->id,
+            'items' => [
+                ['item_id' => $items['consumable']->id, 'quantity' => '2.000'],
+                ['item_id' => $items['asset']->id, 'quantity' => '1.000', 'asset_ids' => [$assets[2]->id]],
+            ],
+        ], $this->operator);
+        $transfers->send($transfer, $this->operator);
+
+        return $items;
+    }
+
+    public function test_item_type_filter_combines_with_company_low_stock_and_pagination_without_writing(): void
+    {
+        $items = $this->itemTypeFixture();
+        $beforeBalances = DB::table('inventory_balances')->orderBy('id')->get()->toJson();
+        $beforeMovements = DB::table('stock_movements')->count();
+        $url = '/api/v1/items?search=TYPEFILTER';
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.pagination.total', 6);
+        foreach ([
+            ['consumable', null, ['consumable', 'consumable_zero', 'consumable_legacy']],
+            ['office_asset', null, ['asset', 'asset_zero', 'asset_legacy']],
+            ['consumable', $this->ga, ['consumable', 'consumable_zero']],
+            ['office_asset', $this->ga, ['asset', 'asset_zero']],
+            ['consumable', $this->k35, ['consumable']],
+            ['office_asset', $this->k35, ['asset']],
+        ] as [$type, $company, $keys]) {
+            $scope = $url.'&item_type='.$type.($company === null ? '' : '&company_id='.$company->id);
+            $response = $this->getJson($scope)->assertOk()->assertJsonPath('meta.pagination.total', count($keys));
+            $this->assertEqualsCanonicalizing(array_map(fn (string $key): int => (int) $items[$key]->id, $keys),
+                array_column($response->json('data'), 'id'));
+            foreach ($response->json('data') as $row) {
+                $this->assertSame($type, $row['item_type']);
+            }
+        }
+        foreach ([['consumable', 'consumable_zero'], ['office_asset', 'asset_zero']] as [$type, $zeroKey]) {
+            $this->getJson($url.'&company_id='.$this->ga->id.'&item_type='.$type.'&low_stock=1')->assertOk()
+                ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $items[$zeroKey]->id)
+                ->assertJsonPath('data.0.stock_quantity', '0.000');
+        }
+        $this->getJson($url.'&company_id='.$this->ga->id.'&item_type=consumable&low_stock=0')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $items['consumable']->id);
+        $this->getJson($url.'&company_id='.$this->ga->id.'&item_type=consumable&per_page=1&page=2')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('meta.pagination.total', 2)
+            ->assertJsonPath('meta.pagination.last_page', 2)->assertJsonPath('data.0.id', $items['consumable']->id);
+        $this->assertSame($beforeBalances, DB::table('inventory_balances')->orderBy('id')->get()->toJson());
+        $this->assertSame($beforeMovements, DB::table('stock_movements')->count());
+    }
+
+    public function test_overview_item_type_scopes_full_and_summary_balances_counts_assets_and_transit(): void
+    {
+        $items = $this->itemTypeFixture();
+        $beforeBalances = DB::table('inventory_balances')->orderBy('id')->get()->toJson();
+        $beforeMovements = DB::table('stock_movements')->count();
+        $url = '/api/v1/inventory/overview';
+        foreach ([
+            [null, null, '16.000', 3, 6, 2, 1, '22.000', 5, [2, 3, 2]],
+            ['consumable', null, '8.000', 2, 0, 0, 0, '10.000', 3, [1, 2, 1]],
+            ['office_asset', null, '8.000', 1, 6, 2, 1, '12.000', 2, [1, 1, 1]],
+            ['consumable', $this->ga, '4.000', 2, 0, 0, 0, '6.000', 3, [1, 1, 0]],
+            ['office_asset', $this->ga, '3.000', 1, 3, 2, 1, '7.000', 2, [1, 1, 0]],
+            ['consumable', $this->k35, '1.000', 2, 0, 0, 0, '1.000', 3, [1, 1, 0]],
+            ['office_asset', $this->k35, '3.000', 1, 3, 0, 0, '3.000', 2, [1, 0, 0]],
+        ] as [$type, $company, $available, $transit, $assetAvailable, $used, $damaged, $controlled, $unallocated, $counts]) {
+            $scope = $url.'?'.http_build_query(array_filter(['item_type' => $type, 'company_id' => $company?->id], fn ($value): bool => $value !== null));
+            $full = $this->getJson($scope)->assertOk()->assertJsonMissingPath('data.summary_only')
+                ->assertJsonPath('data.totals.available', $available)
+                ->assertJsonPath('data.totals.assets_available', $assetAvailable)
+                ->assertJsonPath('data.totals.assets_in_use', $used)
+                ->assertJsonPath('data.totals.assets_damaged', $damaged)
+                ->assertJsonPath('data.totals.controlled_quantity', $controlled);
+            $this->assertSame($transit * 1000, StockDecimal::parse($full->json('data.totals.in_transit')));
+            $this->assertSame($unallocated * 1000, StockDecimal::parse($full->json('data.totals.unallocated')));
+            $this->getJson($scope.'&summary_only=1')->assertOk()->assertJsonPath('data.summary_only', true)
+                ->assertJsonCount(0, 'data.balances')->assertJsonCount(0, 'data.low_stock')
+                ->assertJsonPath('data.totals', $full->json('data.totals'))
+                ->assertJsonPath('data.counts', array_combine(['available', 'low', 'unallocated'], $counts));
+            foreach (array_merge($full->json('data.balances'), $full->json('data.low_stock')) as $balance) {
+                $item = collect($items)->firstWhere('id', $balance['item_id']);
+                $this->assertNotNull($item);
+                if ($type !== null) {
+                    $this->assertSame($type, $item->item_type);
+                }
+                if ($company !== null) {
+                    $this->assertSame((int) $company->id, (int) $balance['company_id']);
+                }
+            }
+        }
+        $this->assertSame($beforeBalances, DB::table('inventory_balances')->orderBy('id')->get()->toJson());
+        $this->assertSame($beforeMovements, DB::table('stock_movements')->count());
+    }
+
+    public function test_item_type_filter_rejects_unknown_values_on_items_and_both_overview_modes(): void
+    {
+        foreach (['/api/v1/items', '/api/v1/inventory/overview', '/api/v1/inventory/overview?summary_only=1'] as $url) {
+            foreach (['asset', 'all', ['consumable']] as $invalid) {
+                $separator = str_contains($url, '?') ? '&' : '?';
+                $this->getJson($url.$separator.http_build_query(['item_type' => $invalid]))->assertUnprocessable()
+                    ->assertJsonValidationErrors('item_type');
+            }
+        }
     }
 
     private function legacyDistribution(): Distribution

@@ -28,6 +28,8 @@ import { datePart, get, records, type ApiModule, type Column, type Operation, ty
 import { CompanySelect } from "@/features/inventory/components/CompanySelect";
 import { ItemImportDialog } from "@/features/items/components/ItemImportDialog";
 import { InventoryOverview } from "@/features/inventory/components/InventoryOverview";
+import { ItemTypeTabs } from "@/features/inventory/components/ItemTypeTabs";
+import { inventoryItemType, inventoryListPath, type InventoryItemType } from "@/features/inventory/utils/item-type";
 import { permittedOperations } from "../utils/operations";
 import { GoodsReceiptCorrectionModal } from "@/features/goods-receipts/components/GoodsReceiptCorrectionModal";
 
@@ -263,6 +265,9 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const params = useSearchParams();
   const [companyId, setCompanyId] = useState(() => /^[1-9]\d*$/.test(params.get("company_id") ?? "") ? params.get("company_id")! : "");
   const companyScoped = ["items", "stock-movements", "assets"].includes(slug);
+  const typeFilter = slug === "items" ? inventoryItemType(params.get("item_type")) : "";
+  const [typeState, setType] = useState({ filter: typeFilter, value: typeFilter });
+  const itemType = slug === "items" ? (typeState.filter === typeFilter ? typeState.value : typeFilter) : "";
   const [approvalScope, setApprovalScope] = useState<"mine" | "all">(() => params.get("view") === "history"
     || (params.get("status") && params.get("status") !== "pending_approval") ? "all" : "mine");
   const [revision, setRevision] = useState(0);
@@ -283,7 +288,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const [importingPpn, setImportingPpn] = useState(false);
   const [importError, setImportError] = useState("");
   const basePath = config.listEndpoint ?? config.endpoint;
-  const listPath = basePath + (companyScoped && companyId ? (basePath.includes("?") ? "&" : "?") + "company_id=" + companyId : "");
+  const listPath = companyScoped ? inventoryListPath(basePath, companyId, itemType) : basePath;
   const { data, loading, error } = useApiData<Row[]>(listPath, revision, true);
   const rows = data ?? [];
   const actionable = slug === "approvals" ? rows.filter(row => permittedOperations(config, row, user).length > 0) : [];
@@ -297,16 +302,26 @@ export function ApiModuleView({ slug }: { slug: string }) {
     && config.columns.some(column => text(row, column).toLowerCase().includes(query.trim().toLowerCase())));
   const tableColumns = config.listColumns
     ? config.columns.filter(column => config.listColumns!.includes(column.key)) : config.columns;
-  const pagination = usePagination(filtered, JSON.stringify([slug, query, status, companyId, approvalScope]));
+  const pagination = usePagination(filtered, JSON.stringify([slug, query, status, companyId, itemType, approvalScope]));
   const createLabel = ({ items: "Tambah Barang", "goods-receipts": "Catat Penerimaan", distributions: "Distribusikan Barang", "inventory-transfers": "Buat Transfer", "purchase-orders": "Buat Purchase Order" } as Record<string, string>)[slug] ?? "Tambah " + config.title;
-  const hasFilters = !!(query.trim() || status || companyId);
+  const hasFilters = !!(query.trim() || status || companyId || itemType);
 
   function clearFilters() {
     setQuery({ search, value: "" });
     setStatus({ filter, value: "" });
     setCompanyId("");
+    setType({ filter: typeFilter, value: "" });
     const url = new URL(window.location.href);
-    for (const key of ["q", "status", "company_id"]) url.searchParams.delete(key);
+    for (const key of ["q", "status", "company_id", "item_type"]) url.searchParams.delete(key);
+    window.history.replaceState(null, "", url);
+  }
+
+  function changeItemType(value: InventoryItemType) {
+    setType({ filter: typeFilter, value });
+    setSelection(null);
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set("item_type", value);
+    else url.searchParams.delete("item_type");
     window.history.replaceState(null, "", url);
   }
 
@@ -396,8 +411,14 @@ export function ApiModuleView({ slug }: { slug: string }) {
     </div></div>
     {notice && <p className="form-hint" role="status">{notice}</p>}
     {importError && <p className="form-error" role="alert">{importError}</p>}
-    {slug === "items" && user.permissions.includes("inventory.view") && <InventoryOverview companyId={companyId} revision={revision}/>}
-    <section className="panel module-panel">
+    {slug === "items" && <ItemTypeTabs value={itemType} onChange={changeItemType}/>}
+    {slug === "items" && itemType === "office_asset" && canAccessModule(user, "assets") && <p className="form-hint">
+      <Link className="text-link" href={"/assets" + (companyId ? "?company_id=" + companyId : "")}>Lihat kode, kondisi, dan pemegang unit aset</Link>
+    </p>}
+    {slug === "items" && user.permissions.includes("inventory.view") && <InventoryOverview companyId={companyId} itemType={itemType} revision={revision}/>}
+    <section className="panel module-panel" id={slug === "items" ? "stock-items-panel" : undefined}
+      role={slug === "items" ? "tabpanel" : undefined} tabIndex={slug === "items" ? 0 : undefined}
+      aria-labelledby={slug === "items" ? "stock-type-" + (itemType || "all") : undefined} aria-busy={loading}>
       <div className="panel-header"><div><h2>Daftar {config.title} <span className="count-pill">{filtered.length}</span></h2></div>
         <Button variant="secondary" disabled={loading} onClick={refresh}>Muat ulang</Button></div>
       {slug === "items" && companyId && <p className="form-hint" style={{ marginInline: 21 }}>Daftar hanya menampilkan barang yang sudah tercatat di PT pilihan, termasuk stok yang sudah habis. Barang dari PT lain tidak ikut ditampilkan.</p>}
@@ -437,7 +458,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
     </section>
     {canCreate && selection?.mode === "create" && (slug === "purchase-orders"
       ? <CreateOrderModal onClose={() => setSelection(null)} onSaved={saved}/>
-      : <ApiRecordEditor config={config} close={() => setSelection(null)} saved={saved}
+      : <ApiRecordEditor config={config} close={() => setSelection(null)} saved={saved} initialItemType={slug === "items" ? itemType : undefined}
         importItems={slug === "items" ? () => setSelection({ mode: "import" }) : undefined}/>)}
     {slug === "items" && canCreate && selection?.mode === "import" && <ItemImportDialog close={closeSelection}
       onImported={(count: number) => { setNotice(`${count} barang berhasil diimpor.`); closeSelection(); refresh(); }}/>}

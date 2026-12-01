@@ -8,6 +8,7 @@ import { formatQuantity } from "@/lib/quantity";
 import { CompanySelect } from "./CompanySelect";
 import { inventoryItemCounts, type InventoryBalanceRow } from "../utils/overview-metrics";
 import { useSession } from "@/features/auth/Session";
+import type { InventoryItemType } from "../utils/item-type";
 
 type Overview = {
   balances: InventoryBalanceRow[];
@@ -16,14 +17,15 @@ type Overview = {
   counts?: ReturnType<typeof inventoryItemCounts>;
 };
 
-export function InventoryOverview({ companyId = "", revision = 0, showCompanyFilter = false }: {
-  companyId?: string; revision?: number; showCompanyFilter?: boolean;
+export function InventoryOverview({ companyId = "", itemType = "", revision = 0, showCompanyFilter = false }: {
+  companyId?: string; itemType?: InventoryItemType; revision?: number; showCompanyFilter?: boolean;
 }) {
   const [selection, setSelection] = useState("");
   const user = useSession();
   const selected = showCompanyFilter ? selection : companyId;
   const params = new URLSearchParams();
   if (selected) params.set("company_id", selected);
+  if (itemType) params.set("item_type", itemType);
   if (!showCompanyFilter) params.set("summary_only", "1");
   const overview = useApiData<Overview>("inventory/overview" + (params.size ? "?" + params.toString() : ""), revision);
   const totals = overview.data?.totals;
@@ -33,18 +35,20 @@ export function InventoryOverview({ companyId = "", revision = 0, showCompanyFil
   const metrics = totals ? [
     { label: "Jenis barang tersedia", value: counts.available, icon: "stock", tone: "mint" },
     { label: "Jenis barang menipis", value: counts.low, icon: "alert", tone: "peach" },
-    { label: "Unit aset tersedia", value: totals.assets_available, icon: "box", tone: "lavender" },
-    { label: "Unit aset digunakan", value: totals.assets_in_use, icon: "employee", tone: "blue" },
+    ...(itemType === "consumable" ? [] : [
+      { label: "Unit aset tersedia", value: totals.assets_available, icon: "box", tone: "lavender" },
+      { label: "Unit aset digunakan", value: totals.assets_in_use, icon: "employee", tone: "blue" },
+    ]),
   ] : [];
 
   return <section className="panel module-panel inventory-overview">
-    <div className="panel-header"><div><h2>Persediaan per PT</h2><p>{selected ? "Ringkasan PT yang dipilih." : "Ringkasan seluruh PT. Jumlah stok dilihat per barang beserta satuannya."}</p></div>
+    <div className="panel-header"><div><h2>{itemType === "consumable" ? "Persediaan Habis Pakai" : itemType === "office_asset" ? "Persediaan Aset Kantor" : "Persediaan per PT"}</h2><p>{selected ? "Ringkasan PT yang dipilih." : "Ringkasan seluruh PT. Jumlah stok dilihat per barang beserta satuannya."}</p></div>
       {showCompanyFilter && <CompanySelect compact value={selection} onChange={setSelection} label="Filter PT persediaan"/>}
     </div>
     {overview.loading && <p className="loading-state" role="status">Memuat persediaan...</p>}
     {overview.error && <p className="form-error" role="alert">{overview.error}</p>}
     {totals && <>
-      <div className="inventory-metrics">{metrics.map(metric => <div className="inventory-metric" key={metric.label}>
+      <div className={"inventory-metrics" + (itemType === "consumable" ? " consumables" : "")}>{metrics.map(metric => <div className="inventory-metric" key={metric.label}>
         <span className={"stat-icon " + metric.tone}><Icon name={metric.icon} size={17}/></span>
         <div><small>{metric.label}</small><strong>{formatQuantity(metric.value)}</strong></div>
       </div>)}</div>

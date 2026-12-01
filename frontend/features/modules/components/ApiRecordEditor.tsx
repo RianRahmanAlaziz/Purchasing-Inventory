@@ -161,22 +161,22 @@ function Input({ field, value, lookup, path, change, name, error, retry, readOnl
 
 type Line = { key: string; values: FormValues };
 const EMPTY_FIELDS: Field[] = [];
-type Props = { config: ApiModule; row?: Row; close: () => void; saved: () => void; importItems?: () => void };
+type Props = { config: ApiModule; row?: Row; close: () => void; saved: () => void; importItems?: () => void; initialItemType?: "" | "consumable" | "office_asset" };
 
-export function ApiRecordEditor({ config, row, close, saved, importItems }: Props) {
+export function ApiRecordEditor({ config, row, close, saved, importItems, initialItemType }: Props) {
   const user = useSession();
   const formRef = useRef<HTMLFormElement>(null);
   const fields = (config.fields ?? []).filter(field => !row || !field.createOnly).map(field =>
     row && config.endpoint === "items" && field.key === "sku" ? { ...field, label: "Kode barang", required: true } : field);
   const lineFields = config.lines?.fields ?? EMPTY_FIELDS;
-  const [initial] = useState(() => {
+  const [initial] = useState<{ values: FormValues; lines: Line[] }>(() => {
     const existing = records(row, "items");
-    return { values: initialValues(fields, row), lines: existing.length
+    return { values: { ...initialValues(fields, row), ...(!row && config.endpoint === "items" && initialItemType ? { item_type: initialItemType } : {}) }, lines: existing.length
       ? existing.map(line => ({ key: String(line.id), values: initialValues(lineFields, line) }))
       : config.lines ? [{ key: "first", values: initialValues(lineFields) }] : [] };
   });
   const signature = JSON.stringify({ initial, fields: fields.map(field => field.key), lines: lineFields.map(field => field.key) });
-  const draftKey = `ris-form-v1-${user.id}-${config.endpoint}-${row?.id ?? "new"}`;
+  const draftKey = `ris-form-v1-${user.id}-${config.endpoint}-${row?.id ?? "new"}${!row && config.endpoint === "items" && initialItemType ? "-" + initialItemType : ""}`;
   const [draft] = useState(() => readFormDraft<{ values: FormValues; lines: Line[] }>(draftKey, signature));
   const [values, setValues] = useState(() => draft?.input.values ?? initial.values);
   const [lines, setLines] = useState<Line[]>(() => draft?.input.lines ?? initial.lines);
