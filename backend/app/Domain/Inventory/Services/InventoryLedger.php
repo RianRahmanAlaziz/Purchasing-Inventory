@@ -6,6 +6,7 @@ namespace App\Domain\Inventory\Services;
 
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Exceptions\StockConflictException;
+use App\Domain\Inventory\Models\InventoryBalance;
 use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Models\Item;
@@ -13,6 +14,23 @@ use Illuminate\Support\Facades\DB;
 
 final class InventoryLedger
 {
+    public function ensureLocation(Item $item, int $companyId): void
+    {
+        if (DB::transactionLevel() < 1) {
+            throw new StockConflictException('Pencatatan lokasi barang wajib berada dalam transaksi.');
+        }
+        Item::query()->lockForUpdate()->findOrFail($item->id);
+        if (Company::query()->whereKey($companyId)->sharedLock()->first() === null) {
+            throw new StockConflictException('PT lokasi tidak tersedia.');
+        }
+
+        // The import record is the provenance; a zero balance is not a stock movement.
+        InventoryBalance::query()->firstOrCreate(
+            ['item_id' => $item->id, 'location_key' => $companyId],
+            ['company_id' => $companyId, 'quantity' => '0.000'],
+        );
+    }
+
     public function balance(Item $item, ?int $companyId): int
     {
         if (DB::transactionLevel() < 1) {

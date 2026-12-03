@@ -6,6 +6,7 @@ namespace App\Domain\Item\Actions;
 
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Exceptions\StockConflictException;
+use App\Domain\Inventory\Services\InventoryLedger;
 use App\Domain\Inventory\Services\StockService;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Import\ItemImportCategories;
@@ -76,6 +77,8 @@ final class ImportItems
                                 'Stok awal impor #'.$record->id.' baris '.$number, (int) $actor->id,
                                 $this->rowKey($key, $number), $companyId,
                             );
+                        } elseif ($companyId !== null) {
+                            app(InventoryLedger::class)->ensureLocation($item, $companyId);
                         }
                         $ids[] = $item->id;
                     } catch (ValidationException $exception) {

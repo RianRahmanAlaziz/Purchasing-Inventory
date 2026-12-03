@@ -263,7 +263,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const create = config.mutations?.create;
   const canCreate = !!config.fields && (typeof create === "function" ? create(user) : !!create && user.permissions.includes(create));
   const params = useSearchParams();
-  const [companyId, setCompanyId] = useState(() => /^[1-9]\d*$/.test(params.get("company_id") ?? "") ? params.get("company_id")! : "");
+  const companyId = /^[1-9]\d*$/.test(params.get("company_id") ?? "") ? params.get("company_id")! : "";
   const companyScoped = ["items", "stock-movements", "assets"].includes(slug);
   const typeFilter = slug === "items" ? inventoryItemType(params.get("item_type")) : "";
   const [typeState, setType] = useState({ filter: typeFilter, value: typeFilter });
@@ -306,10 +306,17 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const createLabel = ({ items: "Tambah Barang", "goods-receipts": "Catat Penerimaan", distributions: "Distribusikan Barang", "inventory-transfers": "Buat Transfer", "purchase-orders": "Buat Purchase Order" } as Record<string, string>)[slug] ?? "Tambah " + config.title;
   const hasFilters = !!(query.trim() || status || companyId || itemType);
 
+  function changeCompanyId(value: string) {
+    setSelection(null);
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set("company_id", value);
+    else url.searchParams.delete("company_id");
+    window.history.replaceState(null, "", url);
+  }
+
   function clearFilters() {
     setQuery({ search, value: "" });
     setStatus({ filter, value: "" });
-    setCompanyId("");
     setType({ filter: typeFilter, value: "" });
     const url = new URL(window.location.href);
     for (const key of ["q", "status", "company_id", "item_type"]) url.searchParams.delete(key);
@@ -428,7 +435,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
       </div>}
       <div className="table-toolbar">
         <label className="table-search"><Icon name="search" size={18}/><input aria-label={"Cari " + config.title} placeholder="Cari data..." value={query} onChange={event => setQuery({ search, value: event.target.value })}/></label>
-        {companyScoped && <CompanySelect compact value={companyId} onChange={value => { setCompanyId(value); setSelection(null); }} label="Filter PT"/>}
+        {companyScoped && <CompanySelect compact value={companyId} onChange={changeCompanyId} label="Filter PT"/>}
         {statusKey && <select aria-label="Filter status" value={status} onChange={event => setStatus({ filter, value: event.target.value })}>
           <option value="">Semua status</option>{choices.map(value => <option key={value} value={value}>{statusText(value === "true" ? true : value === "false" ? false : value, statusKey, statusLabels)}</option>)}
         </select>}
@@ -460,8 +467,12 @@ export function ApiModuleView({ slug }: { slug: string }) {
       ? <CreateOrderModal onClose={() => setSelection(null)} onSaved={saved}/>
       : <ApiRecordEditor config={config} close={() => setSelection(null)} saved={saved} initialItemType={slug === "items" ? itemType : undefined}
         importItems={slug === "items" ? () => setSelection({ mode: "import" }) : undefined}/>)}
-    {slug === "items" && canCreate && selection?.mode === "import" && <ItemImportDialog close={closeSelection}
-      onImported={(count: number) => { setNotice(`${count} barang berhasil diimpor.`); closeSelection(); refresh(); }}/>}
+    {slug === "items" && canCreate && selection?.mode === "import" && <ItemImportDialog close={closeSelection} initialCompanyId={companyId}
+      onImported={(count, importedCompanyId) => {
+        clearFilters(); changeCompanyId(importedCompanyId);
+        setNotice(`${count} barang berhasil diimpor. ${importedCompanyId ? "Daftar menampilkan PT tujuan impor." : "Barang tersimpan di daftar Semua PT."}`);
+        closeSelection(); refresh();
+      }}/>}
     {selection?.mode === "edit" && (slug === "purchase-orders"
       ? <CreateOrderModal row={selection.row} onClose={() => setSelection({ mode: "detail", row: selection.row })} onSaved={saved}/>
       : <ApiRecordEditor config={config} row={selection.row}

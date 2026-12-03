@@ -28,14 +28,16 @@ function issueLabel(field: string) {
     jenis_barang: "Jenis barang", stok_awal: "Stok awal", stok_minimum: "Stok minimum", stok_maksimum: "Stok maksimum", harga: "Harga", satuan: "Satuan" };
   const match = /^rows\.(\d+)(?:\.(.+))?$/.exec(field);
   if (match) return "Baris " + match[1] + (match[2] ? " · " + (labels[match[2]] ?? "Data barang") : "");
-  return field === "company_id" ? "PT stok awal" : field === "file" ? "Berkas" : field === "idempotency_key" ? "Kode impor" : "Data impor";
+  return field === "company_id" ? "PT tujuan barang" : field === "file" ? "Berkas" : field === "idempotency_key" ? "Kode impor" : "Data impor";
 }
 
-export function ItemImportDialog({ close, onImported }: { close: () => void; onImported: (count: number) => void }) {
+export function ItemImportDialog({ close, onImported, initialCompanyId = "" }: {
+  close: () => void; onImported: (count: number, companyId: string) => void; initialCompanyId?: string;
+}) {
   const user = useSession();
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
-  const [companyId, setCompanyId] = useState("");
+  const [companyId, setCompanyId] = useState(initialCompanyId);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState<"preview" | "import" | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -65,7 +67,7 @@ export function ItemImportDialog({ close, onImported }: { close: () => void; onI
         setPreview(result.data); setIssues(issuesFrom(result.data.errors));
       } else {
         if (!Number.isInteger(result?.data?.created_count) || Number(result?.data?.created_count) < 0) throw new Error("Hasil impor belum dapat dikonfirmasi. Coba kirim ulang berkas yang sama.");
-        onImported(Number(result?.data?.created_count)); close();
+        onImported(Number(result?.data?.created_count), companyId); close();
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Koneksi terputus. Coba lagi."); }
     finally { setBusy(null); }
@@ -84,16 +86,16 @@ export function ItemImportDialog({ close, onImported }: { close: () => void; onI
             <input required type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={event => { setFile(event.target.files?.[0] ?? null); resetPreview(); }}/>
           </label>
-          <CompanySelect value={companyId} onChange={value => { setCompanyId(value); resetPreview(); }} disabled={!canAdjust}
-            placeholder="Pilih PT tujuan stok awal" label="PT tujuan stok awal"/>
+          <CompanySelect value={companyId} onChange={value => { setCompanyId(value); resetPreview(); }}
+            placeholder="Pilih PT tujuan barang" label="PT tujuan barang"/>
         </div>
         <p className="form-hint">Gunakan nama kategori pada dropdown Excel. Kode barang boleh dikosongkan agar dibuat otomatis. Impor menambah barang baru; stok barang lama dikoreksi melalui detail barang.</p>
-        <p className="form-hint">Isi angka langsung sebagai angka Excel, misalnya 1000 dan 25000. Pilih PT jika ada stok awal. Template lama tetap dapat digunakan.</p>
-        {!canAdjust && <p className="form-hint">Akun Anda dapat mengimpor barang dengan stok awal 0. Pencatatan stok awal memerlukan izin penyesuaian stok.</p>}
+        <p className="form-hint">Isi angka langsung sebagai angka Excel, misalnya 1000 dan 25000. Pilih PT agar barang tercatat di sana, termasuk jika stok awal 0. Tanpa PT, stok awal harus 0 dan barang hanya masuk daftar Semua PT.</p>
+        {!canAdjust && <p className="form-hint">Akun Anda dapat memilih PT dan mengimpor barang dengan stok awal 0. Stok awal di atas 0 memerlukan izin penyesuaian stok.</p>}
         {preview && <section aria-label="Pratinjau impor">
           <h3>Hasil pemeriksaan</h3>
           <p>{preview.totals.rows} barang diperiksa. {preview.totals.valid_rows} baris valid; {preview.totals.invalid_rows} baris perlu diperbaiki.</p>
-          <p>PT tujuan stok awal: <strong>{preview.company_name || "Belum dipilih (stok awal harus 0)"}</strong></p>
+          <p>PT tujuan barang: <strong>{preview.company_name || "Tidak dipilih; barang tersimpan tanpa lokasi PT"}</strong></p>
           <p className="form-hint">Belum ada barang atau stok yang disimpan.{preview.can_import ? " Periksa nama, PT, jumlah, dan harga sebelum mengimpor." : " Perbaiki Excel atau pilihan PT, lalu periksa kembali."}</p>
           {preview.duplicates?.some(duplicate => duplicate.kind === "name") && <p className="form-error" role="status">Ada nama barang yang mirip dengan data lain. Periksa kembali agar tidak membuat barang ganda.</p>}
           {issuesFrom(preview.warnings).map(issue => <p key={issue.field} className="form-hint">{issueLabel(issue.field)}: {issue.messages.join(" ")}</p>)}

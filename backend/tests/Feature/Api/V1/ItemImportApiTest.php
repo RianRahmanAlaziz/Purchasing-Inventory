@@ -41,7 +41,7 @@ final class ItemImportApiTest extends TestCase
         $this->assertSame('testing', app()->environment());
         $this->assertSame('mysql', DB::getDefaultConnection());
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
-        foreach (['items.create', 'items.manage', 'inventory.adjust'] as $name) {
+        foreach (['items.create', 'items.manage', 'items.view', 'inventory.view', 'inventory.adjust'] as $name) {
             Permission::findOrCreate($name, 'web');
         }
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -151,6 +151,129 @@ final class ItemImportApiTest extends TestCase
         $automatic = Item::query()->findOrFail($response->json('data.item_ids.1'));
         $this->assertSame(sprintf('SKU-%06d', $automatic->id), $automatic->sku);
         $this->assertSame('0.000', $automatic->stock_quantity);
+    }
+
+    public function test_zero_and_blank_initial_stock_remain_visible_in_the_selected_pt_without_creating_stock(): void
+    {
+        $this->actor(['items.create', 'items.view', 'inventory.view']);
+        $otherCompany = Company::query()->create(['name' => 'PT Lain', 'address' => 'Alamat pengujian']);
+        $file = $this->workbook([
+            $this->row(['sku' => 'ZERO-CONSUMABLE', 'stok_awal' => '0']),
+            $this->row(['sku' => 'BLANK-CONSUMABLE', 'stok_awal' => '']),
+            $this->row(['sku' => 'ZERO-ASSET', 'jenis_barang' => 'office_asset', 'satuan' => 'pcs', 'stok_awal' => '0']),
+            $this->row(['sku' => 'BLANK-ASSET', 'jenis_barang' => 'office_asset', 'satuan' => 'pcs', 'stok_awal' => '']),
+        ]);
+        $data = ['company_id' => $this->company->id, 'idempotency_key' => (string) Str::uuid()];
+        $response = $this->upload($file, $data)->assertCreated()->assertJsonPath('data.created_count', 4);
+        $ids = $response->json('data.item_ids');
+
+        $selected = $this->getJson('/api/v1/items?company_id='.$this->company->id)
+            ->assertOk()->assertJsonCount(4, 'data')->assertJsonPath('meta.pagination.total', 4);
+        $this->assertEqualsCanonicalizing($ids, array_column($selected->json('data'), 'id'));
+        foreach ($selected->json('data') as $item) {
+            $this->assertSame('0.000', $item['stock_quantity']);
+            $this->assertSame('0.000', $item['total_stock_quantity']);
+            $this->assertTrue($item['is_low_stock']);
+            $this->assertContains([
+                'company_id' => $this->company->id, 'company_name' => $this->company->name, 'quantity' => '0.000',
+            ], $item['company_balances']);
+        }
+        $this->getJson('/api/v1/items?company_id='.$otherCompany->id)
+            ->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.pagination.total', 0);
+        $this->getJson('/api/v1/items?company_id='.$this->company->id.'&low_stock=1')
+            ->assertOk()->assertJsonCount(4, 'data');
+        foreach (['consumable', 'office_asset'] as $type) {
+            $this->getJson('/api/v1/items?company_id='.$this->company->id.'&item_type='.$type)
+                ->assertOk()->assertJsonCount(2, 'data');
+        }
+        $this->getJson('/api/v1/inventory/overview?company_id='.$this->company->id.'&summary_only=1')
+            ->assertOk()->assertJsonPath('data.counts.low', 4)->assertJsonPath('data.counts.available', 0)
+            ->assertJsonPath('data.totals.available', '0.000')->assertJsonPath('data.totals.assets_available', 0);
+        $this->assertSame(4, DB::table('inventory_balances')->where('company_id', $this->company->id)->count());
+        $this->assertSame('0.000', (string) DB::table('items')->sum('stock_quantity'));
+        foreach (['stock_adjustments', 'stock_movements', 'office_assets'] as $table) {
+            $this->assertSame(0, DB::table($table)->count(), $table.' tidak boleh dibuat untuk stok awal nol.');
+        }
+
+        $balances = DB::table('inventory_balances')->orderBy('id')->get()->toArray();
+        $this->upload($file, $data)->assertOk()->assertJsonPath('data.replayed', true)
+            ->assertJsonPath('data.item_ids', $ids);
+        $this->assertSame(4, Item::query()->count());
+        $this->assertEquals($balances, DB::table('inventory_balances')->orderBy('id')->get()->toArray());
+        $this->assertDatabaseHas('item_imports', [
+            'id' => $response->json('data.import_id'), 'company_id' => $this->company->id, 'created_count' => 4,
+        ]);
+    }
+
+    public function test_late_import_failure_rolls_back_zero_stock_pt_links_and_positive_stock_together(): void
+    {
+        $this->actor(['items.create', 'inventory.adjust']);
+        $lateCategory = Category::query()->create(['code' => 'IMP-LATE-ZERO', 'name' => 'Kategori Berubah', 'is_active' => true]);
+        $changed = false;
+        DB::listen(static function (QueryExecuted $query) use (&$changed, $lateCategory): void {
+            if (! $changed && str_starts_with($query->sql, 'insert into `stock_adjustments`')) {
+                $changed = true;
+                Category::query()->whereKey($lateCategory->id)->update(['is_active' => false]);
+            }
+        });
+        $this->upload($this->workbook([
+            $this->row(['sku' => 'ZERO-BEFORE-FAILURE', 'stok_awal' => '0']),
+            $this->row(['sku' => 'STOCK-BEFORE-FAILURE', 'stok_awal' => '1']),
+            $this->row(['sku' => 'LATE-FAILURE', 'kode_kategori' => 'IMP-LATE-ZERO', 'stok_awal' => '1']),
+        ]), ['company_id' => $this->company->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('rows.4.kode_kategori');
+
+        $this->assertTrue($changed);
+        $this->assertTrue($lateCategory->fresh()->is_active);
+        foreach (['items', 'inventory_balances', 'stock_adjustments', 'stock_movements', 'office_assets', 'item_imports'] as $table) {
+            $this->assertSame(0, DB::table($table)->count(), $table.' harus rollback.');
+        }
+    }
+
+    public function test_existing_import_pt_membership_is_restored_without_reimporting_or_changing_stock(): void
+    {
+        $this->actor(['items.create', 'items.view', 'inventory.adjust']);
+        $file = $this->workbook([
+            $this->row(['sku' => 'OLD-ZERO-STOCK', 'stok_awal' => '0']),
+            $this->row(['sku' => 'OLD-POSITIVE-STOCK', 'stok_awal' => '5.250']),
+        ]);
+        $data = ['company_id' => $this->company->id, 'idempotency_key' => (string) Str::uuid()];
+        $response = $this->upload($file, $data)->assertCreated();
+        [$zeroItemId, $positiveItemId] = $response->json('data.item_ids');
+
+        DB::table('inventory_balances')->where('item_id', $zeroItemId)
+            ->where('company_id', $this->company->id)->delete();
+        $this->getJson('/api/v1/items?company_id='.$this->company->id)
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $positiveItemId);
+        $existingBalances = DB::table('inventory_balances')->orderBy('id')->get()->toArray();
+        $snapshots = [];
+        foreach (['items', 'stock_movements', 'stock_adjustments', 'office_assets', 'item_imports'] as $table) {
+            $snapshots[$table] = DB::table($table)->orderBy('id')->get()->toArray();
+        }
+
+        $migration = require database_path('migrations/2026_12_03_120001_restore_imported_item_company_locations.php');
+        $migration->up();
+        $restoredBalances = DB::table('inventory_balances')->orderBy('id')->get()->toArray();
+        $migration->up();
+        $this->assertEquals($restoredBalances, DB::table('inventory_balances')->orderBy('id')->get()->toArray());
+        foreach ($existingBalances as $balance) {
+            $this->assertEquals($balance, DB::table('inventory_balances')->where('id', $balance->id)->first());
+        }
+        $this->assertDatabaseHas('inventory_balances', [
+            'item_id' => $zeroItemId, 'company_id' => $this->company->id, 'quantity' => '0.000',
+        ]);
+        $this->assertDatabaseHas('inventory_balances', [
+            'item_id' => $positiveItemId, 'company_id' => $this->company->id, 'quantity' => '5.250',
+        ]);
+        $selected = $this->getJson('/api/v1/items?company_id='.$this->company->id)
+            ->assertOk()->assertJsonCount(2, 'data');
+        $this->assertEqualsCanonicalizing([$zeroItemId, $positiveItemId], array_column($selected->json('data'), 'id'));
+        $this->upload($file, $data)->assertOk()->assertJsonPath('data.replayed', true)
+            ->assertJsonPath('data.item_ids', [$zeroItemId, $positiveItemId]);
+        $this->assertEquals($restoredBalances, DB::table('inventory_balances')->orderBy('id')->get()->toArray());
+        foreach ($snapshots as $table => $rows) {
+            $this->assertEquals($rows, DB::table($table)->orderBy('id')->get()->toArray(), $table.' harus tetap sama.');
+        }
     }
 
     public function test_actual_downloadable_template_is_empty_and_its_filled_data_sheet_imports_only_that_sheet(): void

@@ -85,7 +85,7 @@ final class CreateItemImportTemplate
         $instructions = [
             ['Panduan Impor Stok Barang', 'Isi Data Barang lalu periksa pratinjau di aplikasi sebelum menyimpan.'],
             ['Baris yang diimpor', 'Isi sheet Data Barang mulai baris 2. Maksimal 500 baris. Sheet lain tidak diimpor.'],
-            ['PT stok awal', 'Pilih PT di formulir aplikasi. Stok awal di atas 0 masuk ke PT tersebut dan membutuhkan izin penyesuaian stok.'],
+            ['PT tujuan barang', 'Pilih PT di formulir aplikasi agar barang tercatat di sana, termasuk jika stok awal 0. Stok awal di atas 0 membutuhkan izin penyesuaian stok.'],
             ['Kode Barang', 'Boleh kosong agar kode dibuat otomatis. Kode yang sudah terdaftar atau berulang di file ditolak.'],
             ['Kategori', 'Pilih nama dari dropdown. Kategori sesuai data aktif saat template diunduh; unduh ulang jika daftar berubah.'],
             ['Nama kategori kembar', 'Pilih Nama [Kode] dari dropdown, atau gunakan judul Kode Kategori dan isi kode yang sesuai.'],
