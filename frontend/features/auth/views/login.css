@@ -37,6 +37,12 @@
 .ris-login-demo dd { margin: 0; color: #3e5d89; font-family: Consolas, monospace; overflow-wrap: anywhere; }
 .ris-login-demo button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #305b9d; font-size: 11px; font-weight: 600; padding: 4px 0; }
 .ris-login-demo button:hover { text-decoration: underline; }
+@media screen {
+  .ris-login-formSide h2 { color: var(--text-heading); }
+  .ris-login-form label, .ris-login-form input, .ris-login-demo dd { color: var(--foreground); }
+  .ris-login-demo > small, .ris-login-demo dt { color: var(--muted); }
+  .ris-login-form input::placeholder { color: var(--text-placeholder); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) { .ris-login-page * { transition: none; } }
 @media (max-width: 800px) { .ris-login-formSide { padding: 40px 28px; } .ris-login-story { padding: 30px 25px; } .ris-login-story h1 { font-size: 20px; } }
 @media (max-width: 600px) { .ris-login-page { padding: 16px; } .ris-login-shell { grid-template-columns: 1fr; max-width: 420px; border-radius: 20px; } .ris-login-story { padding: 22px 28px; } .ris-login-storyContent { display: none; } .ris-login-brand { font-size: 24px; } .ris-login-brandIcon { width: 40px; height: 40px; } .ris-login-formSide { padding: 30px 28px; } .ris-login-form input { font-size: 16px; } }

@@ -2,12 +2,14 @@
 @media screen {
   :root {
     --background: #edf4ff;
-    --foreground: #213554;
+    --foreground: #1f2937;
+    --text-heading: #111827;
     --primary: #244897;
     --primary-hover: #15366f;
     --primary-soft: #e5efff;
     --primary-muted: #bfd8ff;
-    --muted: #6b7f9d;
+    --muted: #374151;
+    --text-placeholder: #4b5563;
     --line: #dce7f5;
     --accent: #168bff;
     --navy: #143e76;
@@ -852,4 +854,121 @@
     box-shadow: 0 6px 16px #107c4140, inset 0 1px 0 #ffffff24;
   }
   .button-excel-outline:focus-visible, .button-excel:focus-visible { box-shadow: 0 0 0 3px #21734633; }
+}
+
+/* Neutral text on bright surfaces; semantic colors and printed documents retain their styles. */
+@media screen {
+  .page-heading h1,
+  .panel-header h2,
+  .modal > header h2,
+  .api-record-editor > header h2,
+  .po-document-editor > header h2,
+  .panel table:not(.po-lines) th,
+  .chart-summary h3,
+  .empty-state h3,
+  .profile-panel h2,
+  .help-panel h2,
+  .api-record-editor .line-editor-heading h3,
+  .po-document-editor .line-editor-heading h3 {
+    color: var(--text-heading);
+  }
+
+  .nav-link:not(.active),
+  .breadcrumb strong,
+  .account-trigger,
+  .account-option:not(.account-logout),
+  .panel table:not(.po-lines) td,
+  .supplier-cell,
+  .stat-value,
+  .stock-row strong,
+  .activity strong,
+  .detail-grid strong,
+  .inventory-metric strong,
+  .pagination-summary strong,
+  .pagination-nav button:not([aria-current="page"]),
+  .help-panel summary,
+  .modal .order-form label,
+  .modal .editor-label,
+  .access-choices legend,
+  .editor-totals strong,
+  .po-suggestions,
+  .po-suggestion,
+  .approval-fields label,
+  .approval-fields input,
+  .approval-fields textarea,
+  input,
+  select,
+  textarea,
+  .table-search input,
+  .order-form input,
+  .order-form select,
+  .order-form textarea,
+  .api-record-editor :is(input, select, textarea),
+  .po-document-editor :is(input, select, textarea) {
+    color: var(--foreground);
+  }
+
+  .nav-group > p,
+  .sidebar-foot,
+  .sidebar-foot small,
+  .breadcrumb,
+  .eyebrow,
+  .page-heading p,
+  .date-label,
+  .overview-note p,
+  .stat-top,
+  .stat-card > p,
+  .stat-bottom small,
+  .panel-header p,
+  .chart-summary small,
+  .chart-summary h3 > span,
+  .x-label,
+  .y-labels,
+  .chart-legend,
+  .chart-legend > span,
+  .table-footer,
+  .stock-row small,
+  .activity p,
+  .activity small,
+  .live-label,
+  .page-footer,
+  .muted,
+  .form-hint,
+  .detail-grid p,
+  .inventory-metric small,
+  .empty-state,
+  .help-panel details p,
+  .company-address,
+  .company-contacts,
+  .selected-company small,
+  .line-editor legend,
+  .editor-totals p,
+  .legacy-company-label,
+  .order-approval-summary span:not(.badge):not(.badge-dot),
+  .order-approval-footer > p,
+  .order-approval-footer small,
+  .pagination,
+  .pagination-options label,
+  .modal-description,
+  .editor-optional,
+  .access-hint,
+  .access-self,
+  .access-choice-count,
+  .access-audit-pages,
+  .po-form-body > .muted,
+  .po-document-editor .po-form-body > .muted,
+  .po-suggestions > p,
+  .po-suggestion small,
+  .po-tax-note {
+    color: var(--muted);
+  }
+
+  input::placeholder,
+  textarea::placeholder,
+  .api-record-editor :is(input, textarea)::placeholder,
+  .po-document-editor :is(input, textarea)::placeholder,
+  .api-record-editor select:has(option[value=""]:checked) {
+    color: var(--text-placeholder);
+    opacity: 1;
+  }
 }
