@@ -23,6 +23,10 @@ final class StoreItemRequest extends FormRequest
             $values['name'] = Str::squish($this->input('name'));
         }
 
+        if (is_string($this->input('specification'))) {
+            $values['specification'] = trim($this->input('specification'));
+        }
+
         if (is_string($this->input('unit'))) {
             $values['unit'] = Str::lower(trim($this->input('unit')));
         }
@@ -48,6 +52,7 @@ final class StoreItemRequest extends FormRequest
                 Rule::unique('items', 'sku'),
             ],
             'name' => ['required', 'string', 'max:200'],
+            'specification' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'item_type' => ['sometimes', 'required', 'in:consumable,office_asset'],
             'unit' => [
                 'required', 'string', 'max:30',

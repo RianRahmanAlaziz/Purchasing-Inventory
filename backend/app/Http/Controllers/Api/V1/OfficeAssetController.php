@@ -26,7 +26,7 @@ final class OfficeAssetController extends Controller
             'per_page' => ['sometimes', 'integer', 'between:1,100'], 'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $query = OfficeAsset::query()->whereHas('item', fn ($q) => $q->where('item_type', 'office_asset'))
-            ->with(['item:id,category_id,sku,name,unit,item_type', 'item.category:id,code,name', 'company:id,name']);
+            ->with(['item:id,category_id,sku,name,specification,unit,item_type', 'item.category:id,code,name', 'company:id,name']);
         foreach (['company_id', 'item_id', 'status'] as $key) {
             if (isset($filters[$key])) {
                 $query->where($key, $filters[$key]);
@@ -35,7 +35,8 @@ final class OfficeAssetController extends Controller
         if (isset($filters['search'])) {
             $query->where(fn ($q) => $q->where('asset_code', 'like', '%'.$filters['search'].'%')
                 ->orWhere('holder_name', 'like', '%'.$filters['search'].'%')
-                ->orWhereHas('item', fn ($item) => $item->where('name', 'like', '%'.$filters['search'].'%')));
+                ->orWhereHas('item', fn ($item) => $item->where('name', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('sku', 'like', '%'.$filters['search'].'%')->orWhere('specification', 'like', '%'.$filters['search'].'%')));
         }
         $page = $query->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 15));
 
@@ -74,7 +75,7 @@ final class OfficeAssetController extends Controller
 
     public function show(OfficeAsset $officeAsset): JsonResponse
     {
-        return ApiResponse::success($officeAsset->load(['item:id,category_id,sku,name,unit,item_type', 'item.category:id,code,name', 'company:id,name', 'events.actor:id,name', 'events.fromCompany:id,name', 'events.toCompany:id,name']));
+        return ApiResponse::success($officeAsset->load(['item:id,category_id,sku,name,specification,unit,item_type', 'item.category:id,code,name', 'company:id,name', 'events.actor:id,name', 'events.fromCompany:id,name', 'events.toCompany:id,name']));
     }
 
     public function assign(AssetActionRequest $request, OfficeAsset $officeAsset, AssetWorkflow $workflow): JsonResponse

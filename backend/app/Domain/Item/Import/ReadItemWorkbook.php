@@ -24,6 +24,7 @@ final class ReadItemWorkbook
         'sku' => 'Kode Barang', 'nama_barang' => 'Nama Barang', 'kategori' => 'Kategori', 'kode_kategori' => 'Kode Kategori',
         'satuan' => 'Satuan', 'jenis_barang' => 'Jenis Barang', 'stok_awal' => 'Stok Awal', 'harga' => 'Harga (Rp)',
         'stok_minimum' => 'Stok Minimum', 'stok_maksimum' => 'Stok Maksimum',
+        'specification' => 'Spesifikasi', 'holder_name' => 'PIC / Pemegang Aset',
     ];
 
     public function read(string $path): array
@@ -243,7 +244,8 @@ final class ReadItemWorkbook
                         throw ValidationException::withMessages(['rows.'.$number.'.file' => ['Sel tanggal, boolean, atau error Excel tidak didukung pada data impor.']]);
                     }
                 }
-                if (strlen($value) > 4096 || isset($values[$column])) {
+                $maxBytes = ($headers[$column] ?? null) === 'specification' ? 8000 : 4096;
+                if (strlen($value) > $maxBytes || isset($values[$column])) {
                     $this->invalid('Sel terlalu panjang atau berulang.');
                 }
                 $values[$column] = trim($value);
@@ -273,7 +275,7 @@ final class ReadItemWorkbook
             if (isset($rows[$number]) || count($rows) >= 500 || array_diff_key(array_filter($values, static fn (string $value): bool => $value !== ''), $headers) !== []) {
                 $this->invalid('Baris berulang, kolom tidak dikenali, atau jumlah data melebihi 500 baris.');
             }
-            $rows[$number] = array_fill_keys([...self::HEADERS, 'kategori'], '');
+            $rows[$number] = array_fill_keys([...self::HEADERS, 'kategori', 'specification', 'holder_name'], '');
             foreach ($headers as $column => $header) {
                 $rows[$number][$header] = $values[$column] ?? '';
             }
@@ -300,6 +302,8 @@ final class ReadItemWorkbook
             'harga', 'harga (rp)', 'harga rp' => 'harga',
             'stok minimum', 'stok min' => 'stok_minimum',
             'stok maksimum', 'stok maks', 'stok max' => 'stok_maksimum',
+            'specification', 'spesifikasi', 'spesifikasi (opsional)' => 'specification',
+            'holder name', 'pic', 'pic (opsional)', 'pemegang', 'pemegang aset', 'pengguna aset', 'pic / pemegang aset', 'pic/pemegang aset' => 'holder_name',
             default => null,
         };
     }

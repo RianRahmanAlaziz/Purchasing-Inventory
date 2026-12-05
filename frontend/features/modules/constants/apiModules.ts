@@ -11,6 +11,7 @@ const orderStatus: Column = { ...status, statusLabels: { confirmed: "Dikonfirmas
 const active: Column = { key: "is_active", label: "Status", format: "status" };
 const activeField: Field = { key: "is_active", label: "Aktif", type: "boolean" };
 const name: Column = { key: "name", label: "Nama" };
+const specification: Column = { key: "specification", label: "Spesifikasi" };
 const code: Column = { key: "code", label: "Kode" };
 const email: Column = { key: "email", label: "Email" };
 const notes: Column = { key: "notes", label: "Catatan" };
@@ -53,7 +54,7 @@ const companyItemField: Field = { ...itemField, source: {
     const companyId = values.company_id || values.from_company_id;
     return companyId ? `items?is_active=1&company_id=${companyId}` : null;
   },
-  options: rows => rows.filter(row => Number(row.stock_quantity) > 0).map(row => ({ value: String(row.id), label: `${row.sku} · ${row.name} · tersedia ${formatQuantity(row.stock_quantity)} ${row.unit}` })),
+  options: rows => rows.filter(row => Number(row.stock_quantity) > 0).map(row => ({ value: String(row.id), label: `${row.sku} · ${row.name}${row.specification ? " · " + row.specification : ""} · tersedia ${formatQuantity(row.stock_quantity)} ${row.unit}` })),
 } };
 const quantity: Field & Column = { key: "quantity", label: "Jumlah", type: "quantity", format: "quantity", required: true, min: 0.001 };
 const unitPrice: Field = { key: "unit_price", label: "Harga satuan", type: "money", required: true };
@@ -243,16 +244,20 @@ export const apiModules: Record<string, ApiModule> = {
   items: {
     endpoint: "items", title: "Stok Barang", description: "Kelola master barang, pantau saldo, dan catat penyesuaian stok.",
     mutations: { ...manage("items.manage"), create: canCreateStockItem }, adminEditAndRemoveOnly: true,
-    columns: [{ key: "sku", label: "SKU" }, name, { key: "item_type", label: "Jenis barang", format: "status" }, { key: "category.name", label: "Kategori produk" },
+    columns: [{ key: "sku", label: "SKU" }, name, specification, { key: "asset_holders", label: "PIC / Pemegang aset" }, { key: "item_type", label: "Jenis barang", format: "status" }, { key: "category.name", label: "Kategori produk" },
       { key: "stock_quantity", label: "Stok tersedia", format: "quantity" }, { key: "total_stock_quantity", label: "Total seluruh PT", format: "quantity" }, { key: "minimum_stock", label: "Stok minimum", format: "quantity" },
       { key: "maximum_stock", label: "Stok maksimum", format: "quantity" }, { key: "unit", label: "Satuan" },
       { key: "reference_price", label: "Harga acuan", format: "money" }, { key: "last_purchase_price", label: "Harga terakhir", format: "money" },
       { key: "stock_level", label: "Ketersediaan", format: "status" }, active],
-    listColumns: ["sku", "name", "item_type", "category.name", "stock_quantity", "unit", "minimum_stock", "stock_level", "is_active"],
+    listColumns: ["sku", "name", "specification", "asset_holders", "item_type", "category.name", "stock_quantity", "unit", "minimum_stock", "stock_level", "is_active"],
     date: "created_at", status: "stock_level",
     details: [{ key: "id", label: "ID barang" }, { key: "unallocated_quantity", label: "Stok lama belum dipetakan", format: "quantity" }], loadDetail: true,
-    groups: [{ key: "company_balances", title: "Saldo per PT", columns: [{ key: "company_name", label: "PT" }, { key: "quantity", label: "Stok tersedia", format: "quantity" }] }],
+    groups: [
+      { key: "company_balances", title: "Saldo per PT", columns: [{ key: "company_name", label: "PT" }, { key: "quantity", label: "Stok tersedia", format: "quantity" }] },
+      { key: "asset_holders", title: "PIC / Pemegang aset yang digunakan", columns: [{ key: "holder_name", label: "PIC" }, { key: "company_name", label: "PT" }, { key: "quantity", label: "Unit digunakan", format: "quantity" }] },
+    ],
     fields: [{ key: "sku", label: "Kode barang (opsional)" }, { ...nameField, maxLength: 200 },
+      { ...specification, type: "textarea", maxLength: 2000 },
       { key: "category_id", from: "category.id", label: "Kategori produk", type: "id", required: true, source: categories },
       { key: "item_type", label: "Jenis barang", required: true, initial: "consumable", choices: [
         { value: "consumable", label: "Barang Habis Pakai" }, { value: "office_asset", label: "Aset Kantor" },
@@ -410,8 +415,8 @@ export const apiModules: Record<string, ApiModule> = {
   },
   assets: {
     endpoint: "assets", title: "Aset Kantor", description: "Telusuri lokasi, kondisi, dan pemegang aset. Aset dalam perjalanan tetap tercatat di PT asal hingga diterima.",
-    columns: [{ key: "asset_code", label: "Kode aset" }, { key: "item.name", label: "Barang" }, { key: "company.name", label: "PT lokasi" }, status,
-      { key: "holder_name", label: "Pemegang" }, { key: "condition", label: "Kondisi", format: "status" }],
+    columns: [{ key: "asset_code", label: "Kode aset" }, { key: "item.name", label: "Barang" }, { key: "item.specification", label: "Spesifikasi" }, { key: "company.name", label: "PT lokasi" }, status,
+      { key: "holder_name", label: "PIC / Pemegang" }, { key: "condition", label: "Kondisi", format: "status" }],
     details: [{ key: "item.sku", label: "SKU" }, { key: "item.category.name", label: "Kategori produk" }, { key: "serial_number", label: "Serial number" }, { key: "source_type", label: "Dokumen asal" }, { key: "source_id", label: "Referensi dokumen" }],
     date: "created_at", status: "status", loadDetail: true,
     groups: [{ key: "events", title: "Riwayat aset", columns: [{ key: "action", label: "Aktivitas", format: "status" }, { key: "created_at", label: "Waktu", format: "datetime" },

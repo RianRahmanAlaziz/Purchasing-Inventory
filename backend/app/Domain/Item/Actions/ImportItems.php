@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Item\Actions;
 
+use App\Domain\Asset\Actions\AssetWorkflow;
+use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Inventory\Services\InventoryLedger;
@@ -48,10 +50,14 @@ final class ImportItems
                 $analysis = $this->analyze($workbook['rows'], $workbook['columns']);
                 $validated = $analysis['validated'];
                 $hasStock = collect($validated)->contains(static fn (array $row): bool => $row['quantity'] > 0);
+                $hasHolder = collect($validated)->contains(static fn (array $row): bool => $row['holder_name'] !== null);
                 if ($hasStock && ! $actor->can('inventory.adjust')) {
                     throw new AuthorizationException('Impor stok awal memerlukan izin inventory.adjust.');
                 }
-                if ($hasStock && $companyId === null) {
+                if ($hasHolder && ! $actor->can('assets.manage')) {
+                    throw new AuthorizationException('Impor PIC aset memerlukan izin assets.manage.');
+                }
+                if (($hasStock || $hasHolder) && $companyId === null) {
                     $analysis['errors']['company_id'][] = 'Pilih PT untuk menempatkan stok awal impor.';
                 }
                 if ($analysis['errors'] !== []) {
@@ -72,11 +78,26 @@ final class ImportItems
                             ShortReference::assign($item, 'sku', 'SKU');
                         }
                         if ($row['quantity'] > 0) {
-                            app(StockService::class)->adjustTo(
+                            $adjustment = app(StockService::class)->adjustTo(
                                 (int) $item->id, '0.000', StockDecimal::format($row['quantity']),
                                 'Stok awal impor #'.$record->id.' baris '.$number, (int) $actor->id,
                                 $this->rowKey($key, $number), $companyId,
                             );
+                            if ($row['holder_name'] !== null) {
+                                $assets = OfficeAsset::query()->where('item_id', $item->id)
+                                    ->where('source_type', 'stock_adjustment')->where('source_id', $adjustment->id)
+                                    ->orderBy('id')->get();
+                                if ($assets->count() !== intdiv($row['quantity'], 1000)) {
+                                    throw new StockConflictException('Jumlah unit aset tidak sesuai stok awal impor.');
+                                }
+                                foreach ($assets as $asset) {
+                                    app(AssetWorkflow::class)->transition($asset, $actor, 'assign', [
+                                        'holder_name' => $row['holder_name'],
+                                        'reason' => 'Penugasan PIC impor #'.$record->id.' baris '.$number,
+                                        'operation_key' => 'import:'.$record->id.':asset:'.$asset->id,
+                                    ]);
+                                }
+                            }
                         } elseif ($companyId !== null) {
                             app(InventoryLedger::class)->ensureLocation($item, $companyId);
                         }
@@ -119,10 +140,14 @@ final class ImportItems
         $workbook = app(ReadItemWorkbook::class)->inspect($file->getPathname());
         $analysis = $this->analyze($workbook['rows'], $workbook['columns']);
         $hasStock = collect($analysis['validated'])->contains(static fn (array $row): bool => $row['quantity'] > 0);
+        $hasHolder = collect($analysis['validated'])->contains(static fn (array $row): bool => $row['holder_name'] !== null);
         if ($hasStock && ! $actor->can('inventory.adjust')) {
             $analysis['errors']['stok_awal'][] = 'Akun Anda hanya dapat mengimpor stok awal 0. Stok awal di atas 0 memerlukan izin penyesuaian stok.';
         }
-        if ($hasStock && $companyId === null) {
+        if ($hasHolder && ! $actor->can('assets.manage')) {
+            $analysis['errors']['holder_name'][] = 'Mengisi PIC pada impor aset memerlukan izin pengelolaan aset.';
+        }
+        if (($hasStock || $hasHolder) && $companyId === null) {
             $analysis['errors']['company_id'][] = 'Pilih PT untuk menempatkan stok awal impor.';
         }
         [$fingerprint, $sourceFingerprint] = $this->fingerprints($file, $companyId, $actor);
@@ -145,6 +170,7 @@ final class ImportItems
         $skus = [];
         $names = [];
         $assetUnits = 0;
+        $assignedAssetUnits = 0;
         $categories = ItemImportCategories::active();
         $nameCategoryColumn = in_array('kategori', array_column($columns, 'field'), true);
         foreach ($rows as $number => $row) {
@@ -153,6 +179,8 @@ final class ImportItems
             };
             $sku = Str::upper($row['sku']);
             $name = Str::squish($row['nama_barang']);
+            $specification = trim($row['specification'] ?? '');
+            $holder = Str::squish($row['holder_name'] ?? '');
             $resolved = $categories->resolve($row['kode_kategori'], $row['kategori'] ?? '');
             $category = $resolved['category'];
             $unit = Str::lower($row['satuan']);
@@ -172,6 +200,12 @@ final class ImportItems
             }
             if ($name === '' || mb_strlen($name) > 200) {
                 $error('nama_barang', 'Nama barang wajib diisi, maksimal 200 karakter.');
+            }
+            if (mb_strlen($specification) > 2000) {
+                $error('specification', 'Spesifikasi maksimal 2000 karakter.');
+            }
+            if (mb_strlen($holder) > 200) {
+                $error('holder_name', 'Nama PIC maksimal 200 karakter.');
             }
             if ($category === null) {
                 $error($row['kode_kategori'] !== '' || ! $nameCategoryColumn ? 'kode_kategori' : 'kategori', $resolved['error']);
@@ -211,10 +245,22 @@ final class ImportItems
                 }
                 $assetUnits += intdiv($quantities['stok_awal'], 1000);
             }
+            if ($holder !== '') {
+                if ($type !== 'office_asset') {
+                    $error('holder_name', 'PIC hanya untuk Aset Kantor. Penerima barang habis pakai dicatat melalui Distribusi Barang.');
+                }
+                if ($quantities['stok_awal'] <= 0) {
+                    $error('holder_name', 'Isi stok awal aset di atas 0 untuk menugaskan unit kepada PIC.');
+                }
+            }
+            $assignedUnits = $type === 'office_asset' && $holder !== '' ? intdiv($quantities['stok_awal'], 1000) : 0;
+            $assignedAssetUnits += $assignedUnits;
             $names[ItemImportCategories::normalize($name)][] = $number;
             $validated[$number] = ['automatic_sku' => $sku === '', 'quantity' => $quantities['stok_awal'],
+                'holder_name' => $holder === '' ? null : $holder, 'assigned_asset_units' => $assignedUnits,
                 'category_code' => $category?->code, 'category_name' => $category?->name, 'item' => [
                     'sku' => $sku === '' ? 'SKU-'.Str::ulid() : $sku, 'name' => $name, 'category_id' => $category?->id,
+                    'specification' => $specification === '' ? null : $specification,
                     'unit' => $unit, 'item_type' => $type, 'reference_price' => $price,
                     'minimum_stock' => StockDecimal::format($quantities['stok_minimum']),
                     'maximum_stock' => $quantities['stok_maksimum'] === null ? null : StockDecimal::format($quantities['stok_maksimum']),
@@ -253,6 +299,8 @@ final class ImportItems
             $item = $row['item'];
             $previewRows[] = ['row_number' => $number, 'sku' => $row['automatic_sku'] ? '' : $item['sku'],
                 'automatic_sku' => $row['automatic_sku'], 'name' => $item['name'], 'category_code' => $row['category_code'],
+                'specification' => $item['specification'], 'holder_name' => $row['holder_name'],
+                'assigned_asset_units' => $row['assigned_asset_units'],
                 'category_name' => $row['category_name'] ?? (($rows[$number]['kategori'] ?? '') ?: $rows[$number]['kode_kategori']),
                 'unit' => $item['unit'], 'item_type' => $item['item_type'], 'item_type_label' => match ($item['item_type']) {
                     'office_asset' => 'Aset Kantor', 'consumable' => 'Habis Pakai', default => $rows[$number]['jenis_barang'],
@@ -267,7 +315,8 @@ final class ImportItems
 
         return ['validated' => $validated, 'rows' => $previewRows, 'errors' => $errors, 'warnings' => $warnings, 'duplicates' => $duplicates,
             'totals' => ['rows' => count($rows), 'valid_rows' => $validRows, 'invalid_rows' => count($rows) - $validRows,
-                'stock_rows' => count(array_filter($validated, static fn (array $row): bool => $row['quantity'] > 0)), 'asset_units' => $assetUnits]];
+                'stock_rows' => count(array_filter($validated, static fn (array $row): bool => $row['quantity'] > 0)), 'asset_units' => $assetUnits,
+                'assigned_asset_units' => $assignedAssetUnits, 'available_asset_units' => $assetUnits - $assignedAssetUnits]];
     }
 
     private function fingerprints(UploadedFile $file, ?int $companyId, User $actor): array

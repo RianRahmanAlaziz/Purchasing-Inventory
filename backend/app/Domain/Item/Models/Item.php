@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Item\Models;
 
+use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Category\Models\Category;
 use App\Domain\Inventory\Models\InventoryBalance;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,7 @@ final class Item extends Model
         'item_type',
         'sku',
         'name',
+        'specification',
         'unit',
         'minimum_stock',
         'maximum_stock',
@@ -44,6 +46,20 @@ final class Item extends Model
     public function balances(): HasMany
     {
         return $this->hasMany(InventoryBalance::class);
+    }
+
+    public function assets(): HasMany
+    {
+        return $this->hasMany(OfficeAsset::class);
+    }
+
+    public function assetHolders(): HasMany
+    {
+        return $this->assets()->select('item_id', 'company_id', 'holder_name')
+            ->selectRaw('COUNT(*) as quantity')
+            ->where('status', 'in_use')->whereNotNull('holder_name')
+            ->groupBy('item_id', 'company_id', 'holder_name')
+            ->orderBy('company_id')->orderBy('holder_name')->with('company:id,name');
     }
 
     public static function stockExpression(?int $companyId = null): string

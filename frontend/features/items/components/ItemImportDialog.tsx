@@ -11,10 +11,11 @@ import { documentMoney } from "@/features/purchase-orders/utils/totals";
 
 type ImportIssue = { field: string; messages: string[] };
 type PreviewRow = { row_number: number; sku: string; automatic_sku: boolean; name: string; category_name: string;
-  item_type_label: string; unit: string; stock_initial: string; price: string; valid: boolean };
+  item_type_label: string; unit: string; stock_initial: string; price: string; valid: boolean;
+  specification?: string | null; holder_name?: string | null; assigned_asset_units?: number };
 type Preview = { can_import: boolean; rows: PreviewRow[]; errors?: Record<string, unknown>;
   company_name?: string | null; warnings?: Record<string, unknown>;
-  duplicates?: { row_number: number; sku?: string; kind?: string }[]; totals: { rows: number; valid_rows: number; invalid_rows: number; asset_units: number } };
+  duplicates?: { row_number: number; sku?: string; kind?: string }[]; totals: { rows: number; valid_rows: number; invalid_rows: number; asset_units: number; assigned_asset_units?: number; available_asset_units?: number } };
 type ImportResponse = { message?: string; errors?: Record<string, unknown>; data?: Preview & { created_count?: number } };
 
 function issuesFrom(errors: Record<string, unknown> | undefined): ImportIssue[] {
@@ -25,7 +26,8 @@ function issuesFrom(errors: Record<string, unknown> | undefined): ImportIssue[] 
 
 function issueLabel(field: string) {
   const labels: Record<string, string> = { sku: "Kode barang", kode_kategori: "Kategori", kategori: "Kategori", nama_barang: "Nama barang",
-    jenis_barang: "Jenis barang", stok_awal: "Stok awal", stok_minimum: "Stok minimum", stok_maksimum: "Stok maksimum", harga: "Harga", satuan: "Satuan" };
+    jenis_barang: "Jenis barang", stok_awal: "Stok awal", stok_minimum: "Stok minimum", stok_maksimum: "Stok maksimum", harga: "Harga", satuan: "Satuan",
+    specification: "Spesifikasi", spesifikasi: "Spesifikasi", holder_name: "PIC / Pemegang aset", pic: "PIC / Pemegang aset" };
   const match = /^rows\.(\d+)(?:\.(.+))?$/.exec(field);
   if (match) return "Baris " + match[1] + (match[2] ? " · " + (labels[match[2]] ?? "Data barang") : "");
   return field === "company_id" ? "PT tujuan barang" : field === "file" ? "Berkas" : field === "idempotency_key" ? "Kode impor" : "Data impor";
@@ -44,6 +46,7 @@ export function ItemImportDialog({ close, onImported, initialCompanyId = "" }: {
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<ImportIssue[]>([]);
   const canAdjust = user.permissions.includes("inventory.adjust");
+  const canAssignAssets = user.permissions.includes("assets.manage");
 
   function resetPreview() { setPreview(null); setError(""); setIssues([]); setIdempotencyKey(crypto.randomUUID()); }
 
@@ -80,7 +83,7 @@ export function ItemImportDialog({ close, onImported, initialCompanyId = "" }: {
     <form className="order-form" aria-busy={!!busy} onSubmit={submit}>
       <div className="po-form-body" inert={!!busy}>
         <a className="button secondary" href="/api/items/import/template" download>Unduh template Excel</a>
-        <p className="form-hint">Template berisi pilihan nama kategori, jenis barang, dan satuan. Isi sheet Data Barang mulai baris 2. Maksimal 500 barang dan 5 MB.</p>
+        <p className="form-hint">Template berisi pilihan nama kategori, jenis barang, dan satuan, serta kolom opsional Spesifikasi dan PIC. Isi sheet Data Barang mulai baris 2. Maksimal 500 barang dan 5 MB. Template lama tetap dapat digunakan.</p>
         <div className="form-row editor-fields">
           <label className="editor-field editor-field-notes">Berkas Excel (.xlsx)
             <input required type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -91,19 +94,24 @@ export function ItemImportDialog({ close, onImported, initialCompanyId = "" }: {
         </div>
         <p className="form-hint">Gunakan nama kategori pada dropdown Excel. Kode barang boleh dikosongkan agar dibuat otomatis. Impor menambah barang baru; stok barang lama dikoreksi melalui detail barang.</p>
         <p className="form-hint">Isi angka langsung sebagai angka Excel, misalnya 1000 dan 25000. Pilih PT agar barang tercatat di sana, termasuk jika stok awal 0. Tanpa PT, stok awal harus 0 dan barang hanya masuk daftar Semua PT.</p>
+        <p className="form-hint">PIC adalah pengguna Aset Kantor. PIC yang diisi menerima seluruh unit Stok Awal pada baris tersebut, sehingga unitnya tercatat digunakan. Kosongkan PIC agar aset tetap tersedia; pemegang berbeda dapat diatur per kode aset setelah impor.</p>
+        {!canAssignAssets && <p className="form-hint">Pengisian PIC saat impor memerlukan izin mengelola aset. Anda tetap dapat mengimpor tanpa PIC sesuai izin stok awal.</p>}
         {!canAdjust && <p className="form-hint">Akun Anda dapat memilih PT dan mengimpor barang dengan stok awal 0. Stok awal di atas 0 memerlukan izin penyesuaian stok.</p>}
         {preview && <section aria-label="Pratinjau impor">
           <h3>Hasil pemeriksaan</h3>
           <p>{preview.totals.rows} barang diperiksa. {preview.totals.valid_rows} baris valid; {preview.totals.invalid_rows} baris perlu diperbaiki.</p>
           <p>PT tujuan barang: <strong>{preview.company_name || "Tidak dipilih; barang tersimpan tanpa lokasi PT"}</strong></p>
+          {preview.totals.asset_units > 0 && <p>Aset: <strong>{formatQuantity(preview.totals.available_asset_units ?? preview.totals.asset_units - (preview.totals.assigned_asset_units ?? 0))} unit tersedia</strong> dan <strong>{formatQuantity(preview.totals.assigned_asset_units ?? 0)} unit digunakan oleh PIC</strong> setelah impor.</p>}
           <p className="form-hint">Belum ada barang atau stok yang disimpan.{preview.can_import ? " Periksa nama, PT, jumlah, dan harga sebelum mengimpor." : " Perbaiki Excel atau pilihan PT, lalu periksa kembali."}</p>
           {preview.duplicates?.some(duplicate => duplicate.kind === "name") && <p className="form-error" role="status">Ada nama barang yang mirip dengan data lain. Periksa kembali agar tidak membuat barang ganda.</p>}
           {issuesFrom(preview.warnings).map(issue => <p key={issue.field} className="form-hint">{issueLabel(issue.field)}: {issue.messages.join(" ")}</p>)}
           <div className="table-scroll" style={{ maxHeight: 340, overflow: "auto" }}><table>
-            <thead><tr><th>Baris</th><th>Barang</th><th>Kategori</th><th>Jenis</th><th>Stok awal</th><th>Harga</th><th>Hasil</th></tr></thead>
+            <thead><tr><th>Baris</th><th>Barang</th><th>Spesifikasi</th><th>Kategori</th><th>Jenis</th><th>Stok awal</th><th>PIC / Pemegang</th><th>Unit digunakan</th><th>Harga</th><th>Hasil</th></tr></thead>
             <tbody>{preview.rows.map(row => <tr key={row.row_number}>
               <td>{row.row_number}</td><td>{row.name}<small className="form-hint">{row.automatic_sku ? "Kode dibuat otomatis" : row.sku}</small></td>
+              <td><span className="record-metadata" title={row.specification || undefined}>{row.specification || "—"}</span></td>
               <td>{row.category_name || "—"}</td><td>{row.item_type_label}</td><td>{formatQuantity(row.stock_initial)} {row.unit}</td>
+              <td>{row.holder_name || "—"}</td><td>{row.assigned_asset_units ? formatQuantity(row.assigned_asset_units) : "—"}</td>
               <td>{/^\d+(?:\.\d+)?$/.test(row.price) ? documentMoney(row.price) : "Perlu diperbaiki"}</td><td>{row.valid ? "Siap diimpor" : "Perlu diperbaiki"}</td>
             </tr>)}</tbody>
           </table></div>

@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 final class SaveItem
 {
     private const EDITABLE = [
-        'item_type', 'category_id', 'sku', 'name', 'unit', 'minimum_stock', 'maximum_stock', 'reference_price', 'is_active',
+        'item_type', 'category_id', 'sku', 'name', 'specification', 'unit', 'minimum_stock', 'maximum_stock', 'reference_price', 'is_active',
     ];
 
     public function create(array $data, bool $awaitingFirstReceipt = false): Item

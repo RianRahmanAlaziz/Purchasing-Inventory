@@ -44,6 +44,27 @@
   margin-top: 4px;
 }
 
+@media screen {
+  .record-metadata {
+    display: -webkit-box;
+    max-width: 19rem;
+    min-width: 8rem;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: pre-wrap;
+  }
+
+  .detail-grid .record-metadata {
+    display: block;
+    max-width: none;
+    min-width: 0;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+}
+
 @media screen and (max-width: 760px) {
   .sidebar:not(.open) {
     visibility: hidden;

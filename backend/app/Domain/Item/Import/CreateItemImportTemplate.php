@@ -57,19 +57,19 @@ final class CreateItemImportTemplate
 
     private function parts(array $categories): array
     {
-        $headerLabels = ['Kode Barang (Opsional)', 'Nama Barang', 'Kategori', 'Satuan', 'Jenis Barang', 'Stok Awal', 'Harga (Rp)', 'Stok Minimum', 'Stok Maksimum'];
+        $headerLabels = ['Kode Barang (Opsional)', 'Nama Barang', 'Kategori', 'Satuan', 'Jenis Barang', 'Stok Awal', 'Harga (Rp)', 'Stok Minimum', 'Stok Maksimum', 'Spesifikasi (Opsional)', 'PIC (Opsional)'];
         $data = '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
-        $data .= '<sheetFormatPr defaultRowHeight="22"/><cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="3" width="40" customWidth="1"/><col min="4" max="4" width="14" customWidth="1"/><col min="5" max="5" width="22" customWidth="1"/><col min="6" max="9" width="20" customWidth="1"/></cols><sheetData>';
+        $data .= '<sheetFormatPr defaultRowHeight="22"/><cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="3" width="40" customWidth="1"/><col min="4" max="4" width="14" customWidth="1"/><col min="5" max="5" width="22" customWidth="1"/><col min="6" max="9" width="20" customWidth="1"/><col min="10" max="10" width="60" customWidth="1"/><col min="11" max="11" width="30" customWidth="1"/></cols><sheetData>';
         $data .= $this->row(1, $headerLabels, 1);
         for ($number = 2; $number <= 501; $number++) {
             $data .= '<row r="'.$number.'">';
-            for ($column = 0; $column < 9; $column++) {
+            for ($column = 0; $column < count($headerLabels); $column++) {
                 $style = $column === 0 ? 4 : ($column === 6 ? 3 : 2);
                 $data .= '<c r="'.chr(65 + $column).$number.'" s="'.$style.'"/>';
             }
             $data .= '</row>';
         }
-        $data .= '</sheetData><autoFilter ref="A1:I501"/><dataValidations count="3">';
+        $data .= '</sheetData><autoFilter ref="A1:K501"/><dataValidations count="3">';
         $data .= $this->validation('C2:C501', 'KategoriAktif', 'Kategori', 'Pilih kategori aktif dari daftar. Nama kembar ditandai kode kategori.');
         $data .= $this->validation('D2:D501', '"'.implode(',', ReadItemWorkbook::UNITS).'"', 'Satuan', 'Pilih satuan barang dari daftar.');
         $data .= $this->validation('E2:E501', '"Habis Pakai,Aset Kantor"', 'Jenis Barang', 'Aset Kantor harus memiliki stok awal dalam unit utuh.');
@@ -91,6 +91,10 @@ final class CreateItemImportTemplate
             ['Nama kategori kembar', 'Pilih Nama [Kode] dari dropdown, atau gunakan judul Kode Kategori dan isi kode yang sesuai.'],
             ['Jenis Barang', 'Habis Pakai untuk barang yang digunakan sampai habis. Aset Kantor untuk unit fisik yang perlu dilacak.'],
             ['Stok Awal', 'Boleh kosong untuk 0. Aset Kantor wajib unit utuh. Maksimal 1.000 unit aset awal per impor.'],
+            ['Spesifikasi', 'Opsional, maksimal 2000 karakter. Misalnya merek, model, ukuran, bahan, atau warna.'],
+            ['PIC / Pemegang Aset', 'Opsional, maksimal 200 karakter. Hanya untuk Aset Kantor dengan stok awal di atas 0 dan PT tujuan dipilih. Semua unit pada baris tersebut ditugaskan kepada PIC.'],
+            ['Dampak mengisi PIC', 'Aset menjadi Digunakan oleh PIC dan tidak tersedia untuk dibagikan lagi. Total aset tetap; penugasan dicatat dalam riwayat. Memerlukan izin pengelolaan aset.'],
+            ['PIC berbeda per unit', 'Kosongkan PIC lalu atur pemegang setiap kode aset di Aset Kantor setelah impor. Template lama tanpa Spesifikasi dan PIC tetap diterima.'],
             ['Harga (Rp)', 'Isi angka rupiah tanpa Rp dan pemisah ribuan, misalnya 25000.50. Nilai kosong dianggap 0.'],
             ['Stok Minimum / Maksimum', 'Minimum boleh kosong untuk 0. Maksimum boleh kosong tanpa batas; jika diisi harus minimal sama dengan minimum.'],
             ['Nilai Excel', 'Gunakan nilai langsung, tanpa rumus. Maksimal 3 angka desimal untuk stok dan 2 untuk harga.'],

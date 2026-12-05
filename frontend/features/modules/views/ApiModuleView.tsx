@@ -32,6 +32,7 @@ import { ItemTypeTabs } from "@/features/inventory/components/ItemTypeTabs";
 import { inventoryItemType, inventoryListPath, type InventoryItemType } from "@/features/inventory/utils/item-type";
 import { permittedOperations } from "../utils/operations";
 import { GoodsReceiptCorrectionModal } from "@/features/goods-receipts/components/GoodsReceiptCorrectionModal";
+import { assetHolderSummary } from "@/features/items/utils/asset-holders";
 
 const statuses: Record<string, string> = {
   true: "Aktif", false: "Nonaktif",
@@ -61,6 +62,7 @@ function statusText(value: unknown, field: string, labels?: Column["statusLabels
 
 function text(row: Row, column: Column) {
   const value = get(row, column.key);
+  if (column.key === "asset_holders") return row.item_type === "office_asset" ? assetHolderSummary(value) : "—";
   if ((value == null || value === "") && column.key === "company.name") return "Belum dipetakan";
   if (value == null || value === "") return "—";
   switch (column.format) {
@@ -82,6 +84,10 @@ function text(row: Row, column: Column) {
 
 function Cell({ row, column }: { row: Row; column: Column }) {
   const value = get(row, column.key);
+  if (["specification", "item.specification", "asset_holders"].includes(column.key)) {
+    const content = text(row, column);
+    return <span className="record-metadata" title={content}>{content}</span>;
+  }
   if (column.key === "quantity_change" && value != null && value !== "") {
     const amount = Number(value);
     const tone = amount > 0 ? "positive" : amount < 0 ? "negative" : "neutral";
@@ -124,6 +130,9 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
       {correctionNotice && <p className="form-hint" role="status">{correctionNotice}</p>}
       <div className="detail-grid">{[...config.columns, ...(config.details ?? [])].map(column =>
         <p key={column.key}>{column.label}<strong><Cell row={row} column={column}/></strong></p>)}</div>
+      {config.endpoint === "items" && row.item_type === "office_asset" && user.permissions.includes("assets.view") && <p className="form-hint">
+        PIC mengikuti pemegang setiap kode aset. <Link className="text-link" href={"/assets?item_id=" + row.id + (companyId ? "&company_id=" + companyId : "")}>Lihat unit dan kelola pemegang aset</Link>
+      </p>}
       {Boolean(cancellation) && <section>
         <h3>Permintaan pembatalan</h3>
         <div className="detail-grid">{([
@@ -264,6 +273,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const canCreate = !!config.fields && (typeof create === "function" ? create(user) : !!create && user.permissions.includes(create));
   const params = useSearchParams();
   const companyId = /^[1-9]\d*$/.test(params.get("company_id") ?? "") ? params.get("company_id")! : "";
+  const assetItemId = slug === "assets" && /^[1-9]\d*$/.test(params.get("item_id") ?? "") ? params.get("item_id")! : "";
   const companyScoped = ["items", "stock-movements", "assets"].includes(slug);
   const typeFilter = slug === "items" ? inventoryItemType(params.get("item_type")) : "";
   const [typeState, setType] = useState({ filter: typeFilter, value: typeFilter });
@@ -287,7 +297,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const [actionError, setActionError] = useState("");
   const [importingPpn, setImportingPpn] = useState(false);
   const [importError, setImportError] = useState("");
-  const basePath = config.listEndpoint ?? config.endpoint;
+  const basePath = (config.listEndpoint ?? config.endpoint) + (assetItemId ? "?item_id=" + assetItemId : "");
   const listPath = companyScoped ? inventoryListPath(basePath, companyId, itemType) : basePath;
   const { data, loading, error } = useApiData<Row[]>(listPath, revision, true);
   const rows = data ?? [];
@@ -302,9 +312,9 @@ export function ApiModuleView({ slug }: { slug: string }) {
     && config.columns.some(column => text(row, column).toLowerCase().includes(query.trim().toLowerCase())));
   const tableColumns = config.listColumns
     ? config.columns.filter(column => config.listColumns!.includes(column.key)) : config.columns;
-  const pagination = usePagination(filtered, JSON.stringify([slug, query, status, companyId, itemType, approvalScope]));
+  const pagination = usePagination(filtered, JSON.stringify([slug, query, status, companyId, itemType, approvalScope, assetItemId]));
   const createLabel = ({ items: "Tambah Barang", "goods-receipts": "Catat Penerimaan", distributions: "Distribusikan Barang", "inventory-transfers": "Buat Transfer", "purchase-orders": "Buat Purchase Order" } as Record<string, string>)[slug] ?? "Tambah " + config.title;
-  const hasFilters = !!(query.trim() || status || companyId || itemType);
+  const hasFilters = !!(query.trim() || status || companyId || itemType || assetItemId);
 
   function changeCompanyId(value: string) {
     setSelection(null);
@@ -319,7 +329,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
     setStatus({ filter, value: "" });
     setType({ filter: typeFilter, value: "" });
     const url = new URL(window.location.href);
-    for (const key of ["q", "status", "company_id", "item_type"]) url.searchParams.delete(key);
+    for (const key of ["q", "status", "company_id", "item_type", "item_id"]) url.searchParams.delete(key);
     window.history.replaceState(null, "", url);
   }
 
@@ -429,6 +439,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
       <div className="panel-header"><div><h2>Daftar {config.title} <span className="count-pill">{filtered.length}</span></h2></div>
         <Button variant="secondary" disabled={loading} onClick={refresh}>Muat ulang</Button></div>
       {slug === "items" && companyId && <p className="form-hint" style={{ marginInline: 21 }}>Daftar hanya menampilkan barang yang sudah tercatat di PT pilihan, termasuk stok yang sudah habis. Barang dari PT lain tidak ikut ditampilkan.</p>}
+      {assetItemId && <p className="form-hint" style={{ marginInline: 21 }}>Menampilkan kode aset untuk barang yang dipilih. Gunakan Hapus filter untuk melihat barang lainnya.</p>}
       {slug === "approvals" && <div className="table-toolbar" role="group" aria-label="Tampilan persetujuan">
         <Button variant={approvalScope === "mine" ? "primary" : "secondary"} aria-pressed={approvalScope === "mine"} onClick={() => changeApprovalScope("mine")}>Perlu saya proses ({actionable.length})</Button>
         <Button variant={approvalScope === "all" ? "primary" : "secondary"} aria-pressed={approvalScope === "all"} onClick={() => changeApprovalScope("all")}>Semua pengajuan &amp; riwayat</Button>

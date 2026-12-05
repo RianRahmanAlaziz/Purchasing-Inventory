@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/Modal";
 import { api, apiList, ApiError } from "@/lib/api";
 import { quantityInput } from "@/lib/quantity";
 import { DecimalInput } from "@/components/ui/DecimalInput";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useSession } from "@/features/auth/Session";
 import { clearFormDraft, keepFormDraft, readFormDraft } from "@/lib/form-draft";
 import { datePart, get, records, type ApiModule, type Field, type FormValue, type FormValues, type Row } from "../api-types";
@@ -77,9 +78,9 @@ function useLookups(fields: Field[], values: FormValues, row?: Row, lineValues: 
   return result;
 }
 
-function Input({ field, value, lookup, path, change, name, error, retry, readOnly = false, whole = false }: {
+function Input({ field, value, lookup, path, change, name, error, retry, readOnly = false, whole = false, searchable = false }: {
   field: Field; value: FormValue; lookup?: Lookup; path?: string | null; change: (value: FormValue) => void;
-  name: string; error?: string; retry: () => void; readOnly?: boolean; whole?: boolean;
+  name: string; error?: string; retry: () => void; readOnly?: boolean; whole?: boolean; searchable?: boolean;
 }) {
   const { label, required, type, maxLength } = field;
   const id = useId();
@@ -137,6 +138,13 @@ function Input({ field, value, lookup, path, change, name, error, retry, readOnl
 
   const text = String(value);
   if (field.choices || field.source) {
+    if (searchable) return <div className="editor-field"><label htmlFor={id}>{caption}</label>
+      <SearchableSelect id={id} name={name} label={label} value={text} options={options} onChange={change}
+        required={required} disabled={readOnly || (!field.choices && (!path || !lookup || !!lookup.error))}
+        invalid={!!error} describedBy={accessible["aria-describedby"]}
+        placeholder={lookup?.error ? "Pilihan gagal dimuat" : !path ? "Pilih PT asal terlebih dahulu" : !lookup ? "Memuat barang..." : options.length ? "Cari nama, SKU, atau spesifikasi..." : "Tidak ada stok tersedia di PT ini"}/>
+      {lookup?.error && <small className="form-error" role="alert">{lookup.error} <button type="button" className="text-link" onClick={retry}>Muat ulang pilihan</button></small>}
+    </div>;
     return <label className="editor-field">{caption}<select {...accessible} value={text} required={required} disabled={readOnly || (!field.choices && (!path || !lookup || !!lookup.error))}
       onChange={event => change(event.target.value)}>
       <option value="">{field.choices ? "Pilih " + label.toLowerCase() : lookup?.error ? "Pilihan gagal dimuat" : !path ? "Isi pilihan terkait terlebih dahulu" : !lookup ? "Memuat pilihan..." : options.length ? "Pilih " + label.toLowerCase() : "Tidak ada pilihan tersedia"}</option>
@@ -282,7 +290,8 @@ export function ApiRecordEditor({ config, row, close, saved, importItems, initia
     return <Input key={resetVersion + "-" + field.key} name={name} field={field.key === "asset_ids" ? { ...field, required: asset } : field}
       value={value} path={path} lookup={path ? lookups[path] : undefined} change={change}
       error={fieldErrors[name]?.join(" ")} retry={() => setLookupRevision(current => current + 1)}
-      readOnly={(field.key === "quantity" && asset) || (field.key === "unit" && row?.unit_locked === true)} whole={field.key === "quantity" && asset}/>;
+      readOnly={(field.key === "quantity" && asset) || (field.key === "unit" && row?.unit_locked === true)} whole={field.key === "quantity" && asset}
+      searchable={config.endpoint === "distributions" && field.key === "item_id"}/>;
   }
 
   return <Modal title={(row ? "Edit " : "Tambah ") + (config.endpoint === "items" ? "Barang" : config.title)}
@@ -294,6 +303,7 @@ export function ApiRecordEditor({ config, row, close, saved, importItems, initia
         {noReceivablePo && <p className="form-hint" role="status">Belum ada PO dengan sisa barang yang dapat diterima. Pastikan PO sudah disetujui dan dikirim ke supplier.</p>}
         <p className="form-hint">Angka memakai format Indonesia: 1.000 berarti seribu; 1,5 berarti satu setengah.</p>
         {config.endpoint === "items" && <p className="form-hint">{row ? "Perubahan data barang tidak mengubah jumlah stok. Kode barang harus tetap unik." : "Kode barang dibuat otomatis jika dikosongkan. Barang baru dimulai dengan stok 0; gunakan penerimaan atau penyesuaian stok untuk mencatat jumlah fisik."}{row?.unit_locked === true ? " Satuan dikunci karena barang sudah memiliki transaksi." : ""}</p>}
+        {config.endpoint === "items" && values.item_type === "office_asset" && <p className="form-hint">PIC dicatat pada setiap kode aset setelah barang tersedia. {user.permissions.includes("assets.view") ? <a className="text-link" href="/assets">Lihat pemegang di Aset Kantor.</a> : "Petugas aset dapat mengatur penugasan dan pengembalian."}</p>}
         {config.endpoint === "items" && !row && importItems && <div className="line-editor-heading">
           <p className="form-hint">Tambah banyak barang sekaligus menggunakan template Excel.</p>
           <Button type="button" variant="secondary" disabled={busy} onClick={importItems}><Icon name="file" size={16}/> Impor Excel</Button>

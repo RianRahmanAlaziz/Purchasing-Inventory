@@ -228,6 +228,6 @@ final class AssetWorkflow
 
     private function loaded(OfficeAsset $asset): OfficeAsset
     {
-        return $asset->load(['item:id,category_id,sku,name,unit,item_type', 'item.category:id,code,name', 'company:id,name', 'events.actor:id,name', 'events.fromCompany:id,name', 'events.toCompany:id,name']);
+        return $asset->load(['item:id,category_id,sku,name,specification,unit,item_type', 'item.category:id,code,name', 'company:id,name', 'events.actor:id,name', 'events.fromCompany:id,name', 'events.toCompany:id,name']);
     }
 }

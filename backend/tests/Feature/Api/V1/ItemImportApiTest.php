@@ -41,7 +41,7 @@ final class ItemImportApiTest extends TestCase
         $this->assertSame('testing', app()->environment());
         $this->assertSame('mysql', DB::getDefaultConnection());
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
-        foreach (['items.create', 'items.manage', 'items.view', 'inventory.view', 'inventory.adjust'] as $name) {
+        foreach (['items.create', 'items.manage', 'items.view', 'inventory.view', 'inventory.adjust', 'assets.manage'] as $name) {
             Permission::findOrCreate($name, 'web');
         }
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -151,6 +151,127 @@ final class ItemImportApiTest extends TestCase
         $automatic = Item::query()->findOrFail($response->json('data.item_ids.1'));
         $this->assertSame(sprintf('SKU-%06d', $automatic->id), $automatic->sku);
         $this->assertSame('0.000', $automatic->stock_quantity);
+        $this->assertNull($automatic->specification);
+    }
+
+    private function extendedHeaders(): array
+    {
+        return array_combine(ReadItemWorkbook::HEADERS, ReadItemWorkbook::HEADERS)
+            + ['specification' => 'Spesifikasi (Opsional)', 'holder_name' => 'PIC (Opsional)'];
+    }
+
+    public function test_import_specification_and_pic_assigns_only_new_asset_units_with_audit_and_retry_safety(): void
+    {
+        $this->actor(['items.create', 'inventory.adjust', 'assets.manage']);
+        $file = $this->workbook([
+            $this->row(['sku' => 'ASSET-PIC', 'nama_barang' => 'Mouse Budi', 'jenis_barang' => 'office_asset', 'satuan' => 'pcs',
+                'stok_awal' => '3', 'specification' => "Logitech M170\nWireless, hitam", 'holder_name' => ' Budi   Santoso ']),
+            $this->row(['sku' => 'ASSET-AVAILABLE', 'nama_barang' => 'Mouse Cadangan', 'jenis_barang' => 'office_asset', 'satuan' => 'pcs',
+                'stok_awal' => '2', 'holder_name' => '   ']),
+            $this->row(['sku' => 'CONSUMABLE-SPEC', 'nama_barang' => 'Kertas A4', 'stok_awal' => '2.500', 'specification' => '80 gsm, putih']),
+        ], headers: $this->extendedHeaders());
+        $data = ['company_id' => $this->company->id, 'idempotency_key' => (string) Str::uuid()];
+        $this->preview($file, ['company_id' => $this->company->id])->assertOk()
+            ->assertJsonPath('data.can_import', true)->assertJsonPath('data.rows.0.holder_name', 'Budi Santoso')
+            ->assertJsonPath('data.rows.0.specification', "Logitech M170\nWireless, hitam")
+            ->assertJsonPath('data.rows.0.assigned_asset_units', 3)->assertJsonPath('data.rows.1.holder_name', null)
+            ->assertJsonPath('data.totals.asset_units', 5)->assertJsonPath('data.totals.assigned_asset_units', 3)
+            ->assertJsonPath('data.totals.available_asset_units', 2);
+        foreach (['items', 'inventory_balances', 'office_assets', 'asset_events', 'stock_movements', 'stock_adjustments', 'item_imports'] as $table) {
+            $this->assertSame(0, DB::table($table)->count(), 'Pratinjau tidak boleh mengubah '.$table);
+        }
+        $response = $this->upload($file, $data)->assertCreated()->assertJsonPath('data.created_count', 3);
+        $assigned = Item::query()->where('sku', 'ASSET-PIC')->sole();
+        $available = Item::query()->where('sku', 'ASSET-AVAILABLE')->sole();
+        $this->assertSame("Logitech M170\nWireless, hitam", $assigned->specification);
+        $this->assertSame('0.000', $assigned->stock_quantity);
+        $this->assertSame('2.000', $available->stock_quantity);
+        $this->assertSame('0.000', DB::table('inventory_balances')->where('item_id', $assigned->id)->where('company_id', $this->company->id)->value('quantity'));
+        $this->assertSame(3, DB::table('office_assets')->where('item_id', $assigned->id)->where('company_id', $this->company->id)
+            ->where('status', 'in_use')->where('holder_name', 'Budi Santoso')->count());
+        $this->assertSame(2, DB::table('office_assets')->where('item_id', $available->id)->where('status', 'available')->whereNull('holder_name')->count());
+        $this->assertSame(3, DB::table('asset_events')->where('action', 'assign')->count());
+        $this->assertSame(5, DB::table('asset_events')->where('action', 'registered')->count());
+        $this->assertSame(3, DB::table('stock_movements')->where('movement_type', 'asset_assign')->count());
+        $this->assertSame('-3.000', (string) DB::table('stock_movements')->where('movement_type', 'asset_assign')->sum('quantity_change'));
+        $this->assertSame('80 gsm, putih', Item::query()->where('sku', 'CONSUMABLE-SPEC')->sole()->specification);
+        $snapshots = [];
+        foreach (['items', 'inventory_balances', 'office_assets', 'asset_events', 'stock_movements', 'stock_adjustments', 'item_imports'] as $table) {
+            $snapshots[$table] = DB::table($table)->orderBy('id')->get()->toArray();
+        }
+        $this->upload($file, $data)->assertOk()->assertJsonPath('data.replayed', true)
+            ->assertJsonPath('data.item_ids', $response->json('data.item_ids'));
+        foreach ($snapshots as $table => $rows) {
+            $this->assertEquals($rows, DB::table($table)->orderBy('id')->get()->toArray(), 'Retry tidak boleh mengubah '.$table);
+        }
+    }
+
+    public function test_pic_import_requires_asset_permission_and_valid_positive_asset_stock(): void
+    {
+        $file = $this->workbook([$this->row(['jenis_barang' => 'office_asset', 'satuan' => 'pcs', 'stok_awal' => '1', 'holder_name' => 'Budi'])], headers: $this->extendedHeaders());
+        $this->actor(['items.create', 'inventory.adjust']);
+        $this->preview($file, ['company_id' => $this->company->id])->assertOk()->assertJsonPath('data.can_import', false)
+            ->assertJsonStructure(['data' => ['errors' => ['holder_name']]]);
+        $this->upload($file, ['company_id' => $this->company->id])->assertForbidden();
+        $this->actor(['items.create', 'inventory.adjust', 'assets.manage']);
+        $this->preview($file)->assertOk()->assertJsonPath('data.can_import', false)
+            ->assertJsonStructure(['data' => ['errors' => ['company_id']]]);
+        $this->upload($file)->assertUnprocessable()->assertJsonValidationErrors('company_id');
+        foreach ([
+            ['jenis_barang' => 'consumable', 'stok_awal' => '1'],
+            ['jenis_barang' => 'office_asset', 'stok_awal' => '0'],
+            ['jenis_barang' => 'office_asset', 'stok_awal' => '1', 'holder_name' => str_repeat('A', 201)],
+        ] as $overrides) {
+            $invalid = $this->workbook([$this->row(['satuan' => 'pcs', 'holder_name' => 'Budi', ...$overrides])], headers: $this->extendedHeaders());
+            $this->preview($invalid, ['company_id' => $this->company->id])->assertOk()->assertJsonPath('data.can_import', false)
+                ->assertJsonPath('data.rows.0.valid', false)->assertJsonStructure(['data' => ['errors' => ['rows.2.holder_name']]]);
+            $this->upload($invalid, ['company_id' => $this->company->id])->assertUnprocessable()->assertJsonValidationErrors('rows.2.holder_name');
+        }
+        $this->assertSame(0, Item::query()->count());
+        $this->assertSame(0, DB::table('office_assets')->count());
+        $this->assertSame(0, DB::table('item_imports')->count());
+    }
+
+    public function test_optional_specification_accepts_unicode_and_rejects_excess_length_without_changing_existing_items(): void
+    {
+        $this->actor();
+        $specification = str_repeat('🖱', 2000);
+        $file = $this->workbook([$this->row(['specification' => $specification])], headers: $this->extendedHeaders());
+        $this->preview($file)->assertOk()->assertJsonPath('data.can_import', true)->assertJsonPath('data.rows.0.specification', $specification);
+        $this->upload($file)->assertCreated();
+        $item = Item::query()->sole();
+        $this->assertSame($specification, $item->specification);
+        $invalid = $this->workbook([$this->row(['sku' => 'TOO-LONG', 'specification' => str_repeat('A', 2001)])], headers: $this->extendedHeaders());
+        $this->preview($invalid)->assertOk()->assertJsonPath('data.can_import', false)
+            ->assertJsonStructure(['data' => ['errors' => ['rows.2.specification']]]);
+        $this->upload($invalid)->assertUnprocessable()->assertJsonValidationErrors('rows.2.specification');
+        $existingSku = $this->workbook([$this->row(['specification' => 'Mengganti spesifikasi lama'])], headers: $this->extendedHeaders());
+        $this->upload($existingSku)->assertUnprocessable()->assertJsonValidationErrors('rows.2.sku');
+        $this->assertSame($specification, $item->fresh()->specification);
+        $this->assertSame(1, Item::query()->count());
+    }
+
+    public function test_failure_after_pic_assignment_rolls_back_assignments_stock_and_import_together(): void
+    {
+        $this->actor(['items.create', 'inventory.adjust', 'assets.manage']);
+        $lateCategory = Category::query()->create(['code' => 'PIC-LATE', 'name' => 'Kategori Berubah', 'is_active' => true]);
+        $changed = false;
+        DB::listen(static function (QueryExecuted $query) use (&$changed, $lateCategory): void {
+            if (! $changed && str_starts_with($query->sql, 'insert into `asset_events`') && in_array('assign', $query->bindings, true)) {
+                $changed = true;
+                Category::query()->whereKey($lateCategory->id)->update(['is_active' => false]);
+            }
+        });
+        $file = $this->workbook([
+            $this->row(['sku' => 'ASSIGNED-BEFORE-FAILURE', 'jenis_barang' => 'office_asset', 'satuan' => 'pcs', 'stok_awal' => '2', 'holder_name' => 'Budi']),
+            $this->row(['sku' => 'FAIL-AFTER-PIC', 'kode_kategori' => 'PIC-LATE']),
+        ], headers: $this->extendedHeaders());
+        $this->upload($file, ['company_id' => $this->company->id])->assertUnprocessable()->assertJsonValidationErrors('rows.3.kode_kategori');
+        $this->assertTrue($changed);
+        $this->assertTrue($lateCategory->fresh()->is_active);
+        foreach (['items', 'inventory_balances', 'office_assets', 'asset_events', 'stock_movements', 'stock_adjustments', 'item_imports'] as $table) {
+            $this->assertSame(0, DB::table($table)->count(), $table.' harus rollback.');
+        }
     }
 
     public function test_zero_and_blank_initial_stock_remain_visible_in_the_selected_pt_without_creating_stock(): void
@@ -584,6 +705,9 @@ final class ItemImportApiTest extends TestCase
         $this->assertStringContainsString('KategoriAktif', $data);
         $this->assertStringContainsString('Habis Pakai,Aset Kantor', $data);
         $this->assertStringContainsString('Kode Barang (Opsional)', $data);
+        $this->assertStringContainsString('Spesifikasi (Opsional)', $data);
+        $this->assertStringContainsString('PIC (Opsional)', $data);
+        $this->assertStringContainsString('A1:K501', $data);
         $this->assertStringContainsString('C2:C501', $data);
         $this->assertStringContainsString("'Kategori'!\$C\$2:\$C\$2", $archive['xl/workbook.xml']->getContent());
         unset($archive);
