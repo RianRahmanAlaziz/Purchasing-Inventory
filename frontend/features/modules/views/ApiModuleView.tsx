@@ -22,6 +22,7 @@ import { ApiPurchaseOrderPreview } from "@/features/purchase-orders/components/A
 import { CreateOrderModal } from "@/features/purchase-orders/components/CreateOrderModal";
 import { PoInvoiceDocument } from "@/features/purchase-orders/components/PoInvoiceDocument";
 import { DistributionLetter } from "@/features/distributions/components/DistributionLetter";
+import { DistributionTransactionNumberDialog } from "@/features/distributions/components/DistributionTransactionNumberDialog";
 import { apiModules } from "../constants/apiModules";
 import { useApiData } from "../hooks/useApiData";
 import { datePart, get, records, type ApiModule, type Column, type Operation, type Row } from "../api-types";
@@ -84,7 +85,7 @@ function text(row: Row, column: Column) {
 
 function Cell({ row, column }: { row: Row; column: Column }) {
   const value = get(row, column.key);
-  if (["specification", "item.specification", "asset_holders"].includes(column.key)) {
+  if (["specification", "item.specification", "asset_holders", "transaction_number"].includes(column.key)) {
     const content = text(row, column);
     return <span className="record-metadata" title={content}>{content}</span>;
   }
@@ -118,21 +119,36 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
   const cancellation = config.endpoint === "purchase-orders" ? get(row, "cancellation") : null;
   const [correcting, setCorrecting] = useState(false);
   const [correctionNotice, setCorrectionNotice] = useState("");
+  const [editingTransactionNumber, setEditingTransactionNumber] = useState(false);
+  const [transactionNumberNotice, setTransactionNumberNotice] = useState("");
+  const canEditTransactionNumber = config.endpoint === "distributions" && user.permissions.includes("distribution.create");
+  const transactionNumberEvents = config.endpoint === "distributions"
+    ? records(row, "events").filter(event => event.action === "transaction_number_updated") : [];
   const canCorrect = config.endpoint === "goods-receipts" && Boolean(row.confirmed_at)
     && user.permissions.includes("grn.create") && user.permissions.includes("inventory.adjust");
   if (correcting && canCorrect && detail.data) return <GoodsReceiptCorrectionModal row={row} close={() => setCorrecting(false)}
     saved={() => { setCorrecting(false); setCorrectionNotice("Koreksi tersimpan. Stok dan progres pesanan diperbarui dengan riwayat audit."); refresh(); }}/>;
+  if (editingTransactionNumber && canEditTransactionNumber && detail.data) return <DistributionTransactionNumberDialog
+    row={row} close={() => setEditingTransactionNumber(false)}
+    saved={() => { setEditingTransactionNumber(false); setTransactionNumberNotice("No. Transaksi tersimpan. Perubahan tercatat dalam riwayat."); refresh(); }}/>;
   return <Modal title={"Detail " + config.title} className="order-editor-modal" onClose={() => { if (!busy) close(); }}>
     <div className="po-form-body">
       {detail.loading && <p className="form-hint" role="status">Memuat detail...</p>}
       {detail.error && <p className="form-error" role="alert">{detail.error}</p>}
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
       {correctionNotice && <p className="form-hint" role="status">{correctionNotice}</p>}
+      {transactionNumberNotice && <p className="form-hint" role="status">{transactionNumberNotice}</p>}
       <div className="detail-grid">{[...config.columns, ...(config.details ?? [])].map(column =>
         <p key={column.key}>{column.label}<strong><Cell row={row} column={column}/></strong></p>)}</div>
       {config.endpoint === "items" && row.item_type === "office_asset" && user.permissions.includes("assets.view") && <p className="form-hint">
         PIC mengikuti pemegang setiap kode aset. <Link className="text-link" href={"/assets?item_id=" + row.id + (companyId ? "&company_id=" + companyId : "")}>Lihat unit dan kelola pemegang aset</Link>
       </p>}
+      {transactionNumberEvents.length > 0 && <section className="distribution-number-history">
+        <h3>Riwayat No. Transaksi</h3>
+        {transactionNumberEvents.map(event => <p key={event.id}>
+          <strong>{text(event, { key: "created_at", label: "Waktu", format: "datetime" })}</strong><br/>{String(event.notes ?? "No. Transaksi diperbarui.")}
+        </p>)}
+      </section>}
       {Boolean(cancellation) && <section>
         <h3>Permintaan pembatalan</h3>
         <div className="detail-grid">{([
@@ -184,6 +200,8 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
       {config.print && !detail.loading && !detail.error && config.print.available(row) &&
         <Button variant="secondary" onClick={() => preview(row)}>{config.print.label}</Button>}
       {canCorrect && <Button variant="secondary" disabled={detail.loading || !!detail.error || !detail.data} onClick={() => setCorrecting(true)}>Koreksi Jumlah Penerimaan</Button>}
+      {canEditTransactionNumber && <Button variant="secondary" disabled={busy || detail.loading || !!detail.error || !detail.data}
+        onClick={() => setEditingTransactionNumber(true)}>Ubah No. Transaksi</Button>}
       {canEdit && <Button variant="secondary" onClick={() => edit(row)}>Edit</Button>}
       {canRemove && <Button variant="secondary" onClick={() => act({ label: "Hapus", method: "DELETE" }, row)}>Hapus</Button>}
       {operations.map(operation => <Button key={operation.suffix} disabled={busy} variant={operation.variant ?? "secondary"} onClick={() => act(operation, row)}>{operation.label}</Button>)}

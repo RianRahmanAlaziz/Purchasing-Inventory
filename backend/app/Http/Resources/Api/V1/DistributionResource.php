@@ -14,6 +14,7 @@ final class DistributionResource extends JsonResource
         return [
             'id' => $this->id,
             'distribution_number' => $this->distribution_number,
+            'transaction_number' => $this->transaction_number,
             'employee_id' => $this->employee_id,
             'company_id' => $this->company_id,
             'company' => $this->whenLoaded('company', fn (): ?array => $this->company === null ? null : [

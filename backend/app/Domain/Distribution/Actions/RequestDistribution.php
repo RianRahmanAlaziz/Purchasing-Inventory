@@ -60,6 +60,7 @@ final class RequestDistribution
 
             $distribution = Distribution::query()->create([
                 'distribution_number' => 'DIST-'.(string) Str::ulid(),
+                'transaction_number' => $data['transaction_number'] ?? null,
                 'employee_id' => $employee?->id,
                 'recipient_name_snapshot' => $recipientName,
                 'requested_by' => $actor->id,

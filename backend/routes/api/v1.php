@@ -264,6 +264,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::post('/', [DistributionController::class, 'store'])->name('store');
 
         Route::get('/{distribution}', [DistributionController::class, 'show'])->whereNumber('distribution')->name('show');
+        Route::patch('/{distribution}/transaction-number', [DistributionController::class, 'transactionNumber'])->whereNumber('distribution')->middleware('can:distribution.create')->name('transaction-number.update');
         Route::post('/{distribution}/approve', [DistributionController::class, 'approve'])->whereNumber('distribution')->middleware('can:distribution.approve')->name('approve');
         Route::post('/{distribution}/reject', [DistributionController::class, 'reject'])->whereNumber('distribution')->middleware('can:distribution.reject')->name('reject');
         Route::post('/{distribution}/prepare', [DistributionController::class, 'prepare'])->whereNumber('distribution')->middleware('can:distribution.prepare')->name('prepare');

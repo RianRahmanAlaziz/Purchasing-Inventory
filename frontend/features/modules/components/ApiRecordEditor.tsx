@@ -9,6 +9,7 @@ import { quantityInput } from "@/lib/quantity";
 import { DecimalInput } from "@/components/ui/DecimalInput";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useSession } from "@/features/auth/Session";
+import { TransactionNumberField } from "@/features/distributions/components/TransactionNumberField";
 import { clearFormDraft, keepFormDraft, readFormDraft } from "@/lib/form-draft";
 import { datePart, get, records, type ApiModule, type Field, type FormValue, type FormValues, type Row } from "../api-types";
 
@@ -281,6 +282,9 @@ export function ApiRecordEditor({ config, row, close, saved, importItems, initia
   }
 
   function render(field: Field, value: FormValue, change: (value: FormValue) => void, context = values, name = field.key) {
+    if (config.endpoint === "distributions" && field.key === "transaction_number") return <TransactionNumberField
+      key={resetVersion + "-" + field.key} value={String(value ?? "")} onChange={change}
+      companyId={String(values.company_id ?? "")} excludeId={row?.id} error={fieldErrors[name]?.join(" ")} busy={busy}/>;
     const path = sourcePath(field, context, row);
     const itemField = lineFields.find(entry => entry.key === "item_id");
     const itemPath = itemField ? sourcePath(itemField, context, row) : null;

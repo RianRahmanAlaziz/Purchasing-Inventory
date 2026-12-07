@@ -6,6 +6,7 @@ import { formatQuantity } from "@/lib/quantity";
 
 export function DistributionLetter({ row, close }: { row: Row; close: () => void }) {
   const number = String(row.distribution_number);
+  const transactionNumber = typeof row.transaction_number === "string" ? row.transaction_number.trim() : "";
   const recipient = String(row.recipient_name ?? get(row, "employee.name") ?? "—");
   const department = String(get(row, "employee.department_name") ?? "—");
   const date = datePart(row.sent_at).split("-").reverse().join("/");
@@ -13,7 +14,11 @@ export function DistributionLetter({ row, close }: { row: Row; close: () => void
   return <PrintPreview title={"Surat Jalan - " + number} onClose={close}>
     <article className="po-letter distribution-letter">
       <header className="distribution-letter-header">
-        <h1>Surat Jalan</h1><p>{number}</p>
+        <h1>Surat Jalan</h1>
+        <dl className="distribution-letter-references">
+          <dt>No. Distribusi</dt><dd>{number}</dd>
+          <dt>No. Transaksi</dt><dd>{transactionNumber || "—"}</dd>
+        </dl>
       </header>
       <div className="po-parties">
         <div><p className="po-caption">Penerima</p><strong>{recipient}</strong></div>

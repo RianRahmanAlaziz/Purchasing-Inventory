@@ -3039,6 +3039,10 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
+.distribution-number-history {
+  overflow-wrap: anywhere;
+}
+
 .distribution-letter-header {
   margin-bottom: 22px;
   padding-bottom: 12px;
@@ -3051,9 +3055,23 @@ textarea:focus-visible {
   font-weight: 700;
 }
 
-.distribution-letter-header p {
+.distribution-letter-references {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 14px;
+  margin-top: 12px;
   font-size: 12px;
+}
+
+.distribution-letter-references dt {
+  font-weight: 400;
+}
+
+.distribution-letter-references dd {
+  min-width: 0;
+  margin: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .po-lines.distribution-letter-lines :is(th, td):nth-child(1) {

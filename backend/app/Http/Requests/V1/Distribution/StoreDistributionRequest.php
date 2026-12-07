@@ -14,6 +14,10 @@ final class StoreDistributionRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
+        if (is_string($this->input('transaction_number'))) {
+            $number = trim($this->input('transaction_number'));
+            $this->merge(['transaction_number' => $number === '' ? null : $number]);
+        }
         if (! $this->has('employee_id') && ! $this->filled('recipient_name')) {
             $mine = $this->user()?->employee()
                 ->where('is_active', true)->value('id');
@@ -32,6 +36,7 @@ final class StoreDistributionRequest extends FormRequest
     {
         return [
             'idempotency_key' => ['nullable', 'uuid'],
+            'transaction_number' => ['sometimes', 'nullable', 'string', 'max:100'],
             'employee_id' => [
                 'required_without:recipient_name', 'nullable', 'integer', Rule::exists('employees', 'id')->where('is_active', true),
             ],

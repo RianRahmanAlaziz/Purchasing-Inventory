@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Distribution\Actions\DistributionWorkflow;
 use App\Domain\Distribution\Actions\RecordDistribution;
 use App\Domain\Distribution\Actions\SelectDistributionCompany;
+use App\Domain\Distribution\Actions\UpdateDistributionTransactionNumber;
 use App\Domain\Distribution\Enums\DistributionStatus;
 use App\Domain\Distribution\Exceptions\DistributionConflict;
 use App\Domain\Distribution\Models\Distribution;
@@ -14,9 +15,11 @@ use App\Domain\Employee\Models\Employee;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Distribution\StoreDistributionRequest;
+use App\Http\Requests\V1\Distribution\UpdateDistributionTransactionNumberRequest;
 use App\Http\Resources\Api\V1\DistributionResource;
 use App\Support\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -37,6 +40,9 @@ final class DistributionController extends Controller
             'status' => ['sometimes', Rule::in(array_column(DistributionStatus::cases(), 'value'))],
             'employee_id' => ['sometimes', 'integer', Rule::exists('employees', 'id')],
             'mine' => ['sometimes', 'boolean'],
+            'company_id' => ['sometimes', 'integer', Rule::exists('companies', 'id')],
+            'transaction_number' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'q' => ['sometimes', 'nullable', 'string', 'max:200'],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
@@ -61,6 +67,21 @@ final class DistributionController extends Controller
         }
         if (isset($filters['status'])) {
             $query->where('status', $filters['status']);
+        }
+        if (isset($filters['company_id'])) {
+            $query->where('company_id', $filters['company_id']);
+        }
+        if (isset($filters['transaction_number']) && trim($filters['transaction_number']) !== '') {
+            $query->where('transaction_number', trim($filters['transaction_number']));
+        }
+        if (isset($filters['q']) && trim($filters['q']) !== '') {
+            $search = '%'.trim($filters['q']).'%';
+            $query->where(static function (Builder $query) use ($search): void {
+                $query->where('distribution_number', 'like', $search)
+                    ->orWhere('transaction_number', 'like', $search)
+                    ->orWhere('recipient_name_snapshot', 'like', $search)
+                    ->orWhereHas('employee', static fn (Builder $employee): Builder => $employee->where('name', 'like', $search));
+            });
         }
 
         $page = $query->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 15));
@@ -127,6 +148,17 @@ final class DistributionController extends Controller
         $data = $request->validate(['company_id' => ['required', 'integer', 'exists:companies,id,deleted_at,NULL']]);
 
         return $this->perform($request, fn () => $action->execute($distribution, (int) $data['company_id'], $request->user()), 'PT asal distribusi ditetapkan.');
+    }
+
+    public function transactionNumber(UpdateDistributionTransactionNumberRequest $request, Distribution $distribution, UpdateDistributionTransactionNumber $action): JsonResponse
+    {
+        $this->ensureCanView($request, $distribution);
+
+        return $this->perform($request, fn () => $action->execute(
+            $distribution,
+            $request->validated('transaction_number'),
+            $request->user()
+        ), 'No. Transaksi distribusi berhasil diperbarui.');
     }
 
     public function approve(Request $request, Distribution $distribution, DistributionWorkflow $action): JsonResponse
