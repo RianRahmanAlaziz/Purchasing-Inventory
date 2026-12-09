@@ -183,6 +183,10 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         )->insertGetId([
             'grn_number' => 'GRN-' . Str::upper(Str::random(12)),
             'purchase_order_id' => $poId,
+
+            // PT tujuan penerimaan untuk Inventory Multi-PT.
+            'company_id' => $company->id,
+
             'created_by' => $actor->id,
             'received_date' => today()->toDateString(),
             'status' => 'pending',
