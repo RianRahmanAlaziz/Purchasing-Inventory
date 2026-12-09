@@ -57,7 +57,7 @@ final class MaintenanceAssetRegistrationController extends Controller
 
         return ApiResponse::success(
             data: $page->items(),
-            message: 'Calon aset dari GRN confirmed berhasil diambil.',
+            message: 'Unit aset Inventory dari GRN confirmed berhasil diambil.',
             meta: [
                 'pagination' => [
                     'current_page' => $page->currentPage(),

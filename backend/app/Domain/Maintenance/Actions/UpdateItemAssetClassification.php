@@ -8,6 +8,7 @@ use App\Domain\Item\Models\Item;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 final class UpdateItemAssetClassification
@@ -50,6 +51,12 @@ final class UpdateItemAssetClassification
             $item = Item::query()
                 ->lockForUpdate()
                 ->findOrFail($itemId);
+
+            if ($isAssetTrackable && $item->item_type !== 'office_asset') {
+                throw ValidationException::withMessages([
+                    'is_asset_trackable' => ['Barang harus bertipe office_asset sebelum dikelola Maintenance.'],
+                ]);
+            }
 
             $before = (bool) $item->is_asset_trackable;
 

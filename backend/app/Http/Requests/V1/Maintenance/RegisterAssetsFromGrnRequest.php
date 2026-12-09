@@ -91,8 +91,10 @@ final class RegisterAssetsFromGrnRequest extends FormRequest
 
             'units.*' => [
                 'required',
-                'array:asset_name,asset_type,serial_number',
+                'array:office_asset_id,asset_name,asset_type,serial_number',
             ],
+
+            'units.*.office_asset_id' => ['required', 'integer', 'min:1', 'distinct'],
 
             'units.*.asset_name' => [
                 'required',
@@ -120,9 +122,6 @@ final class RegisterAssetsFromGrnRequest extends FormRequest
                 'max:120',
             ],
 
-            'company_id' => ['prohibited'],
-            'asset_code' => ['prohibited'],
-            'registered_units' => ['prohibited'],
             'company_id' => ['prohibited'],
             'asset_code' => ['prohibited'],
             'registered_units' => ['prohibited'],

@@ -35,6 +35,7 @@ final class MaintenanceAssetResource extends JsonResource
 
             'company_id' => $this->company_id,
             'item_id' => $this->item_id,
+            'office_asset_id' => $this->office_asset_id,
             'registered_by' => $this->registered_by,
 
             'company' => $this->whenLoaded(

@@ -98,6 +98,7 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         bool $eligible = true,
         bool $withCompany = true,
         bool $withPrefix = true,
+        string $itemType = 'office_asset',
     ): array {
         $actor = User::factory()->create([
             'is_active' => true,
@@ -130,6 +131,7 @@ final class MaintenanceAssetRegistrationTest extends TestCase
             'category_id' => $category->id,
             'sku' => 'MGA-' . Str::upper(Str::random(10)),
             'name' => 'Laptop untuk Registrasi',
+            'item_type' => $itemType,
             'unit' => 'pcs',
             'minimum_stock' => '0.000',
             'is_active' => true,
@@ -221,12 +223,22 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         int $count = 2,
         ?string $key = null
     ): array {
+        $ids = DB::table('office_assets as oa')
+            ->where('oa.source_type', 'goods_receipt_item')
+            ->where('oa.source_id', $grnItemId)
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')->from('maintenance_assets as ma')
+                    ->whereColumn('ma.office_asset_id', 'oa.id');
+            })
+            ->orderBy('oa.source_unit')->pluck('oa.id')->all();
+
         return [
             'goods_receipt_item_id' => $grnItemId,
             'idempotency_key' => $key ?? (string) Str::uuid(),
 
             'units' => array_map(
                 static fn(int $index): array => [
+                    'office_asset_id' => (int) ($ids[$index] ?? (PHP_INT_MAX - $index)),
                     'asset_name' => 'Laptop ' . ($index + 1),
                     'asset_type' => 'office_equipment',
                     'serial_number' => 'SN-MGA-' . Str::upper(
@@ -288,7 +300,7 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         );
     }
 
-    public function test_confirmed_grn_does_not_auto_create_assets(): void
+    public function test_confirmed_grn_creates_inventory_units_but_not_maintenance_profiles(): void
     {
         $this->signIn();
 
@@ -304,10 +316,10 @@ final class MaintenanceAssetRegistrationTest extends TestCase
                 'data.0.goods_receipt_item_id',
                 $r['grn_item_id']
             )
-            ->assertJsonPath(
-                'data.0.remaining_units',
-                6
-            );
+            ->assertJsonCount(6, 'data')
+            ->assertJsonPath('meta.pagination.total', 6);
+
+        $this->assertDatabaseCount('office_assets', 6);
 
         $this->assertDatabaseCount('maintenance_assets', 0);
     }
@@ -340,6 +352,8 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         )->assertStatus(409);
 
         $this->assertDatabaseCount('maintenance_assets', 6);
+        $this->assertDatabaseCount('office_assets', 6);
+        $this->assertSame(6, DB::table('maintenance_assets')->distinct()->count('office_asset_id'));
 
         $this->assertDatabaseCount(
             'maintenance_asset_registrations',
@@ -444,7 +458,8 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         $this->signIn();
 
         $r = $this->receipt(
-            received: '6.500'
+            received: '6.500',
+            itemType: 'consumable'
         );
 
         $this->postJson(
@@ -540,6 +555,73 @@ final class MaintenanceAssetRegistrationTest extends TestCase
                 ->where('id', $r['order_id'])
                 ->value('status')
         );
+    }
+
+    public function test_candidates_and_registration_use_the_same_physical_identity(): void
+    {
+        $this->signIn();
+        $r = $this->receipt();
+        $units = $this->getJson(self::CANDIDATES.'?company_id='.$r['company_id'])
+            ->assertOk()->assertJsonCount(6, 'data')->json('data');
+        $selected = $units[5];
+        $payload = $this->payload($r['grn_item_id'], 1);
+        $payload['units'][0]['office_asset_id'] = $selected['office_asset_id'];
+        $this->postJson(self::REGISTER, $payload)->assertCreated()
+            ->assertJsonPath('data.assets.0.office_asset_id', $selected['office_asset_id'])
+            ->assertJsonPath('data.assets.0.asset_code', $selected['asset_code']);
+        $this->assertDatabaseHas('maintenance_assets', [
+            'office_asset_id' => $selected['office_asset_id'],
+            'asset_code' => $selected['asset_code'],
+            'receipt_unit_ordinal' => $selected['receipt_unit_ordinal'],
+        ]);
+        $this->getJson(self::CANDIDATES.'?company_id='.$r['company_id'])
+            ->assertOk()->assertJsonCount(5, 'data');
+        $payload['idempotency_key'] = (string) Str::uuid();
+        $this->postJson(self::REGISTER, $payload)->assertStatus(409);
+        $this->assertDatabaseCount('maintenance_assets', 1);
+        $this->assertDatabaseCount('office_assets', 6);
+    }
+
+    public function test_wrong_receipt_unit_rejects_entire_batch(): void
+    {
+        $this->signIn();
+        $first = $this->receipt();
+        $other = $this->receipt();
+        $payload = $this->payload($first['grn_item_id'], 2);
+        $payload['units'][1]['office_asset_id'] = $this->payload($other['grn_item_id'], 1)['units'][0]['office_asset_id'];
+        $this->postJson(self::REGISTER, $payload)->assertStatus(409);
+        $this->assertDatabaseCount('maintenance_assets', 0);
+        $this->assertDatabaseCount('maintenance_asset_registrations', 0);
+    }
+
+    public function test_duplicate_unit_ids_are_invalid(): void
+    {
+        $this->signIn();
+        $r = $this->receipt();
+        $payload = $this->payload($r['grn_item_id'], 2);
+        $payload['units'][1]['office_asset_id'] = $payload['units'][0]['office_asset_id'];
+        $this->postJson(self::REGISTER, $payload)->assertUnprocessable();
+        $this->assertDatabaseCount('maintenance_assets', 0);
+    }
+
+    public function test_consumable_flag_and_unclassified_units_do_not_appear_as_candidates(): void
+    {
+        $this->signIn();
+        $consumable = $this->receipt(itemType: 'consumable');
+        $unclassified = $this->receipt(eligible: false);
+        foreach ([$consumable, $unclassified] as $r) {
+            $this->getJson(self::CANDIDATES.'?company_id='.$r['company_id'])
+                ->assertOk()->assertJsonCount(0, 'data');
+            $this->postJson(self::REGISTER, $this->payload($r['grn_item_id'], 1))->assertStatus(409);
+        }
+        $this->assertDatabaseCount('maintenance_assets', 0);
+    }
+
+    public function test_candidate_permissions_are_required(): void
+    {
+        $this->getJson(self::CANDIDATES)->assertUnauthorized();
+        $this->signIn('hr', ['maintenance.assets.candidates.view']);
+        $this->getJson(self::CANDIDATES)->assertForbidden();
     }
 
     public function test_cannot_set_company_or_asset_code_from_request(): void

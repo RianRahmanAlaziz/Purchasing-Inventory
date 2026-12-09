@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Actions;
 
+use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Models\Item;
@@ -31,14 +32,26 @@ final class RegisterAssetsFromConfirmedGrn
         $sourceId = (int) $payload['goods_receipt_item_id'];
         $key = strtolower((string) $payload['idempotency_key']);
 
+        foreach ($payload['units'] as $unit) {
+            if (! isset($unit['office_asset_id']) || filter_var($unit['office_asset_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+                throw new AssetRegistrationConflict('Pilih ID unit aset Inventory yang valid.');
+            }
+        }
+
         $units = array_map(
             static fn(array $unit): array => [
+                'office_asset_id' => (int) $unit['office_asset_id'],
                 'asset_name' => $unit['asset_name'],
                 'asset_type' => $unit['asset_type'],
                 'serial_number' => $unit['serial_number'] ?? null,
             ],
             $payload['units']
         );
+
+        $selectedIds = array_column($units, 'office_asset_id');
+        if ($selectedIds === [] || count($selectedIds) !== count(array_unique($selectedIds))) {
+            throw new AssetRegistrationConflict('Pilih unit Inventory yang berbeda untuk setiap profil.');
+        }
 
         $fingerprint = hash('sha256', json_encode([
             'actor_id' => (int) $actor->id,
@@ -72,6 +85,7 @@ final class RegisterAssetsFromConfirmedGrn
                 $sourceId,
                 $key,
                 $units,
+                $selectedIds,
                 $fingerprint,
                 $actor
             ): array {
@@ -188,6 +202,7 @@ final class RegisterAssetsFromConfirmedGrn
                 if (
                     ! $item->is_active
                     || ! $item->is_asset_trackable
+                    || $item->item_type !== 'office_asset'
                 ) {
                     throw new AssetRegistrationConflict(
                         'SKU belum diizinkan untuk registrasi aset.'
@@ -209,8 +224,10 @@ final class RegisterAssetsFromConfirmedGrn
 
                 // Penerimaan positif harus memiliki stock movement
                 // yang dibuat oleh proses konfirmasi GRN existing.
-                if (! DB::table('stock_movements')
+                if ($grn->company_id === null || ! DB::table('stock_movements')
                     ->where('goods_receipt_item_id', $line->id)
+                    ->where('item_id', $item->id)
+                    ->where('company_id', $grn->company_id)
                     ->where('movement_type', 'grn_in')
                     ->exists()) {
                     throw new AssetRegistrationConflict(
@@ -243,6 +260,29 @@ final class RegisterAssetsFromConfirmedGrn
 
                 $usableUnits = intdiv($usable, 1000);
 
+                // Item sudah dikunci. Lock unit fisik dalam urutan ID yang konsisten.
+                $selected = OfficeAsset::query()->whereIn('id', $selectedIds)
+                    ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+                if ($selected->count() !== count($selectedIds)) {
+                    throw new AssetRegistrationConflict('Unit aset Inventory tidak tersedia.');
+                }
+
+                foreach ($units as $unit) {
+                    $office = $selected->get($unit['office_asset_id']);
+                    if ((int) $office->item_id !== (int) $item->id
+                        || $office->source_type !== 'goods_receipt_item'
+                        || (int) $office->source_id !== (int) $line->id
+                        || (int) $office->source_unit < 1
+                        || (int) $office->source_unit > $usableUnits) {
+                        throw new AssetRegistrationConflict('Unit Inventory bukan berasal dari baris GRN yang dipilih.');
+                    }
+                    if ($office->serial_number !== null && $unit['serial_number'] !== null
+                        && $office->serial_number !== $unit['serial_number']) {
+                        throw new AssetRegistrationConflict('Nomor seri berbeda dari identitas aset Inventory.');
+                    }
+                }
+
                 // Hitung seluruh aset dari baris GRN, termasuk
                 // yang sudah berstatus nonaktif.
                 $registered = DB::table('maintenance_assets')
@@ -252,20 +292,24 @@ final class RegisterAssetsFromConfirmedGrn
                     ->get([
                         'id',
                         'receipt_unit_ordinal',
+                        'office_asset_id',
                     ]);
 
                 $used = $registered->count();
 
-                $lastOrdinal = (int) $registered->max(
-                    'receipt_unit_ordinal'
-                );
+                // Jangan menebak identitas fisik untuk profil lama tanpa tautan.
+                if ($registered->contains(static fn ($row): bool => $row->office_asset_id === null)) {
+                    throw new AssetRegistrationConflict('Terdapat aset Maintenance lama yang belum direkonsiliasi.');
+                }
+
+                if (DB::table('maintenance_assets')->whereIn('office_asset_id', $selectedIds)
+                    ->lockForUpdate()->first(['id']) !== null) {
+                    throw new AssetRegistrationConflict('Unit Inventory sudah memiliki profil Maintenance.');
+                }
 
                 $quantity = count($units);
 
-                if (
-                    $lastOrdinal + $quantity > $usableUnits
-                    || $used + $quantity > $usableUnits
-                ) {
+                if ($used + $quantity > $usableUnits) {
                     throw new AssetRegistrationConflict(
                         'Kuota unit baik pada GRN tidak mencukupi.'
                     );
@@ -318,17 +362,11 @@ final class RegisterAssetsFromConfirmedGrn
                 $newAssets = [];
                 $nextSequence = (int) $sequence->last_sequence;
 
-                foreach ($units as $position => $unit) {
+                foreach ($units as $unit) {
                     ++$nextSequence;
-
-                    $code = $sequence->prefix
-                        . '-AST-'
-                        . str_pad(
-                            (string) $nextSequence,
-                            6,
-                            '0',
-                            STR_PAD_LEFT
-                        );
+                    $office = $selected->get($unit['office_asset_id']);
+                    // Kode fisik tetap milik Inventory; counter GA hanya nomor internal.
+                    $code = $office->asset_code;
 
                     $assetId = DB::table(
                         'maintenance_assets'
@@ -341,12 +379,12 @@ final class RegisterAssetsFromConfirmedGrn
 
                         'asset_name' => $unit['asset_name'],
                         'asset_type' => $unit['asset_type'],
-                        'serial_number' => $unit['serial_number'],
+                        'serial_number' => $office->serial_number ?? $unit['serial_number'],
 
+                        'office_asset_id' => $office->id,
                         'item_id' => $item->id,
                         'source_goods_receipt_item_id' => $line->id,
-                        'receipt_unit_ordinal' =>
-                        $lastOrdinal + $position + 1,
+                        'receipt_unit_ordinal' => (int) $office->source_unit,
 
                         'registration_source' => 'confirmed_grn',
                         'registered_by' => $actor->id,
@@ -359,6 +397,7 @@ final class RegisterAssetsFromConfirmedGrn
 
                     $newAssets[] = [
                         'id' => $assetId,
+                        'office_asset_id' => (int) $office->id,
                         'asset_code' => $code,
                         'asset_name' => $unit['asset_name'],
                     ];

@@ -79,7 +79,7 @@ final class MaintenanceItemClassificationTest extends TestCase
         return $user;
     }
 
-    private function createItem(): Item
+    private function createItem(string $itemType = 'office_asset'): Item
     {
         $category = Category::query()->create([
             'code' => 'MAINT-TEST',
@@ -91,6 +91,7 @@ final class MaintenanceItemClassificationTest extends TestCase
             'category_id' => $category->id,
             'sku' => 'LAPTOP-MAINT-001',
             'name' => 'Laptop Maintenance',
+            'item_type' => $itemType,
             'unit' => 'pcs',
             'minimum_stock' => '0.000',
             'is_active' => true,
@@ -103,6 +104,17 @@ final class MaintenanceItemClassificationTest extends TestCase
             'is_asset_trackable' => $value,
             'reason' => 'Barang termasuk aset perusahaan.',
         ];
+    }
+
+    public function test_consumable_cannot_be_enabled_for_maintenance(): void
+    {
+        $this->signIn('hr', true);
+        $item = $this->createItem('consumable');
+        $this->patchJson(self::ENDPOINT.$item->id, $this->payload())
+            ->assertUnprocessable()->assertJsonValidationErrors('is_asset_trackable');
+        $this->assertFalse($item->fresh()->is_asset_trackable);
+        $this->assertDatabaseCount('maintenance_item_classification_events', 0);
+        $this->assertSame('consumable', $item->fresh()->item_type);
     }
 
     public function test_item_defaults_to_non_asset(): void
