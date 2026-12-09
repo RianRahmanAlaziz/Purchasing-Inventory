@@ -395,10 +395,26 @@ final class MaintenanceAssetRegistrationTest extends TestCase
             $payload
         )->assertOk()->json('data');
 
-        ksort($original);
-        ksort($replayed);
+        // MySQL JSON can reorder object keys at any nesting level.
+        // Preserve list order and value types for a strict replay comparison.
+        $normalize = static function (array $value) use (&$normalize): array {
+            if (! array_is_list($value)) {
+                ksort($value);
+            }
 
-        $this->assertSame($original, $replayed);
+            foreach ($value as $key => $entry) {
+                if (is_array($entry)) {
+                    $value[$key] = $normalize($entry);
+                }
+            }
+
+            return $value;
+        };
+
+        $this->assertSame(
+            $normalize($original),
+            $normalize($replayed)
+        );
 
         $this->assertDatabaseCount('maintenance_assets', 2);
 
