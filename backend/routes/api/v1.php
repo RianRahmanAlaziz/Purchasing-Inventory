@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\ItemController;
 use App\Http\Controllers\Api\V1\MaintenanceAssetController;
 use App\Http\Controllers\Api\V1\MaintenanceAssetRegistrationController;
 use App\Http\Controllers\Api\V1\MaintenanceItemClassificationController;
+use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
@@ -136,6 +137,17 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('profile')
             ->middleware('can:maintenance.vehicles.manage')
             ->name('vehicle-profiles.update');
+
+        Route::prefix('vehicle-profiles/{profile}/meter-readings')->whereNumber('profile')
+            ->name('meter-readings.')->group(function (): void {
+                Route::get('/', [MaintenanceMeterReadingController::class, 'index'])->name('index');
+                Route::get('/latest', [MaintenanceMeterReadingController::class, 'latest'])->name('latest');
+                Route::get('/{reading}', [MaintenanceMeterReadingController::class, 'show'])
+                    ->whereNumber('reading')->name('show');
+                Route::post('/', [MaintenanceMeterReadingController::class, 'store'])->name('store');
+                Route::post('/{reading}/corrections', [MaintenanceMeterReadingController::class, 'correct'])
+                    ->whereNumber('reading')->name('correct');
+            });
     });
 
     Route::prefix('notifications')->name('notifications.')->group(function (): void {

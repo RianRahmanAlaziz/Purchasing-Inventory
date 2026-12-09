@@ -151,6 +151,15 @@ final class SaveMaintenanceVehicleProfile
                     $this->assertValidMeterMode(
                         $changes['meter_mode']
                     );
+
+                    // Same parent lock order as meter writes. A current read
+                    // prevents changing the mode after a concurrent first log.
+                    if ($changes['meter_mode'] !== $profile->meter_mode
+                        && $profile->meterReadings()->lockForUpdate()->first(['id']) !== null) {
+                        throw new VehicleProfileConflict(
+                            'Mode meter tidak dapat diubah setelah memiliki histori pembacaan.'
+                        );
+                    }
                 }
 
                 $before = [];

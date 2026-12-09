@@ -11,7 +11,8 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 - SYNC-002D/E: dc96642 + dc5e582, laporan pengguna 604 passed / 5421 assertions (91.44s). Replay JSON dinormalisasi tanpa mengabaikan nilai/tipe/list order.
 - SYNC-002F: fee86a1, laporan pengguna 612 passed / 5504 assertions (101.21s).
 - SYNC-002G: 594bfca, laporan pengguna 616 passed / 5577 assertions (105.49s).
-- SYNC-003: 6da9511, laporan pengguna 594 passed / 26 failed / 5466 assertions (120.37s). Error Auth/RBAC konsisten dengan role hr fixture concurrency yang tertinggal dan membuat RolePermissionSeeder melewati inisialisasi. Fixture cleanup diperbaiki; runtime pending. Baseline terakhir lulus penuh tetap 616.
+- SYNC-003: 6da9511 + 5516daf, role orphan test lokal dipulihkan, concurrency 3 passed / 82 assertions pada pemeriksaan tersendiri; laporan pengguna full suite 620 passed / 5672 assertions (109.93s). Gate teknis teruji; release gate masih terbuka.
+- MGA-R1-009: API meter, audit dan guard mode diimplementasikan; TEST PENDING. Baseline tetap 620.
 - R1-001..008 fondasi teknis tersedia, bukan sign-off; R1-005 direvisi dalam SYNC-002.
 
 ## Urutan eksekusi
@@ -24,8 +25,8 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002E | ID OfficeAsset eksplisit, kode dan ordinal asli, lock, quota, replay, no stock mutation | Teruji lokal |
 | SYNC-002F | Proteksi koreksi GRN, perubahan jenis/flag, data lama, Company | Teruji lokal |
 | SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
-| SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Implemented tests, runtime & release gate pending |
-| MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | TODO |
+| SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Gate teknis teruji; release gate pending |
+| MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | Implemented, test pending |
 | MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | TODO |
 | MGA-R1-011 | R1 final, tests dan dokumentasi | TODO |
 
@@ -53,8 +54,16 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 - 4 test tambahan: beda PT PO/GRN, transfer nyata send/receive dan filter, lokasi legacy, spoof owner/lokasi. Kebijakan akses global tetap sementara; D-11 belum disahkan.
 - Scope hanya master aset; profil kendaraan tetap menampilkan owner melalui relasi existing. Sinkronisasi serial dan jalur legacy/konversi selain GRN belum diselesaikan; catat di SYNC-003/review backlog, tidak menebak data. Tidak mengubah AssetWorkflow/ledger.
 
+## MGA-R1-009 — Kontrak meter sementara
+- Odometer KM dan hourmeter jam per profil; manual, DECIMAL(18,3) string nonnegatif, ISO 8601 offset eksplisit hingga detik (Z atau +07:00), simpan UTC. Waktu masa depan ditolak.
+- Input historis boleh jika nilai di antara pembacaan sebelumnya dan sesudahnya pada tipe meter yang sama. Nilai tetap diperbolehkan; duplicate natural key 409, tidak overwrite.
+- Koreksi value saja, alasan wajib dan expected_reading_value untuk stale write 409. Nilai masih harus memenuhi urutan; no-op tidak membuat audit. Reset/penggantian meter belum tersedia.
+- Lock Asset -> Profile -> Reading; mode meter tidak boleh berubah setelah ada histori. Actor dan source ditetapkan server. History/latest/detail audit tetap dapat dibaca pada aset nonaktif, operasi tulis ditolak.
+- Permission tambahan maintenance.meters.view/record/correct + izin kendaraan dan global scope existing. Registrasi permission manual tanpa grant; tidak ada perubahan role/seeder/migration.
+- Lihat MAINTENANCE_R1_009_METER_API.md untuk contoh payload, permission dan test. Tidak masuk jadwal servis, overdue atau notifikasi.
+
 ## Quality gate
 Satu task/paket dependensi per iterasi. Review source, migration baru saja, positive/negative/401/403/409/422, audit/lock/idempotensi bila relevan, regression, update baseline dan commit. Perubahan kebutuhan melalui CR. Frontend dan integrasi eksternal ditunda.
 
 ## Next
-Jalankan php artisan test --filter=MaintenanceAssetRegistrationConcurrencyTest, php artisan test --filter=MaintenanceAssetRegistrationTest, lalu php artisan test pada purchasing_test (serial, tidak --parallel). Target sementara 620 tests (616 + 4), bukan hasil terverifikasi. Jika DB testing sudah tercemar oleh run 6da9511, audit role sebelum rerun; lihat release gate untuk pemulihan. Lihat MAINTENANCE_SYNC_003_RELEASE_GATE.md untuk audit data, coverage yang belum ada dan blocker release. Setelah gate teknis teruji, review risiko tersisa sebelum MGA-R1-009.
+Jalankan php artisan test --filter=MaintenanceMeterReadingApiTest, php artisan test --filter=MaintenanceVehicleProfileApiTest, lalu php artisan test pada purchasing_test secara serial. Target sementara 634 tests (620 + 14), bukan hasil runtime. Setelah lulus lanjut MGA-R1-010 dengan definisi overdue yang disetujui; release gate SYNC-003 tetap terbuka.

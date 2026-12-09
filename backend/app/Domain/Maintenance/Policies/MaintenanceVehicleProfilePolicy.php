@@ -39,6 +39,24 @@ final class MaintenanceVehicleProfilePolicy
         return $this->create($user);
     }
 
+    public function viewMeters(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $user->is_active && $this->view($user, $profile)
+            && $user->can('maintenance.meters.view');
+    }
+
+    public function recordMeter(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $user->is_active && $this->update($user, $profile)
+            && $user->can('maintenance.meters.record');
+    }
+
+    public function correctMeter(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $user->is_active && $this->update($user, $profile)
+            && $user->can('maintenance.meters.correct');
+    }
+
     public function delete(
         User $user,
         MaintenanceVehicleProfile $profile
