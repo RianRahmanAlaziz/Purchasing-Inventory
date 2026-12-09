@@ -6,9 +6,11 @@ namespace App\Domain\Asset\Models;
 
 use App\Domain\Company\Models\Company;
 use App\Domain\Item\Models\Item;
+use App\Domain\Maintenance\Models\MaintenanceAsset;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 final class OfficeAsset extends Model
 {
@@ -21,11 +23,21 @@ final class OfficeAsset extends Model
 
     public function company(): BelongsTo
     {
-        return $this->belongsTo(Company::class)->withTrashed();
+        return $this->belongsTo(Company::class)
+            ->withTrashed();
     }
 
     public function events(): HasMany
     {
-        return $this->hasMany(AssetEvent::class)->orderBy('id');
+        return $this->hasMany(AssetEvent::class)
+            ->orderBy('id');
+    }
+
+    public function maintenanceAsset(): HasOne
+    {
+        return $this->hasOne(
+            MaintenanceAsset::class,
+            'office_asset_id'
+        );
     }
 }

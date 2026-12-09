@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Models;
 
+use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Company\Models\Company;
 use App\Domain\Item\Models\Item;
 use App\Domain\Receiving\Models\GoodsReceiptItem;
@@ -16,18 +17,27 @@ final class MaintenanceAsset extends Model
 {
     protected $table = 'maintenance_assets';
 
-    // PT, kode dan sumber registrasi hanya diisi Action internal.
-    // Jangan menerima mass assignment langsung dari request.
+    // Identitas, kepemilikan dan relasi Inventory
+    // hanya boleh ditentukan melalui Action internal.
     protected $guarded = ['*'];
 
     protected function casts(): array
     {
         return [
+            'office_asset_id' => 'integer',
             'sequence_number' => 'integer',
             'receipt_unit_ordinal' => 'integer',
             'registered_at' => 'datetime',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function officeAsset(): BelongsTo
+    {
+        return $this->belongsTo(
+            OfficeAsset::class,
+            'office_asset_id'
+        );
     }
 
     public function company(): BelongsTo
@@ -42,16 +52,25 @@ final class MaintenanceAsset extends Model
 
     public function sourceGoodsReceiptItem(): BelongsTo
     {
-        return $this->belongsTo(GoodsReceiptItem::class,  'source_goods_receipt_item_id');
+        return $this->belongsTo(
+            GoodsReceiptItem::class,
+            'source_goods_receipt_item_id'
+        );
     }
 
     public function registrar(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'registered_by');
+        return $this->belongsTo(
+            User::class,
+            'registered_by'
+        );
     }
 
     public function vehicleProfile(): HasOne
     {
-        return $this->hasOne(MaintenanceVehicleProfile::class,   'asset_id');
+        return $this->hasOne(
+            MaintenanceVehicleProfile::class,
+            'asset_id'
+        );
     }
 }

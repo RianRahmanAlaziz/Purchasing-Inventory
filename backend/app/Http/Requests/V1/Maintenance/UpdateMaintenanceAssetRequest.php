@@ -97,7 +97,7 @@ final class UpdateMaintenanceAssetRequest extends FormRequest
             'asset_code' => ['prohibited'],
             'asset_type' => ['prohibited'],
             'item_id' => ['prohibited'],
-
+            'office_asset_id' => ['prohibited'],
             'source_goods_receipt_item_id' => [
                 'prohibited',
             ],

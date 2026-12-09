@@ -123,6 +123,10 @@ final class RegisterAssetsFromGrnRequest extends FormRequest
             'company_id' => ['prohibited'],
             'asset_code' => ['prohibited'],
             'registered_units' => ['prohibited'],
+            'company_id' => ['prohibited'],
+            'asset_code' => ['prohibited'],
+            'registered_units' => ['prohibited'],
+            'office_asset_id' => ['prohibited'],
         ];
     }
 }
