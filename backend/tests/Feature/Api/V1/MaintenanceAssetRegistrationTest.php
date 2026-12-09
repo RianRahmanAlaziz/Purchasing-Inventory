@@ -52,6 +52,12 @@ final class MaintenanceAssetRegistrationTest extends TestCase
             'inventory.adjust',
             'items.manage',
             'companies.manage',
+            'maintenance.assets.view',
+            'maintenance.assets.manage',
+            'inventory.transfer.view',
+            'inventory.transfer.create',
+            'inventory.transfer.send',
+            'inventory.transfer.receive',
         ]);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -105,6 +111,7 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         bool $withCompany = true,
         bool $withPrefix = true,
         string $itemType = 'office_asset',
+        ?int $destinationCompanyId = null,
     ): array {
         $actor = User::factory()->create([
             'is_active' => true,
@@ -192,8 +199,8 @@ final class MaintenanceAssetRegistrationTest extends TestCase
             'grn_number' => 'GRN-' . Str::upper(Str::random(12)),
             'purchase_order_id' => $poId,
 
-            // PT tujuan penerimaan untuk Inventory Multi-PT.
-            'company_id' => $company->id,
+            // PT tujuan penerimaan bisa berbeda dengan PT penerbit PO.
+            'company_id' => $destinationCompanyId ?? $company->id,
 
             'created_by' => $actor->id,
             'received_date' => today()->toDateString(),
@@ -786,6 +793,92 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         $this->assertDatabaseCount('office_assets', 6);
     }
 
+    public function test_registration_uses_po_owner_not_receipt_location(): void
+    {
+        $this->signIn('super_admin', [
+            'maintenance.assets.register-from-receipt', 'maintenance.assets.manage-all-companies',
+            'maintenance.assets.candidates.view', 'maintenance.assets.view-all-companies',
+            'maintenance.assets.view',
+        ]);
+        $location = Company::query()->create(['name' => 'PT RECEIPT '.Str::upper(Str::random(12))]);
+        $r = $this->receipt(destinationCompanyId: (int) $location->id);
+        $candidate = $this->getJson(self::CANDIDATES.'?company_id='.$r['company_id'])
+            ->assertOk()->assertJsonCount(6, 'data')
+            ->assertJsonPath('data.0.location_company_id', $location->id)
+            ->assertJsonPath('data.0.company_id', $r['company_id'])->json('data.0');
+        $payload = $this->payload($r['grn_item_id'], 1);
+        $payload['units'][0]['office_asset_id'] = $candidate['office_asset_id'];
+        $id = $this->postJson(self::REGISTER, $payload)->assertCreated()
+            ->assertJsonPath('data.company_id', $r['company_id'])->json('data.assets.0.id');
+
+        $this->getJson('/api/v1/maintenance/assets/'.$id)->assertOk()
+            ->assertJsonPath('data.company_id', $r['company_id'])
+            ->assertJsonPath('data.owner_company_id', $r['company_id'])
+            ->assertJsonPath('data.location_company_id', $location->id)
+            ->assertJsonPath('data.location_company.name', $location->name)
+            ->assertJsonPath('data.location_source', 'inventory')
+            ->assertJsonPath('data.inventory_status', 'available');
+        $this->assertDatabaseHas('maintenance_assets', [
+            'id' => $id, 'company_id' => $r['company_id'],
+            'office_asset_id' => $candidate['office_asset_id'],
+        ]);
+    }
+
+    public function test_inventory_transfer_updates_location_without_changing_maintenance_owner(): void
+    {
+        $this->signIn('super_admin', [
+            'maintenance.assets.register-from-receipt', 'maintenance.assets.manage-all-companies',
+            'maintenance.assets.view', 'maintenance.assets.view-all-companies',
+            'inventory.transfer.view', 'inventory.transfer.create',
+            'inventory.transfer.send', 'inventory.transfer.receive',
+        ]);
+        $r = $this->receipt();
+        $destination = Company::query()->create(['name' => 'PT TRANSFER '.Str::upper(Str::random(12))]);
+        $registration = $this->postJson(self::REGISTER, $this->payload($r['grn_item_id'], 1))
+            ->assertCreated()->json('data.assets.0');
+        $assetId = $registration['id'];
+        $officeId = $registration['office_asset_id'];
+        $url = '/api/v1/maintenance/assets/'.$assetId;
+        $before = DB::table('maintenance_assets')->where('id', $assetId)->first();
+        $events = DB::table('maintenance_asset_change_events')->count();
+
+        $transfer = $this->postJson('/api/v1/inventory-transfers', [
+            'from_company_id' => $r['company_id'],
+            'to_company_id' => $destination->id,
+            'transfer_date' => today()->toDateString(),
+            'notes' => 'Transfer aset terhubung Maintenance',
+            'items' => [[
+                'item_id' => $r['item_id'], 'quantity' => '1.000', 'asset_ids' => [$officeId],
+            ]],
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson('/api/v1/inventory-transfers/'.$transfer.'/send')->assertOk();
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.owner_company_id', $r['company_id'])
+            ->assertJsonPath('data.location_company_id', $r['company_id'])
+            ->assertJsonPath('data.inventory_status', 'in_transit');
+
+        $this->postJson('/api/v1/inventory-transfers/'.$transfer.'/receive')->assertOk();
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.owner_company_id', $r['company_id'])
+            ->assertJsonPath('data.location_company_id', $destination->id)
+            ->assertJsonPath('data.inventory_status', 'available')
+            ->assertJsonPath('data.asset_code', $registration['asset_code']);
+        $this->assertEquals($before, DB::table('maintenance_assets')->where('id', $assetId)->first());
+        $this->assertSame($events, DB::table('maintenance_asset_change_events')->count());
+        $this->assertDatabaseCount('office_assets', 6);
+        $this->assertSame('6.000', Item::query()->findOrFail($r['item_id'])->stock_quantity);
+        $this->assertDatabaseHas('inventory_balances', [
+            'company_id' => $destination->id, 'item_id' => $r['item_id'], 'quantity' => '1.000',
+        ]);
+
+        $base = '/api/v1/maintenance/assets';
+        $this->getJson($base.'?company_id='.$r['company_id'].'&location_company_id='.$destination->id)
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $assetId);
+        $this->getJson($base.'?company_id='.$destination->id)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($base.'?location_company_id='.$r['company_id'])->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_cannot_set_company_or_asset_code_from_request(): void
     {
         $this->signIn();
@@ -796,6 +889,8 @@ final class MaintenanceAssetRegistrationTest extends TestCase
 
         $payload['company_id'] = 999;
         $payload['asset_code'] = 'FAKE';
+        $payload['owner_company_id'] = 999;
+        $payload['location_company_id'] = 999;
 
         $this->postJson(
             self::REGISTER,
@@ -805,6 +900,8 @@ final class MaintenanceAssetRegistrationTest extends TestCase
             ->assertJsonValidationErrors([
                 'company_id',
                 'asset_code',
+                'owner_company_id',
+                'location_company_id',
             ]);
 
         $this->assertDatabaseCount('maintenance_assets', 0);

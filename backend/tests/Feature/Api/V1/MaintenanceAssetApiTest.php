@@ -175,6 +175,47 @@ final class MaintenanceAssetApiTest extends TestCase
             );
     }
 
+    public function test_legacy_asset_does_not_infer_inventory_location_from_owner(): void
+    {
+        $actor = $this->signIn(array_merge(self::VIEW_PERMISSIONS, self::MANAGE_PERMISSIONS));
+        $company = $this->company();
+        $asset = $this->asset($company, $actor);
+        $url = self::ENDPOINT.'/'.$asset->id;
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.owner_company_id', $company->id)
+            ->assertJsonPath('data.location_company_id', null)
+            ->assertJsonPath('data.location_company', null)
+            ->assertJsonPath('data.inventory_status', null)
+            ->assertJsonPath('data.location_source', 'not_tracked_in_inventory');
+        $this->getJson(self::ENDPOINT.'?location_company_id='.$company->id)
+            ->assertOk()->assertJsonCount(0, 'data');
+
+        $this->patchJson($url, ['location' => 'Ruang GA', 'reason' => 'Deskripsi lokasi aset historis'])
+            ->assertOk()->assertJsonPath('data.location', 'Ruang GA')
+            ->assertJsonPath('data.location_company_id', null);
+        $this->patchJson($url, ['location' => 'Ruang GA', 'reason' => 'Pengulangan lokasi tanpa perubahan'])
+            ->assertOk()->assertJsonPath('data.location_source', 'not_tracked_in_inventory');
+    }
+
+    public function test_owner_and_inventory_location_are_read_only(): void
+    {
+        $actor = $this->signIn(self::MANAGE_PERMISSIONS);
+        $company = $this->company();
+        $other = $this->company();
+        $asset = $this->asset($company, $actor);
+        $this->patchJson(self::ENDPOINT.'/'.$asset->id, [
+            'asset_name' => 'Nama baru',
+            'owner_company_id' => $other->id,
+            'location_company_id' => $other->id,
+            'inventory_status' => 'available',
+            'reason' => 'Mencoba mengubah identitas lokasi',
+        ])->assertUnprocessable()->assertJsonValidationErrors([
+            'owner_company_id', 'location_company_id', 'inventory_status',
+        ]);
+        $this->assertSame($company->id, $asset->fresh()->company_id);
+        $this->assertDatabaseCount('maintenance_asset_change_events', 0);
+    }
+
     public function test_manage_without_global_scope_is_forbidden(): void
     {
         $actor = $this->signIn([

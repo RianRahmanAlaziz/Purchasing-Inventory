@@ -38,6 +38,13 @@ final class MaintenanceAssetController extends Controller
                 Rule::exists('companies', 'id'),
             ],
 
+            // company_id remains the owner filter; location is a separate dimension.
+            'location_company_id' => [
+                'sometimes',
+                'integer',
+                Rule::exists('companies', 'id'),
+            ],
+
             'asset_type' => [
                 'sometimes',
                 'string',
@@ -67,6 +74,7 @@ final class MaintenanceAssetController extends Controller
                 'company:id,name',
                 'item:id,sku,name',
                 'registrar:id,name',
+                'officeAsset.company:id,name',
             ]);
 
         if (
@@ -101,6 +109,16 @@ final class MaintenanceAssetController extends Controller
             $query->where(
                 'company_id',
                 $filters['company_id']
+            );
+        }
+
+        if (isset($filters['location_company_id'])) {
+            $query->whereHas(
+                'officeAsset',
+                static fn (Builder $assets): Builder => $assets->where(
+                    'company_id',
+                    $filters['location_company_id']
+                )
             );
         }
 
@@ -160,6 +178,7 @@ final class MaintenanceAssetController extends Controller
             'company:id,name',
             'item:id,sku,name',
             'registrar:id,name',
+            'officeAsset.company:id,name',
         ]);
 
         return ApiResponse::success(

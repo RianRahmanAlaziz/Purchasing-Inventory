@@ -11,6 +11,10 @@ final class MaintenanceAssetResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $office = $this->resource->relationLoaded('officeAsset')
+            ? $this->officeAsset
+            : null;
+
         return [
             'id' => $this->id,
 
@@ -20,6 +24,7 @@ final class MaintenanceAssetResource extends JsonResource
             'asset_type' => $this->asset_type,
 
             'serial_number' => $this->serial_number,
+            // Manual GA description only; never an authoritative PT location.
             'location' => $this->location,
             'notes' => $this->notes,
 
@@ -33,7 +38,18 @@ final class MaintenanceAssetResource extends JsonResource
             'receipt_unit_ordinal' =>
             $this->receipt_unit_ordinal,
 
+            // Existing company_id remains the owner for compatibility.
             'company_id' => $this->company_id,
+            'owner_company_id' => $this->company_id,
+            ...($this->resource->relationLoaded('officeAsset') ? [
+                'location_company_id' => $office?->company_id,
+                'location_company' => $office?->company === null ? null : [
+                    'id' => $office->company->id,
+                    'name' => $office->company->name,
+                ],
+                'inventory_status' => $office?->status,
+                'location_source' => $office === null ? 'not_tracked_in_inventory' : 'inventory',
+            ] : []),
             'item_id' => $this->item_id,
             'office_asset_id' => $this->office_asset_id,
             'registered_by' => $this->registered_by,

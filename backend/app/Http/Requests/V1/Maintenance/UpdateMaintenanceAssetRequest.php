@@ -93,6 +93,11 @@ final class UpdateMaintenanceAssetRequest extends FormRequest
             // kepemilikan maupun sumber aset.
             'id' => ['prohibited'],
             'company_id' => ['prohibited'],
+            'owner_company_id' => ['prohibited'],
+            'location_company_id' => ['prohibited'],
+            'location_company' => ['prohibited'],
+            'inventory_status' => ['prohibited'],
+            'location_source' => ['prohibited'],
             'sequence_number' => ['prohibited'],
             'asset_code' => ['prohibited'],
             'asset_type' => ['prohibited'],

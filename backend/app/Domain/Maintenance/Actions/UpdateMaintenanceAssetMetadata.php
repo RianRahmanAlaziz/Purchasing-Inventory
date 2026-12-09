@@ -68,6 +68,7 @@ final class UpdateMaintenanceAssetMetadata
                     'company',
                     'item',
                     'registrar',
+                    'officeAsset.company',
                 ]);
             }
 
@@ -96,6 +97,7 @@ final class UpdateMaintenanceAssetMetadata
                 'company',
                 'item',
                 'registrar',
+                'officeAsset.company',
             ]);
         }, attempts: 3);
     }
