@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
-use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
 use App\Domain\Item\Models\Item;
@@ -13,6 +12,7 @@ use App\Domain\Receiving\Models\GoodsReceipt;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\Process\Process;
@@ -25,6 +25,10 @@ use Tests\TestCase;
 final class MaintenanceAssetRegistrationConcurrencyTest extends TestCase
 {
     private array $fixture = [];
+
+    private array $rolesBefore = [];
+
+    private array $permissionsBefore = [];
 
     protected function setUp(): void
     {
@@ -39,12 +43,29 @@ final class MaintenanceAssetRegistrationConcurrencyTest extends TestCase
             'maintenance.assets.register-from-receipt',
             'maintenance.assets.manage-all-companies',
         ];
-        app(ModulePermissionRegistrar::class)->register($permissions);
+        // The production seeder intentionally skips partially initialized RBAC.
+        // Remember the exact pre-test state; no committed fixture role may leak.
+        $this->rolesBefore = Role::query()->orderBy('id')->pluck('id')->all();
+        $this->permissionsBefore = Permission::query()->orderBy('id')->pluck('id')->all();
 
         $this->fixture = DB::transaction(function () use ($permissions): array {
             $suffix = Str::upper(Str::random(12));
+            $createdPermissionIds = [];
+            foreach ($permissions as $name) {
+                $permission = Permission::query()->firstOrCreate([
+                    'name' => $name, 'guard_name' => 'web',
+                ]);
+                if ($permission->wasRecentlyCreated) {
+                    $createdPermissionIds[] = (int) $permission->id;
+                }
+            }
+            $role = Role::query()->firstOrCreate(['name' => 'hr', 'guard_name' => 'web']);
+            $createdRoleId = $role->wasRecentlyCreated ? (int) $role->id : null;
+
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
             $actor = User::factory()->create(['is_active' => true]);
-            $actor->assignRole(Role::findOrCreate('hr', 'web'));
+            $actor->assignRole($role);
+            // Direct permissions: never alter grants of the shared HR role.
             $actor->givePermissionTo($permissions);
 
             $company = Company::query()->create(['name' => 'PT Concurrent MGA '.$suffix]);
@@ -104,6 +125,8 @@ final class MaintenanceAssetRegistrationConcurrencyTest extends TestCase
 
             return [
                 'actor' => (int) $actor->id, 'company' => (int) $company->id,
+                'created_role_id' => $createdRoleId,
+                'created_permission_ids' => $createdPermissionIds,
                 'category' => (int) $category->id, 'item' => (int) $item->id,
                 'supplier' => (int) $supplierId, 'po' => (int) $poId,
                 'order' => (int) $orderId, 'po_item' => (int) $poItemId,
@@ -144,7 +167,19 @@ final class MaintenanceAssetRegistrationConcurrencyTest extends TestCase
                     $actor->syncPermissions([]);
                     DB::table('users')->where('id', $f['actor'])->delete();
                     DB::table('companies')->where('id', $f['company'])->delete();
+
+                    // Preserve pre-existing RBAC records. Remove only records
+                    // created by this fixture, after removing the fixture actor.
+                    if ($f['created_role_id'] !== null) {
+                        Role::query()->findOrFail($f['created_role_id'])->delete();
+                    }
+                    foreach ($f['created_permission_ids'] as $permissionId) {
+                        Permission::query()->findOrFail($permissionId)->delete();
+                    }
                 });
+
+                $this->assertSame($this->rolesBefore, Role::query()->orderBy('id')->pluck('id')->all());
+                $this->assertSame($this->permissionsBefore, Permission::query()->orderBy('id')->pluck('id')->all());
             }
         } finally {
             app(PermissionRegistrar::class)->forgetCachedPermissions();

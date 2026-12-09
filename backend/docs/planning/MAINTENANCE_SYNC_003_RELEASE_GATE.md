@@ -12,6 +12,12 @@ Tidak mengesahkan SOP D-01, D-10, D-11 atau deployment.
 - Target 620 tests, belum terverifikasi runtime. Tidak ada perubahan schema/role/stock/API.
 - Race lintas GRN/company, perubahan eligibility bersamaan dengan registrasi, transfer bersamaan dengan registrasi, per-PT scope final, dan replay lintas key/actor yang lebih luas belum diuji paralel. Jangan klaim coverage penuh. Lanjutkan bila risk review mensyaratkan sebelum release.
 
+## Isolasi fixture RBAC dan pemulihan DB test
+- Run 6da9511 dilaporkan 594 passed / 26 failed, 5466 assertions. Concurrency fixture sebelumnya menyisakan role hr dan permission baru setelah user dihapus; production RolePermissionSeeder memang sengaja melewati RBAC yang telah diinisialisasi. Tidak mengubah seeder atau permission production.
+- Pembuatan role/permission fixture dipindah ke transaksi setup, cleanup hanya menghapus ID yang dibuat fixture; grants role existing tidak diubah. Assertions memeriksa role dan permission IDs sebelum/sesudah. Runtime belum diverifikasi.
+- DB purchasing_test lama mungkin sudah mengandung role hr orphan dari run sebelumnya. Hentikan semua test, verifikasi APP_ENV=testing, DB=mysql/purchasing_test dan daftar role/users/permission. Jika hanya role hr tanpa user/grant yang terbukti dibuat test lama (dengan kemungkinan super_admin kosong dari migration), hapus hanya role orphan itu di DB test. Jangan menghapus role existing yang digunakan atau menjalankan seeder production. Permission standalone tidak memicu guard seeder dan boleh dipertahankan. Jika DB test memang disposable, alternatif rebuild dengan migrate:fresh --env=testing setelah verifikasi dan persetujuan lokal; jangan lakukan pada DB development/production.
+- Ulangi concurrency, AuthApiTest/RoleAccessTest, kemudian full suite serial. Gate tetap pending.
+
 ## Audit data sebelum rollout (belum dilakukan)
 Jalankan SELECT read-only pada salinan production yang diotorisasi, setelah schema Maintenance tersedia; bukan langsung migrate production. Jika tabel belum ada, laporkan sebagai belum diterapkan. Simpan hasil agregat, jangan salin data pribadi/serial. 
 ```sql

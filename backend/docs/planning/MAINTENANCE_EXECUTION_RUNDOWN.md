@@ -11,7 +11,7 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 - SYNC-002D/E: dc96642 + dc5e582, laporan pengguna 604 passed / 5421 assertions (91.44s). Replay JSON dinormalisasi tanpa mengabaikan nilai/tipe/list order.
 - SYNC-002F: fee86a1, laporan pengguna 612 passed / 5504 assertions (101.21s).
 - SYNC-002G: 594bfca, laporan pengguna 616 passed / 5577 assertions (105.49s).
-- SYNC-003: 4 test tambahan (rollback dan concurrency) + dokumen release gate; TEST PENDING. Baseline tetap 616.
+- SYNC-003: 6da9511, laporan pengguna 594 passed / 26 failed / 5466 assertions (120.37s). Error Auth/RBAC konsisten dengan role hr fixture concurrency yang tertinggal dan membuat RolePermissionSeeder melewati inisialisasi. Fixture cleanup diperbaiki; runtime pending. Baseline terakhir lulus penuh tetap 616.
 - R1-001..008 fondasi teknis tersedia, bukan sign-off; R1-005 direvisi dalam SYNC-002.
 
 ## Urutan eksekusi
@@ -57,4 +57,4 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 Satu task/paket dependensi per iterasi. Review source, migration baru saja, positive/negative/401/403/409/422, audit/lock/idempotensi bila relevan, regression, update baseline dan commit. Perubahan kebutuhan melalui CR. Frontend dan integrasi eksternal ditunda.
 
 ## Next
-Jalankan php artisan test --filter=MaintenanceAssetRegistrationConcurrencyTest, php artisan test --filter=MaintenanceAssetRegistrationTest, lalu php artisan test pada purchasing_test (serial, tidak --parallel). Target sementara 620 tests (616 + 4), bukan hasil terverifikasi. Lihat MAINTENANCE_SYNC_003_RELEASE_GATE.md untuk audit data, coverage yang belum ada dan blocker release. Setelah gate teknis teruji, review risiko tersisa sebelum MGA-R1-009.
+Jalankan php artisan test --filter=MaintenanceAssetRegistrationConcurrencyTest, php artisan test --filter=MaintenanceAssetRegistrationTest, lalu php artisan test pada purchasing_test (serial, tidak --parallel). Target sementara 620 tests (616 + 4), bukan hasil terverifikasi. Jika DB testing sudah tercemar oleh run 6da9511, audit role sebelum rerun; lihat release gate untuk pemulihan. Lihat MAINTENANCE_SYNC_003_RELEASE_GATE.md untuk audit data, coverage yang belum ada dan blocker release. Setelah gate teknis teruji, review risiko tersisa sebelum MGA-R1-009.
