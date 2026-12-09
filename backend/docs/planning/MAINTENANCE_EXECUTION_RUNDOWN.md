@@ -10,7 +10,8 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 - SYNC-002B/C: 0ad3b1a, nullable unique office_asset_id, relasi model, 598 passed / 5368 assertions dilaporkan pengguna.
 - SYNC-002D/E: dc96642 + dc5e582, laporan pengguna 604 passed / 5421 assertions (91.44s). Replay JSON dinormalisasi tanpa mengabaikan nilai/tipe/list order.
 - SYNC-002F: fee86a1, laporan pengguna 612 passed / 5504 assertions (101.21s).
-- SYNC-002G: pemisahan owner/lokasi ditambahkan; TEST PENDING. Baseline tetap 612 sampai runtime dikonfirmasi.
+- SYNC-002G: 594bfca, laporan pengguna 616 passed / 5577 assertions (105.49s).
+- SYNC-003: 4 test tambahan (rollback dan concurrency) + dokumen release gate; TEST PENDING. Baseline tetap 616.
 - R1-001..008 fondasi teknis tersedia, bukan sign-off; R1-005 direvisi dalam SYNC-002.
 
 ## Urutan eksekusi
@@ -22,8 +23,8 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002D | Eligibility office_asset + flag, kandidat per unit, sumber valid, RBAC | Teruji lokal |
 | SYNC-002E | ID OfficeAsset eksplisit, kode dan ordinal asli, lock, quota, replay, no stock mutation | Teruji lokal |
 | SYNC-002F | Proteksi koreksi GRN, perubahan jenis/flag, data lama, Company | Teruji lokal |
-| SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Implemented, test pending |
-| SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | TODO |
+| SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
+| SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Implemented tests, runtime & release gate pending |
 | MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | TODO |
 | MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | TODO |
 | MGA-R1-011 | R1 final, tests dan dokumentasi | TODO |
@@ -56,4 +57,4 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 Satu task/paket dependensi per iterasi. Review source, migration baru saja, positive/negative/401/403/409/422, audit/lock/idempotensi bila relevan, regression, update baseline dan commit. Perubahan kebutuhan melalui CR. Frontend dan integrasi eksternal ditunda.
 
 ## Next
-Jalankan php artisan test --filter=Maintenance dan php artisan test pada purchasing_test. Target sementara 616 tests (612 + 4), bukan hasil terverifikasi. Jika lulus lanjut SYNC-003.
+Jalankan php artisan test --filter=MaintenanceAssetRegistrationConcurrencyTest, php artisan test --filter=MaintenanceAssetRegistrationTest, lalu php artisan test pada purchasing_test (serial, tidak --parallel). Target sementara 620 tests (616 + 4), bukan hasil terverifikasi. Lihat MAINTENANCE_SYNC_003_RELEASE_GATE.md untuk audit data, coverage yang belum ada dan blocker release. Setelah gate teknis teruji, review risiko tersisa sebelum MGA-R1-009.

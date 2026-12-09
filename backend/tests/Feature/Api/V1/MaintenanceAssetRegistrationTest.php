@@ -879,6 +879,52 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         $this->getJson($base.'?location_company_id='.$r['company_id'])->assertOk()->assertJsonCount(0, 'data');
     }
 
+    public function test_late_unique_conflict_rolls_back_entire_batch_and_counter(): void
+    {
+        $actor = $this->signIn();
+        $r = $this->receipt();
+        $payload = $this->payload($r['grn_item_id'], 2);
+        $secondCode = DB::table('office_assets')
+            ->where('id', $payload['units'][1]['office_asset_id'])->value('asset_code');
+
+        // Historical code collision on the SECOND insert, after the batch and
+        // first profile have been written. No source GRN link on this legacy row.
+        $other = Company::query()->create(['name' => 'PT Collision '.Str::random(12)]);
+        $legacy = new MaintenanceAsset();
+        $legacy->company_id = $other->id;
+        $legacy->sequence_number = 1;
+        $legacy->asset_code = $secondCode;
+        $legacy->asset_name = 'Historical code collision';
+        $legacy->asset_type = 'office_equipment';
+        $legacy->registration_source = 'legacy_manual';
+        $legacy->registered_by = $actor->id;
+        $legacy->registered_at = now();
+        $legacy->save();
+
+        $inventory = DB::table('office_assets')->orderBy('id')->get()->toArray();
+        $movements = DB::table('stock_movements')->count();
+        $balances = DB::table('inventory_balances')->orderBy('id')->get()->toArray();
+        $this->postJson(self::REGISTER, $payload)->assertStatus(409);
+
+        $this->assertDatabaseCount('maintenance_assets', 1);
+        $this->assertDatabaseCount('maintenance_asset_registrations', 0);
+        $this->assertDatabaseHas('maintenance_asset_sequences', [
+            'company_id' => $r['company_id'], 'last_sequence' => 0,
+        ]);
+        $this->assertEquals($inventory, DB::table('office_assets')->orderBy('id')->get()->toArray());
+        $this->assertEquals($balances, DB::table('inventory_balances')->orderBy('id')->get()->toArray());
+        $this->assertSame($movements, DB::table('stock_movements')->count());
+
+        // Simulate explicit reconciliation of the conflicting historical code.
+        $legacy->asset_code = 'RECONCILED-'.Str::upper(Str::random(12));
+        $legacy->save();
+        $this->postJson(self::REGISTER, $payload)->assertCreated()
+            ->assertJsonPath('data.registered_units', 2);
+        $this->assertDatabaseHas('maintenance_asset_sequences', [
+            'company_id' => $r['company_id'], 'last_sequence' => 2,
+        ]);
+    }
+
     public function test_cannot_set_company_or_asset_code_from_request(): void
     {
         $this->signIn();
