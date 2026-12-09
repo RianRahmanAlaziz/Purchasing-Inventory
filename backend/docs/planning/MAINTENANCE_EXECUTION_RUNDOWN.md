@@ -29,7 +29,7 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
 | SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Gate teknis teruji; release gate pending |
 | MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | Teruji lokal |
-| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | Preview teruji lokal; rancangan cutoff/kerja/manual reminder dicatat; kalender dan sign-off BLOCKED |
+| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | Preview teruji lokal; kalender dasar dikonfirmasi pengguna; ketepatan/pengecualian/PIC dan sign-off BLOCKED |
 | MGA-R1-011 | R1 final, tests dan dokumentasi | Gate teknis teruji lokal; final sign-off BLOCKED |
 
 R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integrasi/UAT/release. Pertahankan ID dan gate Master TODO.
@@ -73,8 +73,8 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
  
 ## R1-010 — Addendum pembahasan 9 Desember 2026
 - Pengguna mengizinkan lanjut dari rancangan: cutoff 16.00 WIB, hari kerja, unit idle tetap input KM terakhir, servis dapat dikecualikan dengan alasan, input terlambat tetap boleh dan ditandai, reminder manual GA, otomatis ditunda.
-- Definisi kalender/libur per PT, ketepatan input (usulan created_at), cutoff inklusif, otorisasi pengecualian dan PIC belum dikonfirmasi. Skenario dan status kandidat tercatat dalam MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md. Bukan SOP final, tidak mengubah API.
-- Next decision: konfirmasi kalender hari kerja; setelah itu lanjut rincian ketepatan dan pengecualian. Baseline 650 tetap; tidak ada kode baru atau sign-off.
+- Kalender dasar dikonfirmasi pengguna: Senin–Sabtu wajib, Minggu dan libur nasional tidak wajib. Cuti bersama, libur internal, cakupan kalender historis dan perbedaan per PT belum diputuskan. Tidak ada daftar tanggal libur yang di-hardcode.
+- Next decision: ketepatan input (usulan created_at pertama) dan cutoff inklusif 16:00:00 WIB; setelah itu otorisasi pengecualian dan PIC. Rancangan serta acceptance cases di MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md. Baseline 650 tetap; tidak ada kode baru atau sign-off.
 
 ## MGA-R1-011 — Finalisasi teknis
 - Tambah 4 skenario dua proses MySQL (duplicate, conflicting chronology, stale correction, race perubahan mode vs input pertama) dan 2 rollback ketika audit gagal dibuat. Worker menguji Action/Gate, bukan HTTP transport; status dipetakan untuk assertion. Fixture hanya di purchasing_test, cleanup ID-specific termasuk role dan permission baru; jangan --parallel.

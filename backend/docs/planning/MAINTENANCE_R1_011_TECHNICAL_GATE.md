@@ -42,7 +42,7 @@ Target suite terfokus 4 dan 16, full suite 650. Full suite lulus sesuai laporan 
 - R2-001 memerlukan D-10 dan D-13; tidak dimulai sebelum keputusan relevan tersedia. R1-011 gate teknis lokal telah lulus; R1 secara bisnis belum ditutup.
 
 ## Kemajuan pembahasan R1-010 — 9 Desember 2026
-Rancangan kerja 16.00 WIB pada hari kerja, idle tetap input, pengecualian servis dengan alasan, input terlambat ditandai, reminder manual dan penundaan otomatis dicatat setelah pengguna mengizinkan lanjut. Detail ketepatan dan acceptance cases adalah usulan tambahan; kalender hari kerja/libur, PIC, pengecualian dan sign-off masih terbuka. Lihat addendum MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md. Tidak ada perubahan kode atau penutupan gate bisnis.
+Rancangan kerja 16.00 WIB pada hari kerja, idle tetap input, pengecualian servis dengan alasan, input terlambat ditandai, reminder manual dan penundaan otomatis dicatat setelah pengguna mengizinkan lanjut. Kalender dasar kemudian dikonfirmasi pengguna: Senin–Sabtu, libur nasional tidak wajib (Minggu juga tidak wajib). Detail ketepatan dan acceptance cases adalah usulan tambahan; sumber/kelengkapan kalender, cuti bersama/libur internal, PIC, pengecualian dan sign-off masih terbuka. Keputusan berikutnya: ketepatan berdasarkan created_at pertama dan cutoff inklusif. Lihat addendum MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md. Tidak ada perubahan kode atau penutupan gate bisnis.
 
 ## Agenda keputusan sebelum implementasi R2
 

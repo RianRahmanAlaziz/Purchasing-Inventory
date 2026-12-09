@@ -77,9 +77,43 @@ Semua contoh di bawah mengasumsikan hari kerja wajib, kendaraan eligible, WIB da
 
 ### Keputusan yang masih diperlukan
 
-Prioritas pertama: definisi hari kerja per PT (Senin-Jumat, Senin-Sabtu, atau kalender berbeda) dan bagaimana libur ditentukan. Lanjutkan konfirmasi batas inklusif, created_at sebagai ukuran ketepatan, kendaraan baru/rusak/in transit, PIC/otorisasi pengecualian serta mekanisme reminder. Roster dan kalender historis belum tersedia pada schema/API existing; tentukan kebutuhan histori sebelum memilih migration. Jangan menggunakan lokasi aset sebagai pengganti PT yang menetapkan jadwal tanpa keputusan.
+Kalender dasar telah dikonfirmasi pengguna pada addendum berikut. Lanjutkan konfirmasi batas inklusif, created_at sebagai ukuran ketepatan, kendaraan baru/rusak/in transit, PIC/otorisasi pengecualian serta mekanisme reminder. Roster dan kalender historis belum tersedia pada schema/API existing; tentukan kebutuhan histori sebelum memilih migration. Jangan menggunakan lokasi aset sebagai pengganti PT yang menetapkan jadwal tanpa keputusan.
 
 Baseline full regression terakhir 650 passed / 6044 assertions pada f6410d3. Commit addendum hanya dokumentasi; endpoint preview tetap recorded/not_recorded dan overdue_policy=not_approved. Belum ada kode SLA, pengecualian, calendar, reminder, permission atau perubahan schema. R1-010 tetap BLOCKED secara bisnis; tidak melanjutkan R2.
+
+## Addendum keputusan kalender — 9 Desember 2026
+
+Pengguna mengonfirmasi secara eksplisit: "Aturan Operational Control: Senin–Sabtu. Hari libur nasional: tidak wajib input KM." Ini keputusan rancangan pengembangan yang terkonfirmasi pengguna; sign-off formal GA (nama/jabatan, tanggal dan bukti SOP) tetap belum tersedia.
+
+| Hari | Kewajiban pencatatan KM |
+|---|---|
+| Senin–Sabtu, bukan libur nasional | Wajib untuk kendaraan eligible, kecuali pengecualian yang sah |
+| Minggu | Tidak wajib |
+| Libur nasional, termasuk jika jatuh pada Senin–Sabtu | Tidak wajib |
+
+Cutoff rancangan sebelumnya tetap 16.00 WIB; tidak ada pengecualian jam khusus Sabtu yang dinyatakan. Cuti bersama, libur internal, hari kerja pengganti, dan perbedaan kalender antar-PT belum dikonfirmasi; jangan otomatis samakan dengan libur nasional atau buat aturan baru.
+
+### Usulan teknis kalender (belum diimplementasikan)
+- Gunakan kalender libur nasional Indonesia yang diverifikasi dari sumber resmi untuk tahun yang bersangkutan, dengan tanggal lokal, sumber, versi dan histori perubahan. Jangan hardcode daftar tanggal atau memanggil layanan eksternal setiap query.
+- Usulan kalender tersimpan di DB, dimuat/ditinjau petugas berizin; struktur, sumber resmi dan permission belum diputuskan. Cuti bersama dan libur internal disimpan terpisah jika kelak disetujui.
+- Jangan menganggap daftar libur kosong sebagai kalender lengkap. Jika cakupan kalender belum terverifikasi, jangan menghasilkan overdue resmi pada Senin–Sabtu; tampilkan bahwa kalender belum siap. Minggu tetap tidak wajib.
+- Tidak ada larangan mencatat meter pada hari libur: validasi R1-009 tetap berlaku. Coverage tetap dapat recorded, namun status kewajiban hari libur tetap not_required. Tidak menimbulkan reminder.
+- Tidak menebak roster historis atau tanggal awal kewajiban kendaraan baru.
+
+### Acceptance cases kalender (contoh kategori hari, bukan tanggal resmi atau hasil test)
+
+| Jenis hari | Pembacaan | Setelah cutoff | Hasil rancangan |
+|---|---|---|---|
+| Sabtu biasa | Tidak ada | Ya | overdue jika roster dan kalender valid |
+| Minggu | Tidak ada | Ya | not_required |
+| Senin libur nasional | Tidak ada | Ya | not_required |
+| Sabtu libur nasional | Ada | Ya | not_required; coverage recorded |
+| Hari Senin–Sabtu dengan kalender belum terverifikasi | Tidak ada | Ya | Belum dapat menentukan overdue resmi |
+
+### Keputusan berikutnya: ukuran ketepatan
+Rekomendasi untuk dikonfirmasi: measured_at menentukan tanggal kewajiban; created_at pertama menentukan tepat waktu, sampai dan termasuk 16:00:00 WIB (09:00:00 UTC). Backfill tetap diizinkan dan diklasifikasikan late jika entry melewati deadline tanggal pengukuran. Koreksi nilai tidak mengubah ketepatan. Jika terdapat lebih dari satu log pada hari wajib, cukup satu log yang dicatat tepat waktu untuk memenuhi ketepatan. Setelah konfirmasi, lanjut otorisasi dan masa berlaku pengecualian serta PIC reminder.
+
+Tidak ada perubahan kode, schema, permission, scheduler, atau deployment. Preview existing tetap berlaku, baseline 650 passed / 6044 assertions. R1-010 business gate masih terbuka.
 
 ## Test
 ```bash
