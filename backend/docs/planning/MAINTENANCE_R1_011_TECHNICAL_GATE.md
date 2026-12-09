@@ -1,7 +1,7 @@
 # MGA-R1-011 — Gate teknis R1
 
 Baseline dilaporkan pengguna: 644 passed / 5959 assertions (92.81s) pada 9bd774e.
-Target setelah perubahan: 650 tests (644 + 6). Belum terverifikasi runtime.
+Hasil full regression dilaporkan pengguna pada 2026-12-09: **650 passed / 6044 assertions / 97.15s** pada f6410d3. Target 650 tercapai; 0 failed dilaporkan. Gate teknis lokal lulus, bukan verifikasi CI independen atau sign-off bisnis.
 Dokumen ini melengkapi Master TODO dan Execution Rundown, bukan persetujuan GA.
 
 ## Cakupan verifikasi
@@ -14,8 +14,8 @@ Dokumen ini melengkapi Master TODO dan Execution Rundown, bukan persetujuan GA.
 | Profil dan mode | Validation, audit, guard perubahan mode | Teruji baseline |
 | Meter API | 14 feature tests, chronology/duplicate/forbidden, audit koreksi, nested profile scope | Teruji baseline |
 | Operational control | 10 feature tests coverage read-only, timezone, filter, boundary | Teruji baseline; overdue belum disahkan |
-| Meter concurrency | 4 independent MySQL scenarios | Implemented, test pending |
-| Meter audit rollback | 2 injected audit failure scenarios | Implemented, test pending |
+| Meter concurrency | 4 independent MySQL scenarios | Teruji lokal (full regression 650) |
+| Meter audit rollback | 2 injected audit failure scenarios | Teruji lokal (full regression 650) |
 
 ## R1-011 test baru
 - Dua input pada timestamp ekuivalen: 201/409, satu reading dan satu audit.
@@ -32,11 +32,26 @@ php artisan test --filter=MaintenanceMeterReadingConcurrencyTest
 php artisan test --filter=MaintenanceMeterReadingApiTest
 php artisan test
 ```
-Target 4, 16 dan 650 passed. Tidak ada migration, endpoint, role/grant production atau perubahan kode aplikasi.
+Target suite terfokus 4 dan 16, full suite 650. Full suite lulus sesuai laporan pengguna; tidak ada laporan terpisah untuk durasi suite terfokus. Tidak ada migration, endpoint, role/grant production atau perubahan kode aplikasi.
 
 ## Gate bisnis dan release masih terbuka
 - R1-010: aturan deadline/kalender/timezone/pengecualian kendaraan, definisi tepat waktu (measured_at vs created_at), PIC dan manual reminder harus disahkan. Preview tidak sama dengan overdue.
 - D-01/D-10/D-11: klasifikasi, pemilik, hak akses per PT, role/permission dan sign-off GA. Existing global scope sementara bukan tenancy final.
 - Reset/penggantian meter, koreksi historis lebih kompleks dan ABA expected-value (nilai kembali sama setelah perubahan) belum menjadi kontrak resmi. Concurrency yang diuji bukan bukti semua race; cross-GRN/transfer/classification race tetap backlog release risk.
 - Audit salinan production, rekonsiliasi legacy, serial, registrasi non-GRN, backup/restore, migration review, UAT dan release gate SYNC-003 masih terbuka. Tidak deploy/main merge.
-- R2-001 memerlukan D-10 dan D-13; tidak dimulai sebelum keputusan relevan tersedia. R1-011 dapat dicatat sebagai gate teknis lokal setelah 650 lulus; R1 secara bisnis belum ditutup.
+- R2-001 memerlukan D-10 dan D-13; tidak dimulai sebelum keputusan relevan tersedia. R1-011 gate teknis lokal telah lulus; R1 secara bisnis belum ditutup.
+
+## Agenda keputusan sebelum implementasi R2
+
+Status seluruh keputusan: PENDING, tidak ada persetujuan GA yang diasumsikan. Gunakan register D-01..D-13 existing dan MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md sebagai sumber. Agenda ini mengurutkan diskusi, bukan menambah ID keputusan resmi.
+
+| Urutan | Task/keputusan | Hal yang harus dipastikan | Bukti penutupan |
+|---|---|---|---|
+| 1 | MGA-R1-010 | Jam cutoff, zona waktu, hari kerja/libur, kendaraan tidak beroperasi/servis/baru, measured_at vs created_at, PIC dan jalur reminder manual; frekuensi meter alat berat bila relevan | Aturan tertulis dan contoh tepat waktu, belum jatuh tempo, terlambat dan pengecualian |
+| 2 | MGA-R0-004 / R0-005: D-01 | Validasi kategori kendaraan, alat berat, kantor, bangunan/fasilitas; ATK di Inventory; perlakuan aset historis/non-GRN | Daftar aset/SKU nyata dan kategori yang disetujui |
+| 3 | MGA-R0-005: D-10 | Aktor pemohon, GA, teknisi, approver; permission per aksi dan akses koreksi; hak registrasi | Matriks aktor/action dan batas approval |
+| 4 | MGA-R0-005: D-11 | PT pembeli sebagai pemilik vs lokasi transfer; hak baca/tulis lintas PT; default_company_id bukan grant | Matriks aktor-PT, contoh transfer dan akses ditolak |
+| 5 | MGA-R0-006 / R2-001: D-13 | Request dari Smart Salary, apakah wajib menjadi WO atau dapat ditutup tanpa WO; alur approval, reject, cancel, completion | SOP request/WO dan state diagram disahkan bersama D-10 |
+| 6 | MGA-R0-006: D-02/D-03/D-04 | Makna maksimum 10.000 KM, servis alat berat dua bulan atau meter, jadwal cek dokumen vs expiry | Rumus dan contoh kasus yang disetujui sebelum fitur terkait |
+
+Preferensi D-01/D-10/D-11 tanggal 24 November 2026 tetap rancangan sementara; jangan mengubahnya menjadi APPROVED tanpa nama/jabatan penyetuju, tanggal, bukti dan task terdampak. Jika keputusan berbeda dari implementasi R1, catat CR dan lakukan regression sebelum menutup gate. Release gate SYNC-003, audit data production dan UAT tetap terbuka.
