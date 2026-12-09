@@ -6,7 +6,9 @@ namespace Tests\Feature\Api\V1;
 
 use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use App\Domain\Company\Models\Company;
+use App\Domain\Maintenance\Actions\SaveMaintenanceMeterReading;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
+use App\Domain\Maintenance\Models\MaintenanceMeterReadingEvent;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -291,6 +293,66 @@ final class MaintenanceMeterReadingApiTest extends TestCase
         $this->correction($profile, $id, '100.125', '101')->assertStatus(409);
         $this->getJson($this->url($profile))->assertOk()->assertJsonCount(1, 'data');
         $this->assertDatabaseCount('maintenance_meter_reading_events', 1);
+    }
+
+    private function failMeterAudit(callable $operation): void
+    {
+        // Isolate the injected listener. Restore the original dispatcher
+        // even when the Action or an assertion throws.
+        $original = MaintenanceMeterReadingEvent::getEventDispatcher();
+        $this->assertNotNull($original);
+        MaintenanceMeterReadingEvent::setEventDispatcher(clone $original);
+        MaintenanceMeterReadingEvent::creating(static function (): void {
+            throw new \RuntimeException('Injected meter audit failure');
+        });
+
+        try {
+            $operation();
+            $this->fail('Meter write must roll back when audit persistence fails.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Injected meter audit failure', $exception->getMessage());
+        } finally {
+            MaintenanceMeterReadingEvent::setEventDispatcher($original);
+        }
+    }
+
+    public function test_record_rolls_back_when_audit_write_fails(): void
+    {
+        $actor = $this->signIn();
+        $profile = $this->profile($actor);
+        $payload = $this->payload();
+
+        $this->failMeterAudit(fn () => app(SaveMaintenanceMeterReading::class)
+            ->record((int) $profile->id, $payload, $actor));
+
+        $this->assertDatabaseCount('maintenance_meter_readings', 0);
+        $this->assertDatabaseCount('maintenance_meter_reading_events', 0);
+
+        // The same natural key can be used again after rollback.
+        $this->record($profile)->assertCreated();
+        $this->assertDatabaseCount('maintenance_meter_readings', 1);
+        $this->assertDatabaseCount('maintenance_meter_reading_events', 1);
+    }
+
+    public function test_correction_rolls_back_value_and_metadata_when_audit_write_fails(): void
+    {
+        $actor = $this->signIn();
+        $profile = $this->profile($actor);
+        $id = $this->record($profile)->assertCreated()->json('data.id');
+        $before = DB::table('maintenance_meter_readings')->where('id', $id)->sole();
+        $payload = [
+            'expected_reading_value' => '100.125',
+            'reading_value' => '105.000',
+            'reason' => 'Koreksi berdasarkan foto meter fisik.',
+        ];
+
+        $this->failMeterAudit(fn () => app(SaveMaintenanceMeterReading::class)
+            ->correct((int) $profile->id, (int) $id, $payload, $actor));
+
+        $this->assertEquals($before, DB::table('maintenance_meter_readings')->where('id', $id)->sole());
+        $this->assertDatabaseCount('maintenance_meter_reading_events', 1);
+        $this->correction($profile, (int) $id, '100.125', '105.000')->assertOk();
+        $this->assertDatabaseCount('maintenance_meter_reading_events', 2);
     }
 
     public function test_mode_change_is_allowed_before_history_but_rejected_after_first_reading(): void

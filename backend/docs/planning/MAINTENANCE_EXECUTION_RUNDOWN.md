@@ -13,7 +13,8 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 - SYNC-002G: 594bfca, laporan pengguna 616 passed / 5577 assertions (105.49s).
 - SYNC-003: 6da9511 + 5516daf, role orphan test lokal dipulihkan, concurrency 3 passed / 82 assertions pada pemeriksaan tersendiri; laporan pengguna full suite 620 passed / 5672 assertions (109.93s). Gate teknis teruji; release gate masih terbuka.
 - MGA-R1-009: b1222ab, laporan pengguna 634 passed / 5858 assertions (95.83s). Teruji teknis.
-- MGA-R1-010: preview coverage harian read-only diimplementasikan; TEST PENDING. Baseline tetap 634. Definisi overdue, kalender dan pengingat resmi masih BLOCKED menunggu persetujuan GA.
+- MGA-R1-010: 9bd774e, preview coverage harian teruji; laporan pengguna 644 passed / 5959 assertions (92.81s). Definisi overdue, kalender dan pengingat resmi tetap BLOCKED menunggu persetujuan GA.
+- MGA-R1-011: 4 concurrency meter + 2 rollback audit, dokumentasi gate R1; TEST PENDING. Baseline teruji 644.
 - R1-001..008 fondasi teknis tersedia, bukan sign-off; R1-005 direvisi dalam SYNC-002.
 
 ## Urutan eksekusi
@@ -28,8 +29,8 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
 | SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Gate teknis teruji; release gate pending |
 | MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | Teruji lokal |
-| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | Preview implemented, test pending; DoD bisnis BLOCKED |
-| MGA-R1-011 | R1 final, tests dan dokumentasi | TODO |
+| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | Preview teruji lokal; DoD bisnis BLOCKED |
+| MGA-R1-011 | R1 final, tests dan dokumentasi | Implemented tests, runtime pending; final sign-off BLOCKED |
 
 R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integrasi/UAT/release. Pertahankan ID dan gate Master TODO.
 
@@ -70,8 +71,13 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 - not_recorded hanya daftar untuk pengecekan/pengingat manual oleh GA di luar sistem. Tidak diberi label overdue; tidak mengirim atau mencatat notifikasi otomatis. Permission baca meter/kendaraan + scope global existing; tidak ada grant baru.
 - Lihat MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md untuk kontrak, pembatasan, dan usulan keputusan. Definition of Done R1-010 tetap BLOCKED sampai aturan overdue/manual reminder disetujui. Tidak maju ke R2.
  
+## MGA-R1-011 — Finalisasi teknis
+- Tambah 4 skenario dua proses MySQL (duplicate, conflicting chronology, stale correction, race perubahan mode vs input pertama) dan 2 rollback ketika audit gagal dibuat. Worker menguji Action/Gate, bukan HTTP transport; status dipetakan untuk assertion. Fixture hanya di purchasing_test, cleanup ID-specific termasuk role dan permission baru; jangan --parallel.
+- R1-010 preview telah lulus full regression; overdue, kalender, exception, PIC dan jalur reminder masih belum disetujui. Per-PT scoping final, data ownership dan tipe aset menunggu D-01/D-10/D-11. R1 belum final dan release gate tetap terbuka. Tidak memulai R2.
+- Lihat MAINTENANCE_R1_011_TECHNICAL_GATE.md untuk matriks cakupan dan blocker.
+
 ## Quality gate
 Satu task/paket dependensi per iterasi. Review source, migration baru saja, positive/negative/401/403/409/422, audit/lock/idempotensi bila relevan, regression, update baseline dan commit. Perubahan kebutuhan melalui CR. Frontend dan integrasi eksternal ditunda.
 
 ## Next
-Jalankan php artisan test --filter=MaintenanceOperationalControlTest, kemudian php artisan test pada purchasing_test secara serial. Target 644 tests (634 + 10), belum terverifikasi runtime. Putuskan jam cutoff, timezone operasional, hari wajib, pengecualian dan PIC reminder bersama GA sebelum menutup R1-010. R1-011 technical verification dapat dipersiapkan tanpa menutup gate bisnis; release gate SYNC-003 tetap terbuka.
+Jalankan php artisan test --filter=MaintenanceMeterReadingConcurrencyTest, php artisan test --filter=MaintenanceMeterReadingApiTest, kemudian php artisan test pada purchasing_test secara serial. Target 650 tests (644 + 6), belum terverifikasi runtime. Setelah lulus, catat gate teknis R1 dan selesaikan definisi overdue/manual reminder bersama GA serta review D-01/D-10/D-11. Jangan lanjut R2 atau deploy sebelum gate bisnis yang relevan terpenuhi.

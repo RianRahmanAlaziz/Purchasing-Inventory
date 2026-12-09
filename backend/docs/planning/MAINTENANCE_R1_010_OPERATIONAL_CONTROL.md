@@ -1,6 +1,6 @@
 # MGA-R1-010 — Operational Control (preview harian)
 
-Status: implementasi preview belum diuji runtime. DoD bisnis BLOCKED. Baseline 634 passed / 5858 assertions (b1222ab).
+Status: preview teruji lokal melalui laporan pengguna 644 passed / 5959 assertions (92.81s) pada 9bd774e. DoD bisnis tetap BLOCKED.
 Sumber: RPD Maintenance GA v1.0 VEH-01 (cek KM kendaraan operasional Indorack/SMT/JRP daily), VEH-02 (pastikan operational control terbarui, ingatkan admin jika belum mencatat), FR-03 dan bagian 8.1; Master TODO R1-010.
 
 Tidak ada keputusan jam cutoff, kalender hari kerja, pengecualian, atau admin penerima dalam sumber tersebut. Implementasi tidak menetapkan kewajiban SLA atau mengirim notifikasi.
@@ -44,4 +44,4 @@ R1-010 belum memenuhi DoD bisnis sampai definisi overdue disahkan dan manual rem
 php artisan test --filter=MaintenanceOperationalControlTest
 php artisan test
 ```
-10 test baru; target 644 passed, belum hasil runtime. Menguji auth, scope, filter, timezone, boundary, future, historical, jenis meter, roster, pagination dan read-only. Jalankan serial pada purchasing_test.
+10 test baru; full regression 644 passed dilaporkan pengguna. Menguji auth, scope, filter, timezone, boundary, future, historical, jenis meter, roster, pagination dan read-only. Jalankan serial pada purchasing_test.
