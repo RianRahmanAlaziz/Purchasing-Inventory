@@ -39,10 +39,15 @@ final class MaintenanceVehicleProfilePolicy
         return $this->create($user);
     }
 
+    public function viewMeterCoverage(User $user): bool
+    {
+        return $user->is_active && $this->viewAny($user)
+            && $user->can('maintenance.meters.view');
+    }
+
     public function viewMeters(User $user, MaintenanceVehicleProfile $profile): bool
     {
-        return $user->is_active && $this->view($user, $profile)
-            && $user->can('maintenance.meters.view');
+        return $this->viewMeterCoverage($user) && $this->view($user, $profile);
     }
 
     public function recordMeter(User $user, MaintenanceVehicleProfile $profile): bool

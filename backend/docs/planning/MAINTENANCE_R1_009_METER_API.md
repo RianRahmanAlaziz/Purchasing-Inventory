@@ -1,6 +1,6 @@
 # MGA-R1-009 — API log KM dan hourmeter
 
-Baseline sebelum perubahan: 620 passed / 5672 assertions (5516daf). Implementasi belum diuji runtime; target 634 tests. Acuan FR-03/VEH-01 dan Master TODO. Tidak menetapkan interval servis, deadline harian atau aturan meter reset.
+Baseline sebelum perubahan: 620 passed / 5672 assertions (5516daf). Implementasi b1222ab teruji melalui laporan pengguna: 634 passed / 5858 assertions (95.83s). Acuan FR-03/VEH-01 dan Master TODO. Tidak menetapkan interval servis, deadline harian atau aturan meter reset.
 
 ## Permission (sementara)
 - GET: maintenance.vehicles.view + maintenance.vehicles.view-all-companies + maintenance.meters.view.
@@ -48,4 +48,4 @@ php artisan test --filter=MaintenanceMeterReadingApiTest
 php artisan test --filter=MaintenanceVehicleProfileApiTest
 php artisan test
 ```
-14 feature tests baru, target full 634. Database purchasing_test, serial. Tidak ada migration tabel baru.
+14 feature tests baru; full regression 634 passed dilaporkan pengguna. Database purchasing_test, serial. Tidak ada migration tabel baru.

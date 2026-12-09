@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\MaintenanceAssetController;
 use App\Http\Controllers\Api\V1\MaintenanceAssetRegistrationController;
 use App\Http\Controllers\Api\V1\MaintenanceItemClassificationController;
 use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
+use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
@@ -137,6 +138,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('profile')
             ->middleware('can:maintenance.vehicles.manage')
             ->name('vehicle-profiles.update');
+
+        Route::get('/operational-control', MaintenanceOperationalControlController::class)
+            ->name('operational-control.index');
 
         Route::prefix('vehicle-profiles/{profile}/meter-readings')->whereNumber('profile')
             ->name('meter-readings.')->group(function (): void {
