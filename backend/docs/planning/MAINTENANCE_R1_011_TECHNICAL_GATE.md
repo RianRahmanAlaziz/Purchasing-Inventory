@@ -41,6 +41,9 @@ Target suite terfokus 4 dan 16, full suite 650. Full suite lulus sesuai laporan 
 - Audit salinan production, rekonsiliasi legacy, serial, registrasi non-GRN, backup/restore, migration review, UAT dan release gate SYNC-003 masih terbuka. Tidak deploy/main merge.
 - R2-001 memerlukan D-10 dan D-13; tidak dimulai sebelum keputusan relevan tersedia. R1-011 gate teknis lokal telah lulus; R1 secara bisnis belum ditutup.
 
+## Kemajuan pembahasan R1-010 — 9 Desember 2026
+Rancangan kerja 16.00 WIB pada hari kerja, idle tetap input, pengecualian servis dengan alasan, input terlambat ditandai, reminder manual dan penundaan otomatis dicatat setelah pengguna mengizinkan lanjut. Detail ketepatan dan acceptance cases adalah usulan tambahan; kalender hari kerja/libur, PIC, pengecualian dan sign-off masih terbuka. Lihat addendum MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md. Tidak ada perubahan kode atau penutupan gate bisnis.
+
 ## Agenda keputusan sebelum implementasi R2
 
 Status seluruh keputusan: PENDING, tidak ada persetujuan GA yang diasumsikan. Gunakan register D-01..D-13 existing dan MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md sebagai sumber. Agenda ini mengurutkan diskusi, bukan menambah ID keputusan resmi.

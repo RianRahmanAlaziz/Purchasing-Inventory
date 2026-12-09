@@ -39,6 +39,48 @@ Contoh saja; gunakan ID dan tanggal nyata. Meta menyebut overdue_policy = not_ap
 
 R1-010 belum memenuhi DoD bisnis sampai definisi overdue disahkan dan manual reminder disepakati. R1-011 technical review dapat dipersiapkan, namun fase R1 belum final dan R2 belum dimulai. D-10/D-11 dan release gate SYNC-003 tetap terbuka.
 
+## Addendum rancangan kerja — 9 Desember 2026
+
+Pengguna merespons "oke lanjutkan" terhadap usulan Operational Control pada percakapan setelah baseline 650 passed. Dicatat sebagai persetujuan untuk melanjutkan rancangan kerja, **bukan sign-off formal GA**, bukan persetujuan semua rincian tambahan.
+
+| Aspek | Rancangan kerja yang disampaikan kepada pengguna |
+|---|---|
+| Deadline | 16.00 WIB (Asia/Jakarta) |
+| Frekuensi | Setiap hari kerja |
+| Kendaraan tidak digunakan | Tetap mencatat KM terakhir |
+| Kendaraan sedang servis | Pengecualian dengan alasan |
+| Input terlambat | Tetap boleh, diberi tanda terlambat |
+| Reminder | Manual oleh GA |
+| Notifikasi otomatis | Ditunda |
+
+### Definisi operasional usulan lanjutan (belum dikonfirmasi)
+
+- Pisahkan coverage (ada pembacaan untuk tanggal lokal yang diminta) dari ketepatan (waktu input asli). Pembacaan memenuhi coverage berdasarkan measured_at. Gunakan created_at pertama untuk menilai ketepatan; koreksi reading_value/updated_at tidak menghapus fakta input terlambat. Jika beberapa pembacaan pada hari yang sama, cukup satu pembacaan yang memenuhi batas waktu untuk memenuhi kewajiban.
+- Usulan batas inklusif: tepat pukul 16:00:00 WIB masih tepat waktu; setelah itu terlambat. Hari kerja dan pengecualian harus dapat ditentukan lebih dahulu; status tidak boleh dianggap overdue jika jadwal atau roster historis tidak diketahui.
+- Status ketepatan yang diusulkan, terpisah dari coverage_status existing: pending (belum ada log dan belum melewati batas), on_time (ada log tepat waktu), overdue (melewati batas tanpa log), late (ada log, tetapi semua input untuk hari itu terlambat), exempt (pengecualian sah), not_required (bukan hari wajib). Ini nama kandidat, belum kontrak API.
+- Reminder manual hanya untuk kewajiban yang overdue dan belum dikecualikan; siapa penerima, hak mengelola pengecualian dan kebutuhan audit reminder belum ditentukan. Tidak ada pengiriman otomatis.
+
+### Acceptance cases untuk pembahasan (bukan hasil test)
+
+Semua contoh di bawah mengasumsikan hari kerja wajib, kendaraan eligible, WIB dan cutoff inklusif seperti usulan di atas.
+
+| Pengukuran | Input pertama | Waktu evaluasi | Status usulan |
+|---|---|---|---|
+| Belum ada | Belum ada | 15:59 | pending |
+| 08:00 | 16:00:00 | 16:00:00 | on_time |
+| Belum ada | Belum ada | 16:00:01 | overdue |
+| 08:00 | 16:15 | 17:00 | late |
+| 08:00 | Hari berikutnya 09:00 | Setelah input | late (backfill memenuhi coverage, tidak menghapus keterlambatan) |
+| 08:00 KM sama dengan kemarin | 08:15 | 16:30 | on_time jika unit tidak digunakan |
+| Tidak ada log, pengecualian servis sah | - | 17:00 | exempt |
+| Hari bukan hari wajib | - | 17:00 | not_required |
+
+### Keputusan yang masih diperlukan
+
+Prioritas pertama: definisi hari kerja per PT (Senin-Jumat, Senin-Sabtu, atau kalender berbeda) dan bagaimana libur ditentukan. Lanjutkan konfirmasi batas inklusif, created_at sebagai ukuran ketepatan, kendaraan baru/rusak/in transit, PIC/otorisasi pengecualian serta mekanisme reminder. Roster dan kalender historis belum tersedia pada schema/API existing; tentukan kebutuhan histori sebelum memilih migration. Jangan menggunakan lokasi aset sebagai pengganti PT yang menetapkan jadwal tanpa keputusan.
+
+Baseline full regression terakhir 650 passed / 6044 assertions pada f6410d3. Commit addendum hanya dokumentasi; endpoint preview tetap recorded/not_recorded dan overdue_policy=not_approved. Belum ada kode SLA, pengecualian, calendar, reminder, permission atau perubahan schema. R1-010 tetap BLOCKED secara bisnis; tidak melanjutkan R2.
+
 ## Test
 ```bash
 php artisan test --filter=MaintenanceOperationalControlTest

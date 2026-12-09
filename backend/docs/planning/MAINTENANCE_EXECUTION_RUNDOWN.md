@@ -29,7 +29,7 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
 | SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Gate teknis teruji; release gate pending |
 | MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | Teruji lokal |
-| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | Preview teruji lokal; DoD bisnis BLOCKED |
+| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | Preview teruji lokal; rancangan cutoff/kerja/manual reminder dicatat; kalender dan sign-off BLOCKED |
 | MGA-R1-011 | R1 final, tests dan dokumentasi | Gate teknis teruji lokal; final sign-off BLOCKED |
 
 R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integrasi/UAT/release. Pertahankan ID dan gate Master TODO.
@@ -71,6 +71,11 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 - not_recorded hanya daftar untuk pengecekan/pengingat manual oleh GA di luar sistem. Tidak diberi label overdue; tidak mengirim atau mencatat notifikasi otomatis. Permission baca meter/kendaraan + scope global existing; tidak ada grant baru.
 - Lihat MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md untuk kontrak, pembatasan, dan usulan keputusan. Definition of Done R1-010 tetap BLOCKED sampai aturan overdue/manual reminder disetujui. Tidak maju ke R2.
  
+## R1-010 — Addendum pembahasan 9 Desember 2026
+- Pengguna mengizinkan lanjut dari rancangan: cutoff 16.00 WIB, hari kerja, unit idle tetap input KM terakhir, servis dapat dikecualikan dengan alasan, input terlambat tetap boleh dan ditandai, reminder manual GA, otomatis ditunda.
+- Definisi kalender/libur per PT, ketepatan input (usulan created_at), cutoff inklusif, otorisasi pengecualian dan PIC belum dikonfirmasi. Skenario dan status kandidat tercatat dalam MAINTENANCE_R1_010_OPERATIONAL_CONTROL.md. Bukan SOP final, tidak mengubah API.
+- Next decision: konfirmasi kalender hari kerja; setelah itu lanjut rincian ketepatan dan pengecualian. Baseline 650 tetap; tidak ada kode baru atau sign-off.
+
 ## MGA-R1-011 — Finalisasi teknis
 - Tambah 4 skenario dua proses MySQL (duplicate, conflicting chronology, stale correction, race perubahan mode vs input pertama) dan 2 rollback ketika audit gagal dibuat. Worker menguji Action/Gate, bukan HTTP transport; status dipetakan untuk assertion. Fixture hanya di purchasing_test, cleanup ID-specific termasuk role dan permission baru; jangan --parallel.
 - R1-010 preview telah lulus full regression; overdue, kalender, exception, PIC dan jalur reminder masih belum disetujui. Per-PT scoping final, data ownership dan tipe aset menunggu D-01/D-10/D-11. R1 belum final dan release gate tetap terbuka. Tidak memulai R2.
