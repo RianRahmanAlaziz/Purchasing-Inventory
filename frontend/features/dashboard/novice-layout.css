@@ -1,0 +1,102 @@
+.button.dashboard-stats-toggle,
+.button.sidebar-close {
+  display: none;
+}
+
+.inventory-type-tabs {
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  margin-bottom: 18px;
+  padding: 4px;
+  border: 1px solid #d5e1f0;
+  border-radius: 10px;
+  background: #f3f7fd;
+}
+
+.inventory-type-tabs .button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 9px 16px;
+  white-space: nowrap;
+  font-size: 13px;
+  border-radius: 7px;
+}
+
+.inventory-metrics.consumables {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.order-form label,
+.editor-label {
+  color: #425466;
+}
+
+.item-import-modal .inventory-company-filter {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+}
+
+.item-import-modal td small {
+  display: block;
+  margin-top: 4px;
+}
+
+@media screen {
+  .record-metadata {
+    display: -webkit-box;
+    max-width: 19rem;
+    min-width: 8rem;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: pre-wrap;
+  }
+
+  .detail-grid .record-metadata {
+    display: block;
+    max-width: none;
+    min-width: 0;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .sidebar:not(.open) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .sidebar .brand {
+    margin-bottom: 14px;
+  }
+
+  .button.sidebar-close {
+    display: inline-flex;
+    width: 100%;
+    margin-bottom: 12px;
+  }
+}
+
+@media screen and (max-width: 540px) {
+  .dashboard-stats:not(.expanded) .dashboard-stat-secondary {
+    display: none;
+  }
+
+  .button.dashboard-stats-toggle {
+    display: inline-flex;
+    margin: 0 0 18px;
+  }
+
+  .dashboard-stats .stat-card {
+    padding-bottom: 14px;
+  }
+
+  .inventory-overview .inventory-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -22,22 +22,46 @@ final class ItemController extends Controller
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
+            'company_id' => ['sometimes', 'integer', 'exists:companies,id'],
             'search' => ['sometimes', 'string', 'max:100'],
             'category_id' => ['sometimes', 'integer', Rule::exists('categories', 'id')],
+            'item_type' => ['sometimes', 'string', Rule::in(['consumable', 'office_asset'])],
             'is_active' => ['sometimes', 'boolean'],
             'low_stock' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        $query = Item::query()->inInventory()->withStockAlert()
-            ->with('category:id,code,name,is_active');
+        $companyId = isset($filters['company_id']) ? (int) $filters['company_id'] : null;
+        $canViewAssets = $request->user()?->can('assets.view') ?? false;
+        $query = Item::query()->inInventory()->withStockAlert($companyId)
+            ->with('balances.company')->with('category:id,code,name,is_active');
+        if ($canViewAssets) {
+            $query->with(['assetHolders' => static fn ($holders) => $holders
+                ->when($companyId !== null, static fn ($assets) => $assets->where('company_id', $companyId))]);
+        }
+
+        if (isset($filters['company_id'])) {
+            $query->whereHas('balances', static function (Builder $balance) use ($filters): void {
+                $balance->where('company_id', (int) $filters['company_id']);
+            });
+        }
+
+        if (isset($filters['item_type'])) {
+            $query->where('items.item_type', $filters['item_type']);
+        }
 
         if (isset($filters['search']) && trim($filters['search']) !== '') {
             $search = trim($filters['search']);
-            $query->where(static function (Builder $q) use ($search): void {
+            $query->where(static function (Builder $q) use ($search, $companyId, $canViewAssets): void {
                 $q->where('items.name', 'like', "%{$search}%")
-                    ->orWhere('items.sku', 'like', "%{$search}%");
+                    ->orWhere('items.sku', 'like', "%{$search}%")
+                    ->orWhere('items.specification', 'like', "%{$search}%");
+                if ($canViewAssets) {
+                    $q->orWhereHas('assets', static fn (Builder $assets) => $assets
+                        ->where('status', 'in_use')->where('holder_name', 'like', "%{$search}%")
+                        ->when($companyId !== null, static fn (Builder $location) => $location->where('company_id', $companyId)));
+                }
             });
         }
 
@@ -54,13 +78,9 @@ final class ItemController extends Controller
 
         if (array_key_exists('low_stock', $filters)) {
             if (filter_var($filters['low_stock'], FILTER_VALIDATE_BOOLEAN)) {
-                $query->lowStock();
+                $query->whereRaw(Item::stockExpression(isset($filters['company_id']) ? (int) $filters['company_id'] : null).' <= items.minimum_stock');
             } else {
-                $query->whereColumn(
-                    'items.stock_quantity',
-                    '>',
-                    'items.minimum_stock'
-                );
+                $query->whereRaw(Item::stockExpression(isset($filters['company_id']) ? (int) $filters['company_id'] : null).' > items.minimum_stock');
             }
         }
 
@@ -86,9 +106,15 @@ final class ItemController extends Controller
 
     public function show(Request $request, Item $item): JsonResponse
     {
-        $item = Item::query()->inInventory()->withStockAlert()
-            ->with('category:id,code,name,is_active')
-            ->findOrFail($item->getKey());
+        $filters = $request->validate(['company_id' => ['sometimes', 'integer', 'exists:companies,id']]);
+        $companyId = isset($filters['company_id']) ? (int) $filters['company_id'] : null;
+        $query = Item::query()->inInventory()->withStockAlert($companyId)
+            ->with('balances.company')->with('category:id,code,name,is_active');
+        if ($request->user()?->can('assets.view')) {
+            $query->with(['assetHolders' => static fn ($holders) => $holders
+                ->when($companyId !== null, static fn ($assets) => $assets->where('company_id', $companyId))]);
+        }
+        $item = $query->findOrFail($item->getKey());
 
         return ApiResponse::success(
             data: (new ItemResource($item))->toArray($request),

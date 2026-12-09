@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\ApplicationController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CompanyController;
+use App\Http\Controllers\Api\V1\CompanyInventoryController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\DistributionController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Api\V1\PurchaseOrderController;
 use App\Http\Controllers\Api\V1\PurchaseOrderInvoiceController;
 use App\Http\Controllers\Api\V1\PurchaseOrderSuggestionController;
 use App\Http\Controllers\Api\V1\RbacAuditController;
+use App\Http\Controllers\Api\V1\ReceivingPurchaseOrderController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\StockAdjustmentController;
 use App\Http\Controllers\Api\V1\StockMovementController;
@@ -57,6 +59,12 @@ Route::prefix('auth')->group(function (): void {
 Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function (): void {
     Route::get('/erp/apps', ApplicationController::class)->name('erp.apps.index');
     $masterAccess = RoleMiddleware::using('super_admin');
+    require __DIR__.'/inventory.php';
+    require __DIR__.'/item-import.php';
+    Route::get('/inventory/companies', [CompanyInventoryController::class, 'companies'])
+        ->middleware(PermissionMiddleware::using('inventory.view|items.view|inventory.adjust|inventory.reconcile|grn.create|grn.view|distribution.create|inventory.transfer.view|inventory.transfer.create|inventory.transfer.send|inventory.transfer.receive|assets.view|assets.manage'));
+    Route::get('/inventory/overview', [CompanyInventoryController::class, 'overview'])->middleware('can:inventory.view');
+    Route::post('/inventory/reconcile', [CompanyInventoryController::class, 'reconcile'])->middleware('can:inventory.reconcile');
 
     // =========================================================
     // MAINTENANCE MODULE
@@ -183,8 +191,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::delete('/{document}', [DocumentController::class, 'destroy'])->whereNumber('document')->middleware('can:documents.manage')->name('destroy');
         Route::get('/{document}/download', [DocumentController::class, 'download'])->whereNumber('document')->middleware('can:documents.view')->name('download');
         foreach (['send', 'receive', 'verify'] as $action) {
-            Route::post('/{document}/' . $action, [DocumentController::class, 'transition'])->whereNumber('document')->defaults('action', $action)
-                ->middleware('can:documents.' . $action)->name($action);
+            Route::post('/{document}/'.$action, [DocumentController::class, 'transition'])->whereNumber('document')->defaults('action', $action)
+                ->middleware('can:documents.'.$action)->name($action);
         }
     });
 
@@ -231,7 +239,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::delete('/{supplier}', [SupplierController::class,  'destroy'])->whereNumber('supplier')->middleware('can:suppliers.delete')->name('destroy');
     });
 
-    Route::prefix('categories')->name('categories.')->middleware($masterAccess)->group(function (): void {
+    Route::prefix('categories')->name('categories.')->group(function (): void {
         Route::get('/', [CategoryController::class,  'index'])->middleware('can:categories.view')->name('index');
         Route::post('/', [CategoryController::class,  'store'])->middleware('can:categories.manage')->name('store');
         Route::get('/{category}', [CategoryController::class,   'show'])->whereNumber('category')->middleware('can:categories.view')->name('show');
@@ -316,11 +324,14 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     });
 
     Route::prefix('goods-receipts')->name('goods-receipts.')->group(function (): void {
+        Route::get('/purchase-orders', [ReceivingPurchaseOrderController::class, 'index'])->middleware('can:grn.create')->name('purchase-orders.index');
+        Route::get('/purchase-orders/{purchaseOrder}', [ReceivingPurchaseOrderController::class, 'show'])->whereNumber('purchaseOrder')->middleware('can:grn.create')->name('purchase-orders.show');
         Route::get('/', [GoodsReceiptController::class, 'index'])->middleware('can:grn.view')->name('index');
         Route::post('/', [GoodsReceiptController::class, 'store'])->middleware('can:grn.create')->name('store');
         Route::get('/{goodsReceipt}', [GoodsReceiptController::class,  'show'])->whereNumber('goodsReceipt')->middleware('can:grn.view')->name('show');
         Route::patch('/{goodsReceipt}', [GoodsReceiptController::class,  'update'])->whereNumber('goodsReceipt')->middleware('can:grn.create')->name('update');
         Route::post('/{goodsReceipt}/confirm', [GoodsReceiptController::class,   'confirm'])->whereNumber('goodsReceipt')->middleware('can:grn.confirm')->name('confirm');
+        Route::post('/{goodsReceipt}/corrections', [GoodsReceiptController::class, 'correct'])->whereNumber('goodsReceipt')->middleware(['can:grn.create', 'can:inventory.adjust'])->name('corrections.store');
     });
 
     Route::prefix('distributions')->name('distributions.')->group(function (): void {
@@ -329,6 +340,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::post('/', [DistributionController::class, 'store'])->name('store');
 
         Route::get('/{distribution}', [DistributionController::class, 'show'])->whereNumber('distribution')->name('show');
+        Route::patch('/{distribution}/transaction-number', [DistributionController::class, 'transactionNumber'])->whereNumber('distribution')->middleware('can:distribution.create')->name('transaction-number.update');
         Route::post('/{distribution}/approve', [DistributionController::class, 'approve'])->whereNumber('distribution')->middleware('can:distribution.approve')->name('approve');
         Route::post('/{distribution}/reject', [DistributionController::class, 'reject'])->whereNumber('distribution')->middleware('can:distribution.reject')->name('reject');
         Route::post('/{distribution}/prepare', [DistributionController::class, 'prepare'])->whereNumber('distribution')->middleware('can:distribution.prepare')->name('prepare');

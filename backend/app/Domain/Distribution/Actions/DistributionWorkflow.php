@@ -84,6 +84,23 @@ final class DistributionWorkflow
     {
         $this->needs($actor, 'distribution.send');
 
+        return $this->sendPrepared($distribution, $actor);
+    }
+
+    /** Creation permission completes only a document created inside this operation. */
+    public function createAndSend(array $data, User $actor): Distribution
+    {
+        $this->needs($actor, 'distribution.create');
+
+        return DB::transaction(function () use ($data, $actor): Distribution {
+            $distribution = app(RequestDistribution::class)->execute($data, $actor);
+
+            return $this->sendPrepared($distribution, $actor);
+        }, attempts: 3);
+    }
+
+    private function sendPrepared(Distribution $distribution, User $actor): Distribution
+    {
         return DB::transaction(function () use ($distribution, $actor): Distribution {
             // Kunci distribusi dahulu; semua stok barang dikunci oleh StockService
             // dalam urutan item_id supaya pengiriman bersamaan konsisten.
@@ -111,6 +128,11 @@ final class DistributionWorkflow
                 return $this->loaded($locked);
             }
 
+            if (in_array($locked->status, [Status::Requested->value, Status::Approved->value], true)) {
+                $from = $locked->status;
+                $locked->update(['status' => Status::Preparing->value]);
+                $this->event($locked, $actor, 'preparing', $from);
+            }
             $this->requireStatus($locked, Status::Preparing);
             $this->ensureActiveRecipient($locked);
             if (Item::query()->whereIn('id', $lines->pluck('item_id'))

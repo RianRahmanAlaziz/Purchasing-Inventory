@@ -16,15 +16,27 @@ final class StoreItemRequest extends FormRequest
         $values = [];
 
         if (is_string($this->input('sku'))) {
-            $values['sku'] = Str::upper(trim($this->input('sku')));
+            $values['sku'] = Str::upper(
+                trim($this->input('sku'))
+            );
         }
 
         if (is_string($this->input('name'))) {
-            $values['name'] = Str::squish($this->input('name'));
+            $values['name'] = Str::squish(
+                $this->input('name')
+            );
+        }
+
+        if (is_string($this->input('specification'))) {
+            $values['specification'] = trim(
+                $this->input('specification')
+            );
         }
 
         if (is_string($this->input('unit'))) {
-            $values['unit'] = Str::lower(trim($this->input('unit')));
+            $values['unit'] = Str::lower(
+                trim($this->input('unit'))
+            );
         }
 
         $this->merge($values);
@@ -41,22 +53,45 @@ final class StoreItemRequest extends FormRequest
             'category_id' => [
                 'required',
                 'integer',
-                Rule::exists('categories', 'id')->where('is_active', true),
+                Rule::exists('categories', 'id')
+                    ->where('is_active', true),
             ],
+
             'sku' => [
-                'required',
+                'sometimes',
+                'nullable',
                 'string',
                 'max:80',
                 'regex:/^[A-Z0-9][A-Z0-9._-]*$/',
                 Rule::unique('items', 'sku'),
             ],
-            'name' => ['required', 'string', 'max:200'],
+
+            'name' => [
+                'required',
+                'string',
+                'max:200',
+            ],
+
+            'specification' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:2000',
+            ],
+
+            'item_type' => [
+                'sometimes',
+                'required',
+                'in:consumable,office_asset',
+            ],
+
             'unit' => [
                 'required',
                 'string',
                 'max:30',
                 'regex:/^[a-z][a-z0-9.\/_-]*$/',
             ],
+
             'minimum_stock' => [
                 'sometimes',
                 'required',
@@ -65,12 +100,30 @@ final class StoreItemRequest extends FormRequest
                 'decimal:0,3',
                 'regex:/^\d{1,15}(?:\.\d{1,3})?$/',
             ],
-            'maximum_stock' => ['sometimes', 'nullable', 'regex:/^\d{1,15}(?:\.\d{1,3})?$/D'],
-            'reference_price' => ['sometimes', 'nullable', 'regex:/^\d{1,16}(?:\.\d{1,2})?$/D'],
-            'is_active' => ['sometimes', 'required', 'boolean'],
+
+            'maximum_stock' => [
+                'sometimes',
+                'nullable',
+                'regex:/^\d{1,15}(?:\.\d{1,3})?$/D',
+            ],
+
+            'reference_price' => [
+                'sometimes',
+                'nullable',
+                'regex:/^\d{1,16}(?:\.\d{1,2})?$/D',
+            ],
+
+            'is_active' => [
+                'sometimes',
+                'required',
+                'boolean',
+            ],
+
             // Tidak menerima nilai stok atau harga terakhir dari CRUD.
             'stock_quantity' => ['prohibited'],
             'last_purchase_price' => ['prohibited'],
+
+            // Klasifikasi Maintenance hanya melalui endpoint khusus.
             'is_asset_trackable' => ['prohibited'],
         ];
     }

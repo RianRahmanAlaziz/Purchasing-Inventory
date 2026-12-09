@@ -7,10 +7,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Purchasing\Exceptions\OrderConflict;
 use App\Domain\Receiving\Actions\ConfirmGoodsReceipt;
-use App\Domain\Receiving\Actions\SaveGoodsReceipt;
+use App\Domain\Receiving\Actions\CorrectGoodsReceipt;
+use App\Domain\Receiving\Actions\RecordGoodsReceipt;
 use App\Domain\Receiving\Exceptions\GoodsReceiptConflict;
 use App\Domain\Receiving\Models\GoodsReceipt;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\V1\Receiving\CorrectGoodsReceiptRequest;
 use App\Http\Requests\V1\Receiving\StoreGoodsReceiptRequest;
 use App\Http\Requests\V1\Receiving\UpdateGoodsReceiptRequest;
 use App\Http\Resources\Api\V1\GoodsReceiptResource;
@@ -36,7 +38,7 @@ final class GoodsReceiptController extends Controller
         ]);
 
         $query = GoodsReceipt::query()
-            ->with(['purchaseOrder', 'items.purchaseOrderItem', 'items.movement']);
+            ->with(['company:id,name', 'purchaseOrder', 'items.purchaseOrderItem.item:id,item_type', 'items.movement']);
         if (isset($filters['purchase_order_id'])) {
             $query->where('purchase_order_id', $filters['purchase_order_id']);
         }
@@ -62,6 +64,7 @@ final class GoodsReceiptController extends Controller
     public function show(Request $request, GoodsReceipt $goodsReceipt): JsonResponse
     {
         return $this->respond($request, $goodsReceipt->load([
+            'company:id,name',
             'purchaseOrder',
             'items.purchaseOrderItem',
             'items.movement',
@@ -70,23 +73,24 @@ final class GoodsReceiptController extends Controller
 
     public function store(
         StoreGoodsReceiptRequest $request,
-        SaveGoodsReceipt $action,
+        RecordGoodsReceipt $action,
     ): JsonResponse {
         return $this->perform($request, fn () => $action->create(
             $request->validated(),
-            (int) $request->user()->id
-        ), 'GRN Pending berhasil dibuat.', 201);
+            $request->user()
+        ), 'Penerimaan tersimpan dan stok barang layak pakai diperbarui.', 201);
     }
 
     public function update(
         UpdateGoodsReceiptRequest $request,
         GoodsReceipt $goodsReceipt,
-        SaveGoodsReceipt $action,
+        RecordGoodsReceipt $action,
     ): JsonResponse {
         return $this->perform($request, fn () => $action->update(
             $goodsReceipt,
-            $request->validated()
-        ), 'GRN Pending berhasil diperbarui.');
+            $request->validated(),
+            $request->user()
+        ), 'Penerimaan tersimpan dan stok barang layak pakai diperbarui.');
     }
 
     public function confirm(
@@ -98,6 +102,12 @@ final class GoodsReceiptController extends Controller
             $goodsReceipt,
             (int) $request->user()->id
         ), 'GRN berhasil dikonfirmasi.');
+    }
+
+    public function correct(CorrectGoodsReceiptRequest $request, GoodsReceipt $goodsReceipt, CorrectGoodsReceipt $action): JsonResponse
+    {
+        return $this->perform($request, fn () => $action->execute($goodsReceipt, $request->validated(), $request->user()),
+            'Koreksi penerimaan tersimpan. Stok dan progres Order diperbarui dengan audit.');
     }
 
     /** @param \Closure(): GoodsReceipt $work */
@@ -120,6 +130,10 @@ final class GoodsReceiptController extends Controller
         string $message = 'Detail GRN berhasil diambil.',
         int $status = 200,
     ): JsonResponse {
+        $receipt->loadMissing('company:id,name');
+        $receipt->loadMissing('items.purchaseOrderItem.item:id,item_type');
+        $receipt->loadMissing(['corrections.actor:id,name', 'corrections.items.movement', 'corrections.items.receiptItem.purchaseOrderItem']);
+
         return ApiResponse::success(
             data: (new GoodsReceiptResource($receipt))->toArray($request),
             message: $message,

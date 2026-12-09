@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Api\V1;
 
 use App\Domain\Category\Models\Category;
+use App\Domain\Company\Models\Company;
+use App\Domain\Inventory\Services\StockService;
 use App\Domain\Item\Models\Item;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -79,6 +82,36 @@ final class ItemApiTest extends TestCase
     public function test_guest_cannot_list_items(): void
     {
         $this->getJson('/api/v1/items')->assertUnauthorized();
+    }
+
+    public function test_sku_is_generated_when_missing_or_blank_and_manual_codes_are_preserved(): void
+    {
+        $this->actingWith(['items.manage']);
+        $category = $this->category();
+        $payload = ['category_id' => $category->id, 'name' => 'Barang SKU Otomatis', 'unit' => 'pcs'];
+        $first = $this->postJson('/api/v1/items', $payload)->assertCreated()->assertJsonPath('data.unit_locked', false);
+        $first->assertJsonPath('data.sku', sprintf('SKU-%06d', $first->json('data.id')));
+        $second = $this->postJson('/api/v1/items', $payload + ['sku' => ' '])->assertCreated();
+        $second->assertJsonPath('data.sku', sprintf('SKU-%06d', $second->json('data.id')));
+        $this->postJson('/api/v1/items', $payload + ['sku' => 'CUSTOM-OPS-01'])->assertCreated()->assertJsonPath('data.sku', 'CUSTOM-OPS-01');
+    }
+
+    public function test_unit_can_change_only_before_any_stock_or_transaction_history(): void
+    {
+        $actor = $this->actingWith(['items.manage', 'items.view']);
+        $item = $this->item($this->category());
+        $this->patchJson('/api/v1/items/'.$item->id, ['unit' => 'box'])->assertOk()->assertJsonPath('data.unit_locked', false);
+        $company = Company::query()->create(['name' => 'PT Pengujian Satuan']);
+        app(StockService::class)->adjustTo((int) $item->id, '0.000', '5.000', 'Stock opname untuk pengujian satuan',
+            (int) $actor->id, (string) Str::uuid(), (int) $company->id);
+        $this->getJson('/api/v1/items/'.$item->id)->assertOk()->assertJsonPath('data.unit_locked', true);
+        $this->patchJson('/api/v1/items/'.$item->id, ['unit' => 'kg'])->assertUnprocessable()->assertJsonValidationErrors('unit');
+        $this->assertSame('box', $item->fresh()->unit);
+        $this->assertSame('5.000', (string) $item->fresh()->stock_quantity);
+        app(StockService::class)->adjustTo((int) $item->id, '5.000', '0.000', 'Seluruh stok telah digunakan',
+            (int) $actor->id, (string) Str::uuid(), (int) $company->id);
+        $this->patchJson('/api/v1/items/'.$item->id, ['unit' => 'pcs'])->assertUnprocessable()->assertJsonValidationErrors('unit');
+        $this->getJson('/api/v1/items/'.$item->id)->assertOk()->assertJsonPath('data.unit_locked', true);
     }
 
     public function test_inventory_lists_newest_created_items_first_across_pages(): void

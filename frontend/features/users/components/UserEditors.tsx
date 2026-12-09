@@ -54,7 +54,7 @@ export function AccountEditor({ account, roles, selfId, close, saved }: EditorPr
       </label>
     </div>
     <p className="access-hint">{account ? "Isi kata sandi baru hanya jika ingin menggantinya. Perubahan email, kata sandi, atau status akan mengakhiri sesi akun." : "Kata sandi minimal 12 karakter. Akun perlu role atau tautan ke karyawan aktif untuk dapat masuk."}</p>
-    {!account && <AccessChoices label="Role awal" options={roles} selected={selected} change={setSelected} limit={10}/>}
+    {!account && <AccessChoices label="Kelompok akses awal" options={roles} selected={selected} change={setSelected} limit={10} roles/>}
   </AccessForm>;
 }
 
@@ -73,6 +73,6 @@ export function RoleAssignment({ account, roles, selfId, close, saved }: EditorP
 
   return <AccessForm title={"Atur role · " + account.name} close={close} save={save} disabled={unchanged}>
     <p className="access-hint">Perubahan role mengakhiri sesi akun ini. Akun tanpa role tetap bisa masuk melalui self-service jika terhubung ke karyawan aktif.</p>
-    <AccessChoices label="Role pengguna" options={roles} selected={selected} change={setSelected} limit={10}/>
+    <AccessChoices label="Kelompok akses pengguna" options={roles} selected={selected} change={setSelected} limit={10} roles/>
   </AccessForm>;
 }

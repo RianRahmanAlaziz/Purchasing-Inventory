@@ -34,6 +34,7 @@ export type Column = {
   label: string;
   key: string;
   format?: "date" | "datetime" | "money" | "quantity" | "status" | "effective-tax-rate";
+  statusLabels?: Record<string, string>;
 };
 
 export type Operation = {
@@ -44,6 +45,9 @@ export type Operation = {
   method?: "POST" | "DELETE";
   reason?: boolean;
   adjustment?: boolean;
+  assetAction?: "assign" | "return" | "reassign" | "condition";
+  reconcile?: boolean;
+  location?: boolean;
 };
 
 export type ApiModule = {
@@ -52,6 +56,8 @@ export type ApiModule = {
   title: string;
   description: string;
   columns: Column[];
+  /** Kunci kolom yang tampil di tabel. Kolom lain tetap ikut ekspor, pencarian, dan detail. */
+  listColumns?: string[];
   date: string;
   status?: string;
   statusValue?: (row: Row) => string;

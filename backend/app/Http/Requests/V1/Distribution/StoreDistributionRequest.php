@@ -13,6 +13,11 @@ final class StoreDistributionRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
+        $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
+        if (is_string($this->input('transaction_number'))) {
+            $number = trim($this->input('transaction_number'));
+            $this->merge(['transaction_number' => $number === '' ? null : $number]);
+        }
         if (! $this->has('employee_id') && ! $this->filled('recipient_name')) {
             $mine = $this->user()?->employee()
                 ->where('is_active', true)->value('id');
@@ -24,28 +29,21 @@ final class StoreDistributionRequest extends FormRequest
 
     public function authorize(): bool
     {
-        $user = $this->user();
-        if ($user === null) {
-            return false;
-        }
-        if ($user->can('distribution.create')) {
-            return true;
-        }
-        $mine = $user->employee()->where('is_active', true)->value('id');
-
-        return $mine !== null
-            && ! $this->filled('recipient_name')
-            && (int) $this->input('employee_id') === (int) $mine
-            && $user->tokenCan('employee:self');
+        return $this->user()?->can('distribution.create') ?? false;
     }
 
     public function rules(): array
     {
         return [
+            'idempotency_key' => ['nullable', 'uuid'],
+            'transaction_number' => ['sometimes', 'nullable', 'string', 'max:100'],
             'employee_id' => [
                 'required_without:recipient_name', 'nullable', 'integer', Rule::exists('employees', 'id')->where('is_active', true),
             ],
             'recipient_name' => ['required_without:employee_id', 'nullable', 'string', 'max:200', 'prohibits:employee_id'],
+            'company_id' => ['required', 'integer', 'exists:companies,id,deleted_at,NULL'],
+            'items.*.asset_ids' => ['sometimes', 'array'],
+            'items.*.asset_ids.*' => ['integer', 'distinct', 'exists:office_assets,id'],
             'purpose' => ['required', 'string', 'min:5', 'max:5000'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.item_id' => [

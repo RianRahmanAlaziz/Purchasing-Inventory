@@ -60,14 +60,21 @@ final class RequestDistribution
 
             $distribution = Distribution::query()->create([
                 'distribution_number' => 'DIST-'.(string) Str::ulid(),
+                'transaction_number' => $data['transaction_number'] ?? null,
                 'employee_id' => $employee?->id,
                 'recipient_name_snapshot' => $recipientName,
                 'requested_by' => $actor->id,
+                'company_id' => $data['company_id'],
                 'purpose' => $data['purpose'],
                 'status' => DistributionStatus::Preparing->value,
                 'requested_at' => now(),
             ]);
             ShortReference::assign($distribution, 'distribution_number', 'DIST');
+            if (isset($data['creation_key'])) {
+                $distribution->forceFill([
+                    'creation_key' => $data['creation_key'], 'creation_fingerprint' => $data['creation_fingerprint'],
+                ])->save();
+            }
 
             foreach ($lines as $line) {
                 try {
@@ -80,10 +87,18 @@ final class RequestDistribution
                     throw new DistributionConflict('Kuantitas distribusi harus lebih dari nol.');
                 }
 
+                $item = Item::query()->findOrFail($line['item_id']);
+                $assetIds = $line['asset_ids'] ?? [];
+                if (($item->item_type === 'office_asset' && ($qty % 1000 !== 0 || count($assetIds) * 1000 !== $qty))
+                    || ($item->item_type !== 'office_asset' && $assetIds !== [])) {
+                    throw new DistributionConflict('Pilih kode aset tepat sejumlah unit utuh, hanya untuk barang jenis aset kantor.');
+                }
+
                 $distribution->items()->create([
                     'item_id' => $line['item_id'],
                     'quantity' => StockDecimal::format($qty),
                     'notes' => $line['notes'] ?? null,
+                    'asset_ids' => $line['asset_ids'] ?? [],
                 ]);
             }
 

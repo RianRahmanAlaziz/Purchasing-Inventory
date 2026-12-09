@@ -9,6 +9,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePagination } from "@/components/ui/hooks/usePagination";
 import { useSession } from "@/features/auth/Session";
+import { roleLabel } from "../utils/role-label";
 import { datePart } from "@/features/modules/api-types";
 import { useApiData } from "@/features/modules/hooks/useApiData";
 import { AccountEditor, RoleAssignment } from "../components/UserEditors";
@@ -33,7 +34,7 @@ export function UsersView() {
   const [notice, setNotice] = useState("");
   const filtered = (accounts.data ?? []).filter(account =>
     (!status || String(account.is_active) === status)
-    && [account.name, account.email, ...account.roles].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+    && [account.name, account.email, ...account.roles, ...account.roles.map(roleLabel)].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const pagination = usePagination(filtered, JSON.stringify([query, status]));
 
   function open(next: Selection) {
@@ -57,7 +58,7 @@ export function UsersView() {
         <ExportButton filename="pengguna.csv" columns={[...columns, "Tanggal dibuat"]} disabled={!accounts.data || accounts.loading}
           records={filtered.map(account => ({
             date: datePart(account.created_at),
-            cells: [account.id, account.name, account.email, account.roles.join(", "), account.is_active ? "Aktif" : "Nonaktif", datePart(account.created_at)],
+            cells: [account.id, account.name, account.email, account.roles.map(roleLabel).join(", "), account.is_active ? "Aktif" : "Nonaktif", datePart(account.created_at)],
           }))}/>
         {canEdit && <Button disabled={accounts.loading || !roles.data || roles.loading} onClick={() => open({ mode: "create" })}><Icon name="plus" size={17}/> Tambah Pengguna</Button>}
       </div>
@@ -83,7 +84,7 @@ export function UsersView() {
               <td>#{account.id}</td>
               <td><strong>{account.name}</strong>{account.id === user.id && <span className="access-self">Anda</span>}</td>
               <td>{account.email}</td>
-              <td>{account.roles.join(", ") || "—"}</td>
+              <td>{account.roles.map(roleLabel).join(", ") || "Belum ada kelompok akses"}</td>
               <td><Badge tone={account.is_active ? "green" : "gray"}>{account.is_active ? "Aktif" : "Nonaktif"}</Badge></td>
               {canAssign && <td><div className="access-row-actions">
                 {canEdit && <Button variant="secondary" aria-label={"Edit " + account.name} onClick={() => open({ mode: "edit", account })}>Edit</Button>}

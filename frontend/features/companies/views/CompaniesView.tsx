@@ -34,6 +34,9 @@ function CompanyForm({ initial, close }: { initial: Company; close: () => void }
     <div className="logo-upload"><div className="company-logo">{company.logo ? <img src={company.logo} alt={`Logo ${company.name || "PT"}`}/> : <Icon name="box" size={32}/>}</div><div><label>Logo PT<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { void upload(event.target.files?.[0]); event.target.value = ""; }}/></label><p>PNG, JPG, atau WebP. Maksimal 1 MB.</p>{company.logo && <button type="button" className="table-link" onClick={() => field("logo", "")}>Hapus logo</button>}</div></div>
     {logoError && <p className="form-error" role="alert">{logoError}</p>}
     <label>Nama PT<input required maxLength={120} value={company.name} onChange={event => field("name", event.target.value)} placeholder="PT Nama Perusahaan"/></label>
+    <label>Kode PO <span className="editor-optional">Opsional</span><input maxLength={8} pattern="[A-Z][A-Z0-9]{1,7}" value={company.po_prefix ?? ""}
+      onChange={event => field("po_prefix", event.target.value.trim().toUpperCase())} placeholder="Contoh: SMT" aria-describedby="company-po-prefix-hint"/></label>
+    <p id="company-po-prefix-hint" className="form-hint">Kode unik 2–8 huruf atau angka, diawali huruf. Contoh: SMT, RJP, atau URS. Contoh nomor PO baru: {company.po_prefix || "PO"}-000123. Nomor dokumen lama tetap dipertahankan.</p>
     <label>Alamat<textarea rows={3} maxLength={400} value={company.address} onChange={event => field("address", event.target.value)} placeholder="Alamat lengkap perusahaan"/></label>
     <div className="form-row"><label>Telepon<input type="tel" maxLength={40} value={company.phone} onChange={event => field("phone", event.target.value)} placeholder="021-1234567"/></label><label>Email<input type="email" maxLength={120} value={company.email} onChange={event => field("email", event.target.value)} placeholder="purchasing@perusahaan.co.id"/></label></div>
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -65,7 +68,7 @@ export function CompaniesView() {
     <div className="companies-grid">{companies.map(company => <section className="panel company-card" key={company.id}>
       <div className="company-card-top"><div className="company-logo">{company.logo ? <img src={company.logo} alt={"Logo " + company.name}/> : <Icon name="box" size={32}/>}</div>
         {activeId === company.id && <span className="company-active"><Icon name="check" size={14}/> PT aktif</span>}
-      </div><h2>{company.name}</h2><p className="company-address">{company.address || "Alamat belum ditambahkan"}</p>
+      </div><h2>{company.name}</h2><p className="form-hint">Kode PO: <strong>{company.po_prefix || "Belum diatur (PO)"}</strong></p><p className="company-address">{company.address || "Alamat belum ditambahkan"}</p>
       <div className="company-contacts"><span>{company.phone || "Telepon belum ditambahkan"}</span><span>{company.email || "Email belum ditambahkan"}</span></div>
       <div className="company-card-actions">
         {canManage && <><button className="icon-button po-action-delete" title="Hapus PT" aria-label={"Hapus " + company.name} disabled={busy}

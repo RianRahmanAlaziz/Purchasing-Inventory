@@ -68,6 +68,51 @@ final class RbacHardeningTest extends TestCase
         ]);
     }
 
+    public function test_protected_role_names_cannot_be_changed(): void
+    {
+        $this->loginAsManager();
+
+        foreach (['super_admin', 'staff_hr', 'staff_hr_ga', 'hr', 'general_manager'] as $name) {
+            $role = Role::findOrCreate($name, 'web');
+            $before = $role->permissions()->pluck('name')->sort()->values()->all();
+
+            $this->patchJson("/api/v1/authorization/roles/{$role->id}", [
+                'name' => $name.'_renamed',
+                'permissions' => [],
+            ])->assertUnprocessable()->assertJsonValidationErrors('name');
+
+            $this->assertSame($name, $role->fresh()->name);
+            $this->assertSame($before, $role->fresh()->permissions()->pluck('name')->sort()->values()->all());
+        }
+    }
+
+    public function test_protected_role_permissions_can_still_be_updated(): void
+    {
+        $this->loginAsManager();
+        $role = Role::findOrCreate('staff_hr_ga', 'web');
+
+        $this->patchJson("/api/v1/authorization/roles/{$role->id}", [
+            'name' => 'staff_hr_ga',
+            'permissions' => ['items.view', 'inventory.transfer.view', 'assets.view'],
+        ])->assertOk();
+
+        $this->assertSame('staff_hr_ga', $role->fresh()->name);
+        $this->assertTrue($role->fresh()->hasPermissionTo('assets.view'));
+        $this->assertTrue($role->fresh()->hasPermissionTo('inventory.transfer.view'));
+    }
+
+    public function test_custom_role_can_still_be_renamed(): void
+    {
+        $this->loginAsManager();
+        $role = Role::findOrCreate('inventory_auditor', 'web');
+
+        $this->patchJson("/api/v1/authorization/roles/{$role->id}", [
+            'name' => 'inventory_reviewer',
+        ])->assertOk()->assertJsonPath('data.name', 'inventory_reviewer');
+
+        $this->assertSame('inventory_reviewer', $role->fresh()->name);
+    }
+
     public function test_permission_display_name_can_change_without_renaming_technical_key(): void
     {
         $this->loginAsManager();

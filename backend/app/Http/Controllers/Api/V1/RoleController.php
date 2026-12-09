@@ -10,10 +10,19 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Authorization\SaveRoleRequest;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
 final class RoleController extends Controller
 {
+    private const PROTECTED_ROLE_NAMES = [
+        'super_admin',
+        'staff_hr',
+        'staff_hr_ga',
+        'hr',
+        'general_manager',
+    ];
+
     public function index(): JsonResponse
     {
         $roles = Role::query()
@@ -60,7 +69,15 @@ final class RoleController extends Controller
             $lockedRole = Role::query()
                 ->whereKey($role->getKey())
                 ->where('guard_name', 'web')
+                ->lockForUpdate()
                 ->firstOrFail();
+
+            if (isset($data['name']) && $data['name'] !== $lockedRole->name
+                && in_array($lockedRole->name, self::PROTECTED_ROLE_NAMES, true)) {
+                throw ValidationException::withMessages([
+                    'name' => ['Nama teknis role bawaan tidak dapat diubah.'],
+                ]);
+            }
 
             $before = $this->format($lockedRole->load('permissions'));
 

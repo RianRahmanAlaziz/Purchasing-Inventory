@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Company\Actions\DeleteCompany;
 use App\Domain\Company\Models\Company;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Company\SaveCompanyRequest;
 use App\Http\Resources\Api\V1\CompanyResource;
-use App\Models\User;
 use App\Support\ApiResponse;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class CompanyController extends Controller
 {
@@ -32,14 +34,22 @@ final class CompanyController extends Controller
 
     public function store(SaveCompanyRequest $request): JsonResponse
     {
-        $company = Company::query()->create($request->validated());
+        try {
+            $company = Company::query()->create($request->validated());
+        } catch (UniqueConstraintViolationException $exception) {
+            $this->prefixConflict($exception);
+        }
 
         return ApiResponse::success((new CompanyResource($company))->toArray($request), 'Profil PT tersimpan.', 201);
     }
 
     public function update(SaveCompanyRequest $request, Company $company): JsonResponse
     {
-        $company->update($request->validated());
+        try {
+            $company->update($request->validated());
+        } catch (UniqueConstraintViolationException $exception) {
+            $this->prefixConflict($exception);
+        }
 
         return ApiResponse::success((new CompanyResource($company->refresh()))->toArray($request), 'Profil PT diperbarui.');
     }
@@ -55,14 +65,22 @@ final class CompanyController extends Controller
         return ApiResponse::success(['default_company_id' => $company->id], 'PT aktif diperbarui.');
     }
 
-    public function destroy(Company $company): JsonResponse
+    public function destroy(Company $company, DeleteCompany $action): JsonResponse
     {
-        DB::transaction(function () use ($company): void {
-            $locked = Company::query()->lockForUpdate()->findOrFail($company->id);
-            User::query()->where('default_company_id', $locked->id)->update(['default_company_id' => null]);
-            $locked->delete();
-        }, attempts: 3);
+        if (! $action->execute($company)) {
+            return ApiResponse::error('PT masih memiliki stok, aset, atau transfer dalam perjalanan dan tidak dapat dihapus.', 409);
+        }
 
         return ApiResponse::success(null, 'Profil PT dihapus. Identitas pada PO lama tetap tersimpan.');
+    }
+
+    private function prefixConflict(UniqueConstraintViolationException $exception): never
+    {
+        if (str_contains($exception->getMessage(), 'companies_po_prefix_unique')
+            || str_contains($exception->getMessage(), 'companies.po_prefix')) {
+            throw ValidationException::withMessages(['po_prefix' => ['Kode PO sudah digunakan PT lain. Muat ulang dan pilih kode berbeda.']]);
+        }
+
+        throw $exception;
     }
 }

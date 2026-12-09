@@ -9,6 +9,7 @@ import { useApiData } from "@/features/modules/hooks/useApiData";
 import { api } from "@/lib/api";
 import { AccessChoices, AccessForm } from "../components/AccessForm";
 import type { AuditEntry, Permission, Role } from "../types";
+import { roleLabel } from "../utils/role-label";
 
 type EditorProps = { close: () => void; saved: (message: string) => void };
 
@@ -24,10 +25,11 @@ function RoleEditor({ role, permissions, close, saved }: EditorProps & { role?: 
   }
 
   return <AccessForm title={role ? "Edit Role" : "Tambah Role"} disabled={!role && !selected.length} save={save} close={close}>
-    <label className="editor-field"><span className="editor-label">Nama role</span>
+    <label className="editor-field"><span className="editor-label">Kode role (kelompok akses)</span>
       <input required maxLength={100} pattern="[a-z][a-z0-9_]*" value={name} placeholder="contoh: petugas_gudang" onChange={event => setName(event.target.value)}/>
     </label>
     <p className="access-hint">Gunakan huruf kecil, angka, atau garis bawah. Perubahan izin berlaku untuk semua pengguna dengan role ini.</p>
+    <p className="access-hint">Menu mengikuti izin dan aturan aplikasi. Persetujuan PO tetap dibatasi untuk HR, General Manager, dan Administrator; master data hanya untuk Administrator.</p>
     <AccessChoices label="Izin role" options={permissions} selected={selected} change={setSelected} searchable/>
   </AccessForm>;
 }
@@ -116,7 +118,7 @@ export function AccessView() {
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const search = query.trim().toLowerCase();
-  const filteredRoles = roles.data?.filter(role => role.name.toLowerCase().includes(search));
+  const filteredRoles = roles.data?.filter(role => [role.name, roleLabel(role.name)].some(value => value.toLowerCase().includes(search)));
   const filteredPermissions = permissions.data?.filter(permission =>
     [permission.name, permission.display_name].some(value => value?.toLowerCase().includes(search)));
   const current = tab === "roles" ? roles : permissions;
@@ -160,8 +162,8 @@ export function AccessView() {
         : current.error ? <p className="form-error" role="alert">{current.error}</p>
         : tab === "roles" && filteredRoles?.length ? <div className="table-scroll"><table>
           <thead><tr><th>Nama role</th><th>Jumlah izin</th><th>Aksi</th></tr></thead>
-          <tbody>{filteredRoles.map(role => <tr key={role.id}><td><strong>{role.name}</strong></td>
-            <td>{role.permissions.length}</td><td><Button variant="secondary" aria-label={"Edit role " + role.name} disabled={!permissions.data || permissions.loading} onClick={() => edit({ mode: "role", role })}>Edit</Button></td>
+          <tbody>{filteredRoles.map(role => <tr key={role.id}><td><strong>{roleLabel(role.name)}</strong><details><summary>Kode role</summary>{role.name}</details></td>
+            <td>{role.permissions.length}</td><td><Button variant="secondary" aria-label={"Edit role " + roleLabel(role.name)} disabled={!permissions.data || permissions.loading} onClick={() => edit({ mode: "role", role })}>Edit</Button></td>
           </tr>)}</tbody>
         </table></div>
         : tab === "permissions" && filteredPermissions?.length ? <div className="table-scroll"><table>

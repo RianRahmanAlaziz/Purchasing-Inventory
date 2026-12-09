@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Purchasing\Actions;
 
 use App\Domain\Company\Models\Company;
+use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Purchasing\Exceptions\PurchaseOrderConflict;
 use App\Domain\Purchasing\Models\PurchaseOrder;
 use App\Domain\Purchasing\Support\PoMoney;
@@ -26,8 +27,9 @@ final class SaveDraftPurchaseOrder
             $po->status = 'draft';
             $po->created_by = $actorId;
 
-            $this->writeDraft($po, $data, $actorId);
-            ShortReference::assign($po, 'po_number', 'PO');
+            $prefix = $this->writeDraft($po, $data, $actorId);
+            $po->po_number_prefix = $prefix;
+            ShortReference::assign($po, 'po_number', $prefix);
             $this->event($po, $actorId, 'created', null, 'draft');
 
             return $this->load($po);
@@ -70,14 +72,20 @@ final class SaveDraftPurchaseOrder
                 'tax_rate_ids' => $locked->tax_scope === 'order' ? $locked->taxes->pluck('tax_rate_id')->all() : [],
             ], $data);
 
-            $this->writeDraft($locked, $merged, $actorId);
+            $numberingCompanyChanged = $locked->po_number_prefix !== null
+                && (int) $locked->company_id !== (int) ($merged['company_id'] ?? null);
+            $prefix = $this->writeDraft($locked, $merged, $actorId);
+            if ($numberingCompanyChanged) {
+                $locked->po_number_prefix = $prefix;
+                ShortReference::assign($locked, 'po_number', $prefix);
+            }
             $this->event($locked, $actorId, 'updated', 'draft', 'draft');
 
             return $this->load($locked);
         }, attempts: 3);
     }
 
-    private function writeDraft(PurchaseOrder $po, array $data, int $actorId): void
+    private function writeDraft(PurchaseOrder $po, array $data, int $actorId): string
     {
         $actor = User::query()->findOrFail($actorId);
         $masters = app(ResolvePurchaseOrderMasters::class);
@@ -101,8 +109,10 @@ final class SaveDraftPurchaseOrder
         }
         $companyId = $data['company_id'] ?? null;
         $companySnapshot = null;
+        $numberPrefix = 'PO';
         if ($companyId !== null) {
             $company = Company::query()->lockForUpdate()->findOrFail($companyId);
+            $numberPrefix = $company->po_prefix ?? 'PO';
             $companySnapshot = (int) $po->company_id === (int) $companyId && $po->company_snapshot
                 ? $po->company_snapshot
                 : ['id' => $company->id, 'name' => $company->name, 'address' => $company->address ?? '',
@@ -138,6 +148,9 @@ final class SaveDraftPurchaseOrder
             }
 
             $quantity = (string) $entry['quantity'];
+            if ($item->item_type === 'office_asset' && StockDecimal::parse($quantity) % 1000 !== 0) {
+                throw ValidationException::withMessages(['items' => ['Jumlah aset kantor harus unit utuh.']]);
+            }
             $unitPrice = (string) $entry['unit_price'];
             if (isset($entry['unit']) && $entry['unit'] !== $item->unit) {
                 throw ValidationException::withMessages(['items' => ['Satuan harus sesuai master barang. Pilih barang dengan satuan yang benar.']]);
@@ -214,6 +227,8 @@ final class SaveDraftPurchaseOrder
         if ($taxRows !== []) {
             $po->taxes()->createMany($taxRows);
         }
+
+        return $numberPrefix;
     }
 
     private function taxRow(int $rateId, string $orderDate, string $subtotal): array

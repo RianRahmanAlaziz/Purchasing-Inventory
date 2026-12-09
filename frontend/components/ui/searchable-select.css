@@ -1,0 +1,12 @@
+.searchable-select { position: relative; min-width: 0; }
+.searchable-select .searchable-select-input { width: 100%; padding-inline-end: 60px; text-overflow: ellipsis; }
+.searchable-select-input:focus { text-overflow: clip; }
+.searchable-select-arrow { position: absolute; inset-inline-end: 13px; top: 50%; transform: translateY(-50%) rotate(90deg); color: var(--muted); pointer-events: none; }
+.searchable-select-clear { position: absolute; inset-inline-end: 28px; top: 50%; display: grid; place-items: center; width: 27px; height: 27px; padding: 0; transform: translateY(-50%); border: 0; border-radius: 5px; background: transparent; color: var(--muted); }
+.searchable-select-clear:hover { background: #e5efff; color: var(--foreground); }
+.searchable-select-panel { position: fixed; inset: auto; z-index: 100; margin: 0; padding: 5px; overflow: auto; overscroll-behavior: contain; border: 1px solid #ccdaed; border-radius: 9px; background: #fff; color: var(--foreground); box-shadow: 0 10px 24px #234a7026; }
+.searchable-select-count { margin: 0; padding: 8px 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.searchable-select-option { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: 100%; min-height: 40px; padding: 10px; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); text-align: start; font: inherit; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; cursor: pointer; }
+.searchable-select-option:hover, .searchable-select-option[data-active="true"] { background: #eaf3ff; }
+.searchable-select-option[aria-selected="true"] { background: #edf4ff; font-weight: 600; }
+.searchable-select-input:disabled { cursor: not-allowed; }

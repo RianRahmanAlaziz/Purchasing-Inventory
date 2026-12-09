@@ -11,5 +11,5 @@ final class Company extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['name', 'address', 'phone', 'email', 'logo'];
+    protected $fillable = ['name', 'address', 'phone', 'email', 'logo', 'po_prefix'];
 }

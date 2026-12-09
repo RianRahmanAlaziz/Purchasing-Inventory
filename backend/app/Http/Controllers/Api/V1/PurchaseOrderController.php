@@ -35,10 +35,11 @@ final class PurchaseOrderController extends Controller
         $filter = $request->validate([
             'status' => ['sometimes', Rule::in(['draft', 'pending_approval', 'approved', 'sent', 'received_by_supplier', 'rejected', 'cancelled'])],
             'supplier_id' => ['sometimes', 'integer', Rule::exists('suppliers', 'id')],
+            'without_goods_receipts' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],
         ]);
         $query = PurchaseOrder::query()->visibleTo($request->user())
-            ->with(['items', 'taxes', 'approvals', 'order', 'employee:id,name', 'department:id,name', 'cancellation', 'legacyInvoiceDocument']);
+            ->with(['items', 'taxes', 'approvals.decider:id,name', 'order', 'employee:id,name', 'department:id,name', 'cancellation', 'legacyInvoiceDocument']);
         if ($approvalsOnly) {
             $query->where(fn ($orders) => $orders->has('approvals')->orHas('cancellations'));
         }
@@ -47,6 +48,9 @@ final class PurchaseOrderController extends Controller
         }
         if (isset($filter['supplier_id'])) {
             $query->where('supplier_id', $filter['supplier_id']);
+        }
+        if ($request->boolean('without_goods_receipts')) {
+            $query->withOutstandingReceipt();
         }
         $page = $query->orderByDesc('id')->paginate((int) ($filter['per_page'] ?? 15));
 
@@ -65,7 +69,7 @@ final class PurchaseOrderController extends Controller
     public function show(Request $request, string $purchaseOrder): JsonResponse
     {
         $po = PurchaseOrder::query()->visibleTo($request->user())
-            ->with(['items', 'taxes', 'approvals', 'order', 'events', 'cancellation', 'supplier:id,address', 'legacyInvoiceDocument'])->find($purchaseOrder);
+            ->with(['items', 'taxes', 'approvals.decider:id,name', 'order', 'events', 'cancellation', 'supplier:id,address', 'legacyInvoiceDocument'])->find($purchaseOrder);
         abort_if($po === null, 404, 'PO tidak ditemukan.');
 
         return $this->respond($request, $po);
@@ -159,7 +163,7 @@ final class PurchaseOrderController extends Controller
 
     private function respond(Request $request, PurchaseOrder $po, string $message = 'PO berhasil diproses.', int $status = 200): JsonResponse
     {
-        $po->loadMissing(['employee:id,name', 'department:id,name', 'cancellation', 'legacyInvoiceDocument']);
+        $po->loadMissing(['approvals.decider:id,name', 'employee:id,name', 'department:id,name', 'cancellation', 'legacyInvoiceDocument']);
 
         return ApiResponse::success(
             data: (new PurchaseOrderResource($po))->toArray($request),

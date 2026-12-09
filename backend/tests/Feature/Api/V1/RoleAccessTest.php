@@ -85,10 +85,10 @@ final class RoleAccessTest extends TestCase
         }
     }
 
-    public function test_only_super_admin_can_access_master_data_even_if_other_roles_have_permissions(): void
+    public function test_other_master_data_remains_super_admin_only_even_with_permissions(): void
     {
         $adminRole = Role::findByName('super_admin', 'web');
-        $masters = ['companies', 'suppliers', 'categories', 'tax-types', 'tax-rates', 'departments', 'employees'];
+        $masters = ['companies', 'suppliers', 'tax-types', 'tax-rates', 'departments', 'employees'];
         $permissions = collect([
             'companies.view', 'companies.manage', 'suppliers.view', 'suppliers.create',
             'categories.view', 'categories.manage', 'taxes.view', 'taxes.manage',
@@ -111,6 +111,8 @@ final class RoleAccessTest extends TestCase
                 $this->getJson('/api/v1/'.$path)->assertForbidden();
                 $this->postJson('/api/v1/'.$path, [])->assertForbidden();
             }
+            $this->getJson('/api/v1/categories')->assertOk();
+            $this->postJson('/api/v1/categories', [])->assertUnprocessable();
             if ($role !== 'staff_hr') {
                 $this->postJson('/api/v1/items', [])->assertForbidden();
                 $this->getJson('/api/v1/items/category-options')->assertForbidden();
@@ -140,6 +142,65 @@ final class RoleAccessTest extends TestCase
         $this->patchJson("/api/v1/items/{$item}", ['name' => 'Nama Baru'])->assertForbidden();
         $this->deleteJson("/api/v1/items/{$item}")->assertForbidden();
         $this->postJson("/api/v1/items/{$item}/stock-adjustments", [])->assertForbidden();
+    }
+
+    public function test_staff_hr_ga_can_create_stock_item_with_items_create_but_cannot_edit_or_delete(): void
+    {
+        $role = Role::findOrCreate('staff_hr_ga', 'web');
+        $role->syncPermissions(['items.view', 'items.create', 'items.manage', 'inventory.view']);
+        $staff = User::factory()->create(['is_active' => true])->assignRole($role);
+        Sanctum::actingAs($staff, ['*']);
+
+        $category = Category::query()->create([
+            'code' => 'GA-CAT',
+            'name' => 'Kategori Stok GA',
+            'is_active' => true,
+        ]);
+
+        $this->getJson('/api/v1/items/category-options')->assertOk()
+            ->assertJsonFragment(['id' => $category->id, 'name' => $category->name]);
+        $this->getJson('/api/v1/categories')->assertForbidden();
+
+        $payload = [
+            'category_id' => $category->id,
+            'sku' => 'GA-NEW-001',
+            'name' => 'Barang GA Baru',
+            'unit' => 'pcs',
+        ];
+        $itemId = $this->postJson('/api/v1/items', $payload)->assertCreated()
+            ->assertJsonPath('data.stock_quantity', '0.000')
+            ->json('data.id');
+
+        $this->assertDatabaseHas('items', ['id' => $itemId, 'sku' => 'GA-NEW-001']);
+        $this->patchJson("/api/v1/items/{$itemId}", ['name' => 'Barang Diubah'])
+            ->assertForbidden();
+        $this->deleteJson("/api/v1/items/{$itemId}")->assertForbidden();
+        $this->postJson("/api/v1/items/{$itemId}/stock-adjustments", [])
+            ->assertForbidden();
+    }
+
+    public function test_staff_hr_ga_without_items_create_cannot_create_even_with_items_manage(): void
+    {
+        $role = Role::findOrCreate('staff_hr_ga', 'web');
+        $role->syncPermissions(['items.view', 'items.manage', 'inventory.view']);
+        $staff = User::factory()->create(['is_active' => true])->assignRole($role);
+        Sanctum::actingAs($staff, ['*']);
+
+        $category = Category::query()->create([
+            'code' => 'GA-NO-CREATE',
+            'name' => 'Kategori GA Tanpa Akses Buat',
+            'is_active' => true,
+        ]);
+        $this->getJson('/api/v1/items')->assertOk();
+        $this->getJson('/api/v1/items/category-options')->assertForbidden();
+        $this->postJson('/api/v1/items', [
+            'category_id' => $category->id,
+            'sku' => 'GA-NOT-ALLOWED',
+            'name' => 'Barang Tidak Diizinkan',
+            'unit' => 'pcs',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('items', ['sku' => 'GA-NOT-ALLOWED']);
     }
 
     public function test_user_without_role_or_employee_cannot_enter_api(): void
