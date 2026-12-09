@@ -8,6 +8,7 @@ use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
 use App\Domain\Item\Models\Item;
+use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Receiving\Actions\ConfirmGoodsReceipt;
 use App\Domain\Receiving\Models\GoodsReceipt;
 use App\Models\User;
@@ -46,6 +47,11 @@ final class MaintenanceAssetRegistrationTest extends TestCase
             'maintenance.assets.manage-all-companies',
             'maintenance.assets.candidates.view',
             'maintenance.assets.view-all-companies',
+            'maintenance.asset-items.classify',
+            'grn.create',
+            'inventory.adjust',
+            'items.manage',
+            'companies.manage',
         ]);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -638,6 +644,146 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         $this->getJson(self::CANDIDATES)->assertUnauthorized();
         $this->signIn('hr', ['maintenance.assets.candidates.view']);
         $this->getJson(self::CANDIDATES)->assertForbidden();
+    }
+
+    private function legacyAsset(array $r, User $actor, bool $active = true): MaintenanceAsset
+    {
+        // Simulate a pre-link record; no new legacy registration API is exposed.
+        $asset = new MaintenanceAsset();
+        $asset->company_id = $r['company_id'];
+        $asset->item_id = $r['item_id'];
+        $asset->source_goods_receipt_item_id = $r['grn_item_id'];
+        $asset->receipt_unit_ordinal = 1;
+        $asset->sequence_number = 1;
+        $asset->asset_code = 'LEGACY-'.Str::upper(Str::random(16));
+        $asset->asset_name = 'Aset Maintenance lama';
+        $asset->asset_type = 'office_equipment';
+        $asset->registration_source = 'confirmed_grn';
+        $asset->registered_by = $actor->id;
+        $asset->registered_at = now();
+        $asset->is_active = $active;
+        $asset->save();
+
+        return $asset;
+    }
+
+    private function correctReceipt(array $r, string $received, string $damaged = '0.000'): \Illuminate\Testing\TestResponse
+    {
+        $line = DB::table('goods_receipt_items')->where('id', $r['grn_item_id'])->first();
+
+        return $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/goods-receipts/'.$line->goods_receipt_id.'/corrections', [
+                'reason' => 'Koreksi hasil pemeriksaan fisik aset',
+                'items' => [[
+                    'goods_receipt_item_id' => $r['grn_item_id'],
+                    'qty_received' => $received,
+                    'qty_damaged' => $damaged,
+                    'expected_qty_received' => (string) $line->qty_received,
+                    'expected_qty_damaged' => (string) $line->qty_damaged,
+                ]],
+            ]);
+    }
+
+    public function test_linked_asset_grn_rejects_net_quantity_change_and_allows_same_net_correction(): void
+    {
+        $this->signIn('super_admin', [
+            'maintenance.assets.register-from-receipt', 'maintenance.assets.manage-all-companies',
+            'grn.create', 'inventory.adjust',
+        ]);
+        $r = $this->receipt();
+        $this->postJson(self::REGISTER, $this->payload($r['grn_item_id'], 1))->assertCreated();
+        $before = DB::table('maintenance_assets')->sole();
+        $movements = DB::table('stock_movements')->count();
+        $this->correctReceipt($r, '5.000')->assertUnprocessable();
+        $this->assertDatabaseCount('goods_receipt_corrections', 0);
+        $this->correctReceipt($r, '7.000', '1.000')->assertOk();
+        $this->assertDatabaseCount('goods_receipt_corrections', 1);
+        $this->assertEquals($before, DB::table('maintenance_assets')->sole());
+        $this->assertDatabaseCount('office_assets', 6);
+        $this->assertSame($movements, DB::table('stock_movements')->count());
+        $this->assertSame('6.000', Item::query()->findOrFail($r['item_id'])->stock_quantity);
+    }
+
+    public function test_legacy_asset_grn_rejects_net_change_even_for_consumable(): void
+    {
+        $actor = $this->signIn('super_admin', ['grn.create', 'inventory.adjust']);
+        $r = $this->receipt(itemType: 'consumable');
+        $asset = $this->legacyAsset($r, $actor, false);
+        $movements = DB::table('stock_movements')->count();
+        $this->correctReceipt($r, '5.000')->assertUnprocessable()
+            ->assertJsonValidationErrors('items.0.qty_received');
+        $this->correctReceipt($r, '6.500', '0.500')->assertUnprocessable();
+        $this->assertDatabaseCount('goods_receipt_corrections', 0);
+        $this->assertDatabaseHas('maintenance_assets', ['id' => $asset->id, 'is_active' => false]);
+        $this->assertSame($movements, DB::table('stock_movements')->count());
+        $this->assertSame('6.000', Item::query()->findOrFail($r['item_id'])->stock_quantity);
+        $this->correctReceipt($r, '7.000', '1.000')->assertOk();
+        $this->assertSame($movements, DB::table('stock_movements')->count());
+    }
+
+    public function test_linked_asset_cannot_lose_maintenance_eligibility(): void
+    {
+        $this->signIn('super_admin', [
+            'maintenance.assets.register-from-receipt', 'maintenance.assets.manage-all-companies',
+            'maintenance.asset-items.classify',
+        ]);
+        $r = $this->receipt();
+        $this->postJson(self::REGISTER, $this->payload($r['grn_item_id'], 1))->assertCreated();
+        $url = '/api/v1/maintenance/item-classifications/'.$r['item_id'];
+        $this->patchJson($url, ['is_asset_trackable' => false, 'reason' => 'Nonaktifkan eligibility untuk pengujian'])
+            ->assertUnprocessable()->assertJsonValidationErrors('is_asset_trackable');
+        $this->assertTrue(Item::query()->findOrFail($r['item_id'])->is_asset_trackable);
+        $this->assertDatabaseCount('maintenance_item_classification_events', 0);
+        $this->patchJson($url, ['is_asset_trackable' => true, 'reason' => 'Pengulangan nilai yang sama'])
+            ->assertOk();
+        $this->assertDatabaseCount('maintenance_item_classification_events', 0);
+    }
+
+    public function test_legacy_maintenance_reference_blocks_item_type_conversion(): void
+    {
+        $actor = $this->signIn('super_admin', ['items.manage']);
+        $r = $this->receipt(itemType: 'consumable');
+        $this->legacyAsset($r, $actor, false);
+        $before = DB::table('stock_movements')->count();
+        $this->patchJson('/api/v1/items/'.$r['item_id'], ['item_type' => 'office_asset'])
+            ->assertUnprocessable()->assertJsonValidationErrors('item_type');
+        $this->assertDatabaseHas('items', ['id' => $r['item_id'], 'item_type' => 'consumable']);
+        $this->assertDatabaseCount('office_assets', 0);
+        $this->assertSame($before, DB::table('stock_movements')->count());
+    }
+
+    public function test_owner_company_with_only_maintenance_asset_cannot_be_deleted(): void
+    {
+        $actor = $this->signIn('super_admin', ['companies.manage']);
+        $owner = Company::query()->create(['name' => 'PT OWNER '.Str::upper(Str::random(12))]);
+        $asset = new MaintenanceAsset();
+        $asset->company_id = $owner->id;
+        $asset->sequence_number = 1;
+        $asset->asset_code = 'OWNER-'.Str::upper(Str::random(12));
+        $asset->asset_name = 'Gedung lama';
+        $asset->asset_type = 'building';
+        $asset->registration_source = 'legacy_manual';
+        $asset->registered_by = $actor->id;
+        $asset->registered_at = now();
+        $asset->is_active = false;
+        $asset->save();
+
+        $this->deleteJson('/api/v1/companies/'.$owner->id)->assertStatus(409);
+        $this->assertNotNull(Company::query()->find($owner->id));
+        $this->assertDatabaseHas('maintenance_assets', ['id' => $asset->id, 'company_id' => $owner->id]);
+    }
+
+    public function test_unlinked_legacy_grn_blocks_candidates_and_new_registration(): void
+    {
+        $actor = $this->signIn();
+        $r = $this->receipt();
+        $this->legacyAsset($r, $actor);
+        $this->getJson(self::CANDIDATES.'?company_id='.$r['company_id'])
+            ->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson(self::REGISTER, $this->payload($r['grn_item_id'], 1))->assertStatus(409);
+        $this->assertDatabaseCount('maintenance_assets', 1);
+        $this->assertDatabaseCount('maintenance_asset_registrations', 0);
+        $this->assertDatabaseCount('office_assets', 6);
     }
 
     public function test_cannot_set_company_or_asset_code_from_request(): void

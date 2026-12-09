@@ -66,6 +66,15 @@ final class UpdateItemAssetClassification
                 return $item;
             }
 
+            // Tidak menghilangkan eligibility ketika identitas GA sudah terdaftar,
+            // termasuk profil nonaktif atau legacy yang masih mempunyai item_id.
+            if (! $isAssetTrackable && DB::table('maintenance_assets')
+                ->where('item_id', $item->id)->lockForUpdate()->first(['id']) !== null) {
+                throw ValidationException::withMessages([
+                    'is_asset_trackable' => ['Barang sudah memiliki profil aset Maintenance. Penonaktifan memerlukan proses terpisah.'],
+                ]);
+            }
+
             $item->is_asset_trackable = $isAssetTrackable;
             $item->save();
 

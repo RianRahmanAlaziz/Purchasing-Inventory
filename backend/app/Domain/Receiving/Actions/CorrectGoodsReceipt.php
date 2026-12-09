@@ -87,6 +87,14 @@ final class CorrectGoodsReceipt
                     if ($item->item_type === 'office_asset' && ($difference !== 0 || $received % 1000 !== 0 || $damaged % 1000 !== 0)) {
                         throw ValidationException::withMessages(['items.'.$index.'.qty_received' => ['Jumlah aset layak pakai tidak dapat diubah melalui koreksi GRN karena setiap unit memiliki kode dan riwayat. Gunakan proses aset terpisah; perubahan jumlah diterima/rusak hanya diizinkan bila jumlah layak pakai tetap dan unit utuh.']]);
                     }
+                    // Legacy Maintenance profiles can refer to a GRN whose item is
+                    // still consumable. Preserve their original physical unit quota.
+                    // PO, GRN line and Item are locked before this current read.
+                    if (($difference !== 0 || $received % 1000 !== 0 || $damaged % 1000 !== 0)
+                        && DB::table('maintenance_assets')->where('source_goods_receipt_item_id', $line->id)
+                            ->lockForUpdate()->first(['id']) !== null) {
+                        throw ValidationException::withMessages(['items.'.$index.'.qty_received' => ['Penerimaan memiliki aset Maintenance terdaftar. Jumlah unit layak pakai tidak boleh berubah; rekonsiliasi aset harus dilakukan terpisah.']]);
+                    }
                     $total = $progress->get($line->purchase_order_item_id);
                     if (StockDecimal::parse($total['usable_received_quantity']) + $difference > StockDecimal::parse($total['ordered_quantity'])) {
                         throw ValidationException::withMessages(['items.'.$index.'.qty_received' => ['Jumlah layak pakai setelah koreksi melebihi pesanan PO.']]);

@@ -113,7 +113,8 @@ final class Item extends Model
             . ' OR EXISTS (SELECT 1 FROM purchase_order_items WHERE purchase_order_items.item_id = items.id)'
             . ' OR EXISTS (SELECT 1 FROM distribution_items WHERE distribution_items.item_id = items.id)'
             . ' OR EXISTS (SELECT 1 FROM inventory_transfer_items WHERE inventory_transfer_items.item_id = items.id)'
-            . ' OR EXISTS (SELECT 1 FROM office_assets WHERE office_assets.item_id = items.id))';
+            . ' OR EXISTS (SELECT 1 FROM office_assets WHERE office_assets.item_id = items.id)'
+            . ' OR EXISTS (SELECT 1 FROM maintenance_assets WHERE maintenance_assets.item_id = items.id))';
     }
 
     public function unitIsLocked(): bool

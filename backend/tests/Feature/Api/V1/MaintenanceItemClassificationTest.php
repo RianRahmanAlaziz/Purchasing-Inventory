@@ -6,6 +6,8 @@ namespace Tests\Feature\Api\V1;
 
 use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use App\Domain\Category\Models\Category;
+use App\Domain\Company\Models\Company;
+use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Item\Models\Item;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -115,6 +117,47 @@ final class MaintenanceItemClassificationTest extends TestCase
         $this->assertFalse($item->fresh()->is_asset_trackable);
         $this->assertDatabaseCount('maintenance_item_classification_events', 0);
         $this->assertSame('consumable', $item->fresh()->item_type);
+    }
+
+    public function test_classified_item_without_units_requires_flag_disabled_before_type_change(): void
+    {
+        $this->signIn('super_admin', true, ['items.manage']);
+        $item = $this->createItem();
+        $this->patchJson(self::ENDPOINT.$item->id, $this->payload())->assertOk();
+        $url = '/api/v1/items/'.$item->id;
+        $this->patchJson($url, ['item_type' => 'consumable'])
+            ->assertUnprocessable()->assertJsonValidationErrors('item_type');
+        $this->assertSame('office_asset', $item->fresh()->item_type);
+        $this->patchJson(self::ENDPOINT.$item->id, $this->payload(false))->assertOk();
+        $this->patchJson($url, ['item_type' => 'consumable'])->assertOk();
+        $this->assertSame('consumable', $item->fresh()->item_type);
+        $this->assertFalse($item->fresh()->is_asset_trackable);
+        $this->assertDatabaseCount('maintenance_item_classification_events', 2);
+        $this->assertDatabaseCount('office_assets', 0);
+    }
+
+    public function test_legacy_item_reference_locks_unit_and_prevents_deletion_without_stock(): void
+    {
+        $actor = $this->signIn('super_admin', true, ['items.manage']);
+        $item = $this->createItem();
+        $owner = Company::query()->create(['name' => 'PT Legacy Maintenance Test']);
+        $asset = new MaintenanceAsset();
+        $asset->company_id = $owner->id;
+        $asset->item_id = $item->id;
+        $asset->sequence_number = 1;
+        $asset->asset_code = 'LEGACY-UNIT-TEST';
+        $asset->asset_name = 'Aset lama';
+        $asset->asset_type = 'office_equipment';
+        $asset->registration_source = 'legacy_manual';
+        $asset->registered_by = $actor->id;
+        $asset->registered_at = now();
+        $asset->save();
+
+        $url = '/api/v1/items/'.$item->id;
+        $this->assertTrue($item->fresh()->unitIsLocked());
+        $this->patchJson($url, ['unit' => 'box'])->assertUnprocessable()->assertJsonValidationErrors('unit');
+        $this->deleteJson($url)->assertStatus(409);
+        $this->assertDatabaseHas('items', ['id' => $item->id, 'unit' => 'pcs']);
     }
 
     public function test_item_defaults_to_non_asset(): void

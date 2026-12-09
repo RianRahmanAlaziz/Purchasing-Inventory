@@ -30,6 +30,7 @@ final class DeleteItem
                     'stock_movements',
                     'inventory_transfer_items',
                     'office_assets',
+                    'maintenance_assets',
                 ] as $table) {
                     if (DB::table($table)->where('item_id', $locked->getKey())->exists()) {
                         return false;
