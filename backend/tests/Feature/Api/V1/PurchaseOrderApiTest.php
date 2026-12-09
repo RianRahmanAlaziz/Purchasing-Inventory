@@ -19,6 +19,7 @@ use App\Domain\Tax\Models\TaxType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -668,6 +669,7 @@ final class PurchaseOrderApiTest extends TestCase
     public function test_hr_rejection_requires_reason_and_blocks_order(): void
     {
         config(['mail.default' => 'array', 'queue.default' => 'sync', 'purchasing.frontend_url' => 'https://inventory.example.test']);
+        Queue::fake([SendQueuedNotifications::class]);
         $maker = $this->actor(['po.view', 'po.submit']);
         $hr = $this->actor(['po.view', 'po.reject.hr'], 'hr');
         $gm = $this->actor(['po.view', 'po.approve.gm'], 'general_manager');
@@ -681,10 +683,73 @@ final class PurchaseOrderApiTest extends TestCase
         $this->assertSame('Tidak sesuai', $maker->notifications()->sole()->data['reason']);
         $this->assertSame(0, $gm->notifications()->count());
         $messages = Mail::mailer('array')->getSymfonyTransport()->messages();
+        $this->assertCount(0, $messages);
+        $jobs = Queue::pushed(SendQueuedNotifications::class, fn ($job): bool => $job->notifiables->first()->is($maker));
+        $this->assertCount(1, $jobs);
+        $this->assertSame('database', $jobs->sole()->connection);
+        $jobs->sole()->handle(app(ChannelManager::class));
         $mail = $messages->last()->getOriginalMessage();
         $this->assertSame($maker->email, $mail->getTo()[0]->getAddress());
         $this->assertSame('PO ditolak · '.$po->po_number, $mail->getSubject());
         $this->assertStringContainsString('https://inventory.example.test/login?next=%2Fpurchase-orders%3Fpo%3D'.$po->id, $mail->getHtmlBody());
+    }
+
+    public function test_approval_queues_persistent_email_without_waiting_for_mail_when_the_default_queue_is_sync(): void
+    {
+        config(['mail.default' => 'array', 'queue.default' => 'sync']);
+        $maker = $this->actor(['po.view', 'po.submit'], 'staff_hr');
+        $hr = $this->actor(['po.view', 'po.approve.hr'], 'hr');
+        $po = $this->draft($maker);
+        $jobsBefore = DB::table('jobs')->count();
+
+        $this->submitAs($maker, $po);
+        $this->approveAs($hr, $po, 'hr');
+
+        $this->assertSame('sync', config('queue.default'));
+        $this->assertSame('approved', $po->fresh()->status);
+        $this->assertSame('PO menunggu persetujuan HR', $hr->notifications()->sole()->data['title']);
+        $this->assertSame('PO disetujui', $maker->notifications()->sole()->data['title']);
+        $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+        $this->assertSame($jobsBefore + 2, DB::table('jobs')->count());
+        $payload = json_decode(DB::table('jobs')->orderByDesc('id')->value('payload'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(SendQueuedNotifications::class, $payload['data']['commandName']);
+
+        $this->approveAs($hr, $po, 'hr');
+        $this->assertSame($jobsBefore + 2, DB::table('jobs')->count());
+        $this->assertSame(1, $maker->notifications()->count());
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_approval_list_loads_reviewer_names_in_a_batch_instead_of_one_query_per_po(): void
+    {
+        Queue::fake([SendQueuedNotifications::class]);
+        $maker = $this->actor(['po.view', 'po.submit'], 'staff_hr');
+        $hr = $this->actor(['po.view', 'po.approve.hr'], 'hr');
+        for ($index = 0; $index < 4; $index++) {
+            $po = $this->draft($maker);
+            $this->submitAs($maker, $po);
+            $this->approveAs($hr, $po, 'hr');
+        }
+        $this->signIn($hr);
+        $reviewerQueries = [];
+        DB::enableQueryLog();
+        try {
+            foreach ([1, 4] as $count) {
+                DB::flushQueryLog();
+                $this->getJson('/api/v1/purchase-orders/approvals?per_page='.$count)
+                    ->assertOk()->assertJsonCount($count, 'data')
+                    ->assertJsonPath('data.0.approvals.0.decided_by_name', $hr->name);
+                $reviewerQueries[] = collect(DB::getQueryLog())->filter(
+                    static fn (array $query): bool => preg_match('/\\bfrom\\s+[`"]?users[`"]?\\b/i', $query['query']) === 1
+                )->count();
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertGreaterThan(0, $reviewerQueries[0]);
+        $this->assertSame($reviewerQueries[0], $reviewerQueries[1]);
     }
 
     public function test_order_is_confirmed_when_supplier_confirms_and_stock_remains_unchanged(): void

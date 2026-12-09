@@ -11,7 +11,7 @@ final class CompanyResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        return ['id' => $this->id, 'name' => $this->name, 'address' => $this->address ?? '',
+        return ['id' => $this->id, 'name' => $this->name, 'po_prefix' => $this->po_prefix, 'address' => $this->address ?? '',
             'phone' => $this->phone ?? '', 'email' => $this->email ?? '', 'logo' => $this->logo ?? ''];
     }
 }

@@ -5,6 +5,7 @@ import { api, apiList } from "@/lib/api";
 import { useSession } from "@/features/auth/Session";
 import { isSuperAdmin } from "@/features/dashboard/constants/navigation";
 import type { Company } from "../types";
+import { companyPayload, normalizeCompany } from "../utils/mutations";
 
 type CompaniesContextValue = {
   companies: Company[]; activeId: string; ready: boolean; busy: boolean; error: string; legacyCount: number;
@@ -21,12 +22,12 @@ function browserProfiles(): { companies: Company[]; activeId: string } {
   const saved = JSON.parse(raw);
   if (!Array.isArray(saved.companies) || !saved.companies.every((company: Company) =>
     company && [company.id, company.name, company.address, company.phone, company.email, company.logo]
-      .every(value => typeof value === "string") && company.name.trim())) {
+      .every(value => typeof value === "string") && company.name.trim()
+      && (company.po_prefix == null || typeof company.po_prefix === "string"))) {
     throw new Error("Profil lama tidak dapat dibaca. Data browser tetap disimpan.");
   }
   return saved;
 }
-function normalize(company: Company): Company { return { ...company, id: String(company.id) }; }
 function nameKey(name: string) { return name.trim().replace(/\s+/g, " ").toLocaleLowerCase("id-ID"); }
 
 export function CompaniesProvider({ children }: { children: React.ReactNode }) {
@@ -46,7 +47,7 @@ export function CompaniesProvider({ children }: { children: React.ReactNode }) {
     const controller = new AbortController();
     apiList<Company>(listPath, controller.signal).then(rows => {
       if (controller.signal.aborted) return;
-      const loaded = rows.map(normalize);
+      const loaded = rows.map(normalizeCompany);
       setCompanies(loaded);
       const preferred = String(user.default_company_id ?? "");
       setActiveId(loaded.some(company => company.id === preferred) ? preferred : loaded[0]?.id ?? "");
@@ -60,7 +61,7 @@ export function CompaniesProvider({ children }: { children: React.ReactNode }) {
   }, [canRead, canManage, listPath, user.id, user.default_company_id]);
   async function refresh() {
     try {
-      const rows = (await apiList<Company>(listPath)).map(normalize);
+      const rows = (await apiList<Company>(listPath)).map(normalizeCompany);
       setCompanies(rows); setActiveId(current => rows.some(company => company.id === current) ? current : rows[0]?.id ?? "");
       setReady(true); setError("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Profil PT gagal dimuat."); }
@@ -69,9 +70,10 @@ export function CompaniesProvider({ children }: { children: React.ReactNode }) {
     if (!canManage || busy) return false;
     setBusy(true); setError("");
     try {
-      const { id, ...body } = company;
+      const { id } = company;
+      const body = companyPayload(company);
       const existing = /^[1-9][0-9]*$/.test(id);
-      const saved = normalize((await api<Company>(existing ? "companies/" + id : "companies", { method: existing ? "PATCH" : "POST", body })).data);
+      const saved = normalizeCompany((await api<Company>(existing ? "companies/" + id : "companies", { method: existing ? "PATCH" : "POST", body })).data);
       setCompanies(current => current.some(entry => entry.id === saved.id)
         ? current.map(entry => entry.id === saved.id ? saved : entry) : [...current, saved]);
       setActiveId(current => current || saved.id);
@@ -102,13 +104,12 @@ export function CompaniesProvider({ children }: { children: React.ReactNode }) {
     setBusy(true); setError("");
     try {
       const legacy = browserProfiles();
-      const loaded = (await apiList<Company>("companies")).map(normalize);
+      const loaded = (await apiList<Company>("companies")).map(normalizeCompany);
       let preferred = "";
       for (const old of legacy.companies) {
         let saved = loaded.find(company => nameKey(company.name) === nameKey(old.name));
         if (!saved) {
-          const { name, address, phone, email, logo } = old;
-          saved = normalize((await api<Company>("companies", { method: "POST", body: { name, address, phone, email, logo } })).data);
+          saved = normalizeCompany((await api<Company>("companies", { method: "POST", body: companyPayload(old) })).data);
           loaded.push(saved);
         }
         if (old.id === legacy.activeId) preferred = saved.id;

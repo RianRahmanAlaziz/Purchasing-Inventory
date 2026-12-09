@@ -29,7 +29,9 @@ final class PurchaseOrderNotification extends Notification implements ShouldQueu
         public readonly ?string $pendingRole = null,
         public readonly ?string $reason = null,
         public readonly ?int $cancellationId = null,
-    ) {}
+    ) {
+        $this->onConnection('database');
+    }
 
     public function via(User $notifiable): array
     {

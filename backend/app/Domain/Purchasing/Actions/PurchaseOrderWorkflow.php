@@ -367,6 +367,6 @@ final class PurchaseOrderWorkflow
 
     private function load(PurchaseOrder $po): PurchaseOrder
     {
-        return $po->refresh()->load(['items', 'taxes', 'approvals', 'order', 'events', 'cancellation']);
+        return $po->refresh()->load(['items', 'taxes', 'approvals.decider:id,name', 'order', 'events', 'cancellation']);
     }
 }

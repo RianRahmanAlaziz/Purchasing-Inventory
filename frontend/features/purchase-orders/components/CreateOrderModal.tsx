@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { useCompanies } from "@/features/companies/hooks/useCompanies";
 import { useSession } from "@/features/auth/Session";
+import { canAccessModule } from "@/features/dashboard/constants/navigation";
+import { CompanyPoNumberHint } from "@/features/companies/components/CompanyPoNumberHint";
 import { canCreateStockItem } from "@/features/items/utils/access";
 import { useApiData } from "@/features/modules/hooks/useApiData";
 import { records, type Row } from "@/features/modules/api-types";
@@ -174,6 +176,8 @@ function OrderForm({ row, onClose, onSaved }: Props) {
           {company.logo && <img src={company.logo} alt={"Logo " + company.name}/>}
           <div><strong>{company.name}</strong><small>{company.address || "Alamat belum diisi"}</small></div>
         </div>}
+        {company && <CompanyPoNumberHint prefix={companies.find(entry => entry.id === companyId)?.po_prefix}
+          canConfigure={canAccessModule(user, "companies") && user.permissions.includes("companies.manage")} onConfigure={closeWithInput}/>}
         <div className="form-row">
           <PoAutocomplete label="Supplier" kind="suppliers" value={supplierName} disabled={busy}
             onChange={name => changeInput({ supplierName: name, supplierId: "" })}

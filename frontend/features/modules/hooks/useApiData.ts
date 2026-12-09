@@ -29,5 +29,9 @@ export function useApiData<T>(path: string | null, revision = 0, list = false) {
 
   const current = result?.path === path ? result : null;
   const loading = !!path && current?.revision !== revision;
-  return { data: current?.data ?? null, error: loading ? "" : current?.error ?? "", status: current?.status, lastPage: current?.lastPage, loading };
+  function updateData(update: (data: T) => T) {
+    setResult(previous => previous?.path === path && previous.revision === revision && previous.data !== null
+      ? { ...previous, data: update(previous.data) } : previous);
+  }
+  return { data: current?.data ?? null, error: loading ? "" : current?.error ?? "", status: current?.status, lastPage: current?.lastPage, loading, updateData };
 }

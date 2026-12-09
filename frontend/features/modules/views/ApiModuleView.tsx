@@ -210,7 +210,7 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
 }
 
 function OperationDialog({ row, config, operation, close, done, companyId: initialCompanyId }: {
-  row: Row; config: ApiModule; operation: Operation; close: () => void; done: () => void;
+  row: Row; config: ApiModule; operation: Operation; close: () => void; done: (updated?: Row) => void;
   companyId: string;
 }) {
   const [reason, setReason] = useState("");
@@ -237,11 +237,11 @@ function OperationDialog({ row, config, operation, close, done, companyId: initi
         : operation.assetAction ? { holder_name: holderName.trim(), condition, reason: reason.trim(), operation_key: idempotencyKey,
           ...(operation.assetAction === "condition" ? { serial_number: serialNumber.trim() || null } : {}) }
         : operation.reason ? { reason: reason.trim() } : undefined;
-      await api(path, {
+      const { data: updated } = await api<Row>(path, {
         method: operation.method ?? "POST", body,
         headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
       });
-      done();
+      done(updated);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Aksi gagal diproses.");
       setBusy(false);
@@ -317,7 +317,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const [importError, setImportError] = useState("");
   const basePath = (config.listEndpoint ?? config.endpoint) + (assetItemId ? "?item_id=" + assetItemId : "");
   const listPath = companyScoped ? inventoryListPath(basePath, companyId, itemType) : basePath;
-  const { data, loading, error } = useApiData<Row[]>(listPath, revision, true);
+  const { data, loading, error, updateData } = useApiData<Row[]>(listPath, revision, true);
   const rows = data ?? [];
   const actionable = slug === "approvals" ? rows.filter(row => permittedOperations(config, row, user).length > 0) : [];
   const scopedRows = slug === "approvals" && approvalScope === "mine" ? actionable : rows;
@@ -382,6 +382,16 @@ export function ApiModuleView({ slug }: { slug: string }) {
       : slug === "distributions" ? "Distribusi selesai dan stok PT asal diperbarui." : "Perubahan berhasil disimpan.");
     closeSelection();
     refresh();
+  }
+
+  function operationSaved(updated?: Row) {
+    if (slug !== "approvals" || !updated || selection?.mode !== "operation" || updated.id !== selection.row.id) {
+      saved();
+      return;
+    }
+    updateData(current => current.map(row => row.id === updated.id ? updated : row));
+    setNotice("Keputusan PO berhasil disimpan.");
+    closeSelection();
   }
 
   async function act(operation: Operation, row: Row) {
@@ -511,7 +521,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
       act={(operation, row) => void act(operation, row)}
       preview={row => setSelection({ mode: "preview", row })}/>}
     {selection?.mode === "operation" && <OperationDialog row={selection.row} config={config} operation={selection.operation} companyId={companyId}
-      close={() => setSelection({ mode: "detail", row: selection.row })} done={saved}/>}
+      close={() => setSelection({ mode: "detail", row: selection.row })} done={operationSaved}/>}
     {selection?.mode === "preview" && (slug === "distributions"
       ? <DistributionLetter row={selection.row} close={() => setSelection({ mode: "detail", row: selection.row })}/>
       : <ApiPurchaseOrderPreview row={selection.row} close={() => setSelection({ mode: "detail", row: selection.row })}/>)}

@@ -20,6 +20,10 @@ final class SaveCompanyRequest extends FormRequest
         if (is_string($this->input('name'))) {
             $this->merge(['name' => Str::squish($this->input('name'))]);
         }
+        if (is_string($this->input('po_prefix'))) {
+            $prefix = Str::upper(trim($this->input('po_prefix')));
+            $this->merge(['po_prefix' => $prefix === '' ? null : $prefix]);
+        }
     }
 
     public function rules(): array
@@ -27,6 +31,8 @@ final class SaveCompanyRequest extends FormRequest
         return [
             'name' => [$this->isMethod('POST') ? 'required' : 'sometimes', 'string', 'max:120',
                 Rule::unique('companies')->ignore($this->route('company'))],
+            'po_prefix' => ['sometimes', 'nullable', 'string', 'max:8', 'regex:/^[A-Z][A-Z0-9]{1,7}$/D',
+                Rule::unique('companies', 'po_prefix')->ignore($this->route('company'))],
             'address' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:40'],
             'email' => ['sometimes', 'nullable', 'email', 'max:120'],
@@ -45,6 +51,15 @@ final class SaveCompanyRequest extends FormRequest
                     $fail('Logo tidak valid atau melebihi 1 MB.');
                 }
             }],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'po_prefix.regex' => 'Kode PO harus 2–8 huruf atau angka dan diawali huruf.',
+            'po_prefix.max' => 'Kode PO maksimal 8 karakter.',
+            'po_prefix.unique' => 'Kode PO sudah digunakan PT lain, termasuk PT yang sudah dihapus.',
         ];
     }
 }
