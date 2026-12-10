@@ -290,4 +290,61 @@ final class MaintenanceComplianceApiTest extends TestCase
             'date' => self::DATE, 'timezone' => 'Asia/Jakarta', 'company_id' => $unit['company'],
         ]))->assertOk()->assertJsonPath('meta.overdue_policy', 'not_approved');
     }
+
+    public function test_report_calendar_queries_are_reused_across_batches_and_exact_total_preserved(): void
+    {
+        $actor = $this->signIn();
+        $first = $this->unit($actor);
+        $last = $first;
+        $this->holidays($actor);
+        for ($i = 1; $i < 120; $i++) {
+            $last = $this->unit($actor, true, [1, 2, 3, 4, 5, 6], true, $first['company']);
+        }
+        // Measure the service only (no setup, HTTP/auth or fixture SQL).
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $start = hrtime(true);
+        try {
+            $page = app(\App\Domain\Maintenance\Queries\ListVehicleCompliance::class)->paginate(
+                self::DATE, CarbonImmutable::now('UTC'), $first['company'], 'overdue', 20, 6
+            );
+            $elapsed = (hrtime(true) - $start) / 1_000_000;
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertSame(120, $page->total());
+        $this->assertCount(20, $page->items());
+        $this->assertSame($last['profile'], $page->items()[19]['vehicle_profile_id']);
+        foreach (['maintenance_operational_calendar_versions', 'maintenance_national_holiday_sets', 'maintenance_national_holidays'] as $table) {
+            $matches = array_filter($queries, static fn (array $q): bool => str_contains(strtolower($q['query']), 'from '.chr(96).$table.chr(96)));
+            $this->assertCount(1, $matches, 'Expected a single calendar evidence query for '.$table);
+        }
+        // A deterministic query budget, not a hardware-dependent latency SLA.
+        $this->assertLessThanOrEqual(650, count($queries));
+        fwrite(STDERR, sprintf("\nCompliance benchmark: 120 candidates, %d queries, %.2f ms total (%.2f ms SQL)\n",
+            count($queries), $elapsed, array_sum(array_column($queries, 'time'))));
+    }
+
+    public function test_report_cache_does_not_leak_across_companies_or_requests(): void
+    {
+        $actor = $this->signIn();
+        $working = $this->unit($actor);
+        $off = $this->unit($actor, true, [1, 2, 3]);
+        $this->holidays($actor);
+        $service = app(\App\Domain\Maintenance\Queries\ListVehicleCompliance::class);
+        $asOf = CarbonImmutable::now('UTC');
+        $first = $service->paginate(self::DATE, $asOf, $working['company'], null, 15, 1);
+        $second = $service->paginate(self::DATE, $asOf, $off['company'], null, 15, 1);
+        $this->assertSame('overdue', $first->items()[0]['obligation_status']);
+        $this->assertSame('not_required', $second->items()[0]['obligation_status']);
+        DB::table('maintenance_national_holidays')->insert([
+            'holiday_set_id' => DB::table('maintenance_national_holiday_sets')->where('year', 2026)->where('effective_from', '2026-12-02')->value('id'),
+            'holiday_date' => self::DATE, 'name' => 'Synthetic changed fixture.',
+        ]);
+        $third = $service->paginate(self::DATE, $asOf, $working['company'], null, 15, 1);
+        $this->assertSame('not_required', $third->items()[0]['obligation_status']);
+        $this->assertSame('national_holiday', $third->items()[0]['reason_code']);
+    }
 }

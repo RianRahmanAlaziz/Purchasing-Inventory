@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 final class ListVehicleCompliance
 {
-    public function __construct(private readonly ResolveDailyVehicleCompliance $resolve) {}
+    public function __construct(private readonly ResolveDailyVehicleCompliance $resolve, private readonly ResolveOperationalCalendarDay $calendarDay) {}
 
     public function paginate(string $date, CarbonImmutable $asOf, ?int $companyId, ?string $status, int $perPage, int $page): LengthAwarePaginator
     {
@@ -42,13 +42,15 @@ final class ListVehicleCompliance
                 });
             }
 
+            // Lifetime is this report transaction only, never shared across requests.
+            $calendarCache = new ComplianceReportCalendarCache($this->calendarDay, $date);
             $total = 0;
             $items = [];
             $offset = ($page - 1) * $perPage;
             // Evaluate before pagination, without accumulating every row in memory.
             // Exact total requires scanning candidates; benchmark at release gate F.
             foreach ($query->lazyById(100) as $profile) {
-                $row = $this->resolve->resolve($profile, $date, $asOf);
+                $row = $this->resolve->resolve($profile, $date, $asOf, reportCache: $calendarCache);
                 if (($companyId !== null && $row['obligation_company_id'] !== $companyId)
                     || ($status !== null && $row['obligation_status'] !== $status)) {
                     continue;

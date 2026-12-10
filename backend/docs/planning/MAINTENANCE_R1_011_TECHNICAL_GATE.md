@@ -58,3 +58,6 @@ Status seluruh keputusan: PENDING, tidak ada persetujuan GA yang diasumsikan. Gu
 | 6 | MGA-R0-006: D-02/D-03/D-04 | Makna maksimum 10.000 KM, servis alat berat dua bulan atau meter, jadwal cek dokumen vs expiry | Rumus dan contoh kasus yang disetujui sebelum fitur terkait |
 
 Preferensi D-01/D-10/D-11 tanggal 24 November 2026 tetap rancangan sementara; jangan mengubahnya menjadi APPROVED tanpa nama/jabatan penyetuju, tanggal, bukti dan task terdampak. Jika keputusan berbeda dari implementasi R1, catat CR dan lakukan regression sebelum menutup gate. Release gate SYNC-003, audit data production dan UAT tetap terbuka.
+
+## Reopened R1 technical gate — 10 December 2026
+A1–F2 implemented and user-reported full regression 789 passed / 7310 assertions (113.45s) on 53acc05. Operational Control core rules confirmed in project discussion; formal GA sign-off still absent. F3 adds request-local calendar memo, permission registration without grants and performance/security tests. Target 792 and benchmark pending. Prior 650-test gate did not cover these additions. See MAINTENANCE_R1_010F3_RELEASE_REVIEW.md. Master TODO remains unchecked until relevant gates are satisfied.

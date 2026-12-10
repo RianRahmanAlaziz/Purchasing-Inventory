@@ -1,6 +1,6 @@
 # MGA-R1-010F2 — Reminder/meter concurrency and rollback
 
-F1 user report 784 passed / 7225 assertions (139.12s), 9b977eb. Five test-only cases, target 789 pending runtime.
+F1 user report 784 passed / 7225 assertions (139.12s), 9b977eb. Five test-only cases passed in user report: 789 passed / 7310 assertions (113.45s) on 53acc05.
 
 | Scenario | Invariant |
 |---|---|

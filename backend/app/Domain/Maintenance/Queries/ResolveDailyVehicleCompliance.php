@@ -19,15 +19,19 @@ final class ResolveDailyVehicleCompliance
         private readonly EvaluateDailyVehicleCompliance $evaluate,
     ) {}
 
-    public function resolve(MaintenanceVehicleProfile $profile, string $date, CarbonImmutable $asOf, bool $currentRead = false): array
+    public function resolve(MaintenanceVehicleProfile $profile, string $date, CarbonImmutable $asOf, bool $currentRead = false, ?ComplianceReportCalendarCache $reportCache = null): array
     {
         $start = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Asia/Jakarta');
         $end = $start->addDay();
         $today = $asOf->setTimezone('Asia/Jakarta')->toDateString();
         $enrollment = $this->history->enrollment($profile, $date, $currentRead);
-        $calendar = $enrollment['calendar_id'] === null ? null
-            : ($currentRead ? MaintenanceOperationalCalendar::query()->sharedLock() : MaintenanceOperationalCalendar::query())->find($enrollment['calendar_id']);
-        $day = $this->calendarDay->resolveCalendar($calendar, $date, $currentRead);
+        if (! $currentRead && $reportCache !== null) {
+            [$calendar, $day] = $reportCache->resolve($enrollment['calendar_id'] === null ? null : (int) $enrollment['calendar_id'], $date);
+        } else {
+            $calendar = $enrollment['calendar_id'] === null ? null
+                : ($currentRead ? MaintenanceOperationalCalendar::query()->sharedLock() : MaintenanceOperationalCalendar::query())->find($enrollment['calendar_id']);
+            $day = $this->calendarDay->resolveCalendar($calendar, $date, $currentRead);
+        }
         $exemption = $enrollment['status'] === 'eligible' && $day['day_status'] === 'working_day'
             ? $this->exemptions->resolve($profile, $date, $asOf, $currentRead) : null;
 
