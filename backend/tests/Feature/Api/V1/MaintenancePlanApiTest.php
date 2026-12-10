@@ -16,6 +16,7 @@ use App\Domain\Maintenance\Models\MaintenanceServiceSubmission;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenancePlan;
@@ -167,6 +168,8 @@ final class MaintenancePlanApiTest extends TestCase
     private function signIn(?array $permissions = null): User
     {
         $actor = User::factory()->create(['is_active' => true]);
+        // An empty web role is required by EnsureActiveAccount; permissions remain explicit.
+        $actor->assignRole(Role::findOrCreate('plan_test_'.Str::lower(Str::random(12)), 'web'));
         $actor->givePermissionTo($permissions ?? self::PERMISSIONS);
         Sanctum::actingAs($actor, ['*']);
 
@@ -205,6 +208,12 @@ final class MaintenancePlanApiTest extends TestCase
         $profile = $this->profile();
         $this->getJson($this->url($profile))->assertUnauthorized();
         $this->postJson($this->url($profile), $this->payload())->assertUnauthorized();
+        $noRole = User::factory()->create(['is_active' => true]);
+        $noRole->givePermissionTo(self::PERMISSIONS);
+        Sanctum::actingAs($noRole, ['*']);
+        $this->getJson($this->url($profile))->assertForbidden()
+            ->assertJsonPath('message', 'Akun tidak memiliki akses.');
+        $this->postJson($this->url($profile), $this->payload())->assertForbidden();
         $this->signIn(['maintenance.plans.view']);
         $this->getJson($this->url($profile))->assertForbidden();
         $this->signIn(array_values(array_diff(self::PERMISSIONS, ['maintenance.vehicles.manage-all-companies'])));
