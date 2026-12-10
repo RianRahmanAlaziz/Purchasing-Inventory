@@ -1,6 +1,6 @@
 # MGA-R1-010B1 — Vehicle enrollment & PIC schema
 
-Baseline A2: 676 passed / 6315 assertions (107.20s), reported by user on 5156309. B1 target 684 tests (8 new), runtime pending.
+Baseline A2: 676 passed / 6315 assertions (107.20s), reported by user on 5156309. B1 full regression dilaporkan pengguna pada 7265f3e: 684 passed / 6386 assertions (102.98s).
 
 ## Schema
 - maintenance_operational_enrollments: profile FK, calendar FK, effective_from DATE local WIB, eligible bool, changed_by FK, reason, created_at; unique profile/effective_from.

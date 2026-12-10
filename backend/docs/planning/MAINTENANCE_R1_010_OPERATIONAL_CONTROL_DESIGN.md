@@ -153,3 +153,6 @@ A1 full regression 660 passed. A2 implements seven routes, permissions with exis
 
 ## Addendum B1
 A2 full regression 676 passed / 6315 assertions (107.20s), reported by user on 5156309. B split into B1 schema/model and B2 Action/API/lifecycle integration. B1 adds enrollment and PIC assignment history with restrictive FKs, unique profile/effective_from, nullable PIC for explicit unassignment, immutable-history intent (not yet enforced by Action). No existing data backfill, routes, grants or compliance calculation. See MAINTENANCE_R1_010B1_ENROLLMENT_PIC_SCHEMA.md. Target 684 pending runtime.
+
+## Addendum B2
+B1 passed 684/6386. B2 implements four nested history endpoints, existing vehicle permission/scope plus three action permissions, prospective append-only history, internal resolver and automatic new eligible profile initialization when owner calendar exists; no legacy backfill. Mode removal blocked for any true enrollment. Asset lifecycle API remains a future release gate. See MAINTENANCE_R1_010B2_ENROLLMENT_PIC_API.md. Target 698 pending runtime.

@@ -62,6 +62,24 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.meters.correct');
     }
 
+    public function viewOperational(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $user->is_active && $this->view($user, $profile)
+            && $user->can('maintenance.operational.view');
+    }
+
+    public function manageEnrollment(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $user->is_active && $this->update($user, $profile)
+            && $user->can('maintenance.operational.manage-enrollment');
+    }
+
+    public function managePic(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $user->is_active && $this->update($user, $profile)
+            && $user->can('maintenance.operational.manage-pic');
+    }
+
     public function delete(
         User $user,
         MaintenanceVehicleProfile $profile

@@ -74,6 +74,8 @@ final class SaveMaintenanceVehicleProfile
                 $profile->created_by = $actor->id;
                 $profile->save();
 
+                app(SaveVehicleOperationalHistory::class)->initializeEligibility($asset, $profile, $actor);
+
                 $this->writeAudit(
                     $profile,
                     $actor,
@@ -152,6 +154,15 @@ final class SaveMaintenanceVehicleProfile
                         $changes['meter_mode']
                     );
 
+                    // Preserve an enrolled odometer's ability to meet its obligation.
+                    if ($changes['meter_mode'] === MaintenanceVehicleProfile::METER_HOURMETER_HOURS
+                        && $profile->meter_mode !== $changes['meter_mode']
+                        && $profile->operationalEnrollments()->where('eligible', true)->lockForUpdate()->first(['id']) !== null) {
+                        throw new VehicleProfileConflict(
+                            'Mode odometer tidak dapat dihapus setelah mempunyai histori kewajiban.'
+                        );
+                    }
+
                     // Same parent lock order as meter writes. A current read
                     // prevents changing the mode after a concurrent first log.
                     if ($changes['meter_mode'] !== $profile->meter_mode
@@ -189,6 +200,11 @@ final class SaveMaintenanceVehicleProfile
 
                 $profile->updated_by = $actor->id;
                 $profile->save();
+
+                if (($before['meter_mode'] ?? null) === MaintenanceVehicleProfile::METER_HOURMETER_HOURS
+                    && $profile->usesOdometer()) {
+                    app(SaveVehicleOperationalHistory::class)->initializeEligibility($asset, $profile, $actor);
+                }
 
                 $this->writeAudit(
                     $profile,

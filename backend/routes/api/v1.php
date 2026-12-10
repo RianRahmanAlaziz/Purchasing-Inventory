@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\MaintenanceAssetRegistrationController;
 use App\Http\Controllers\Api\V1\MaintenanceItemClassificationController;
 use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
+use App\Http\Controllers\Api\V1\MaintenanceVehicleOperationalHistoryController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
 use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
@@ -155,6 +156,15 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('holidaySet')->name('national-holiday-sets.show');
         Route::post('/national-holiday-sets', [MaintenanceNationalHolidayController::class, 'store'])
             ->name('national-holiday-sets.store');
+
+        Route::get('/vehicle-profiles/{profile}/operational-enrollments', [MaintenanceVehicleOperationalHistoryController::class, 'enrollments'])
+            ->whereNumber('profile')->name('operational-enrollments.index');
+        Route::post('/vehicle-profiles/{profile}/operational-enrollments', [MaintenanceVehicleOperationalHistoryController::class, 'enroll'])
+            ->whereNumber('profile')->name('operational-enrollments.store');
+        Route::get('/vehicle-profiles/{profile}/pic-assignments', [MaintenanceVehicleOperationalHistoryController::class, 'assignments'])
+            ->whereNumber('profile')->name('pic-assignments.index');
+        Route::post('/vehicle-profiles/{profile}/pic-assignments', [MaintenanceVehicleOperationalHistoryController::class, 'assign'])
+            ->whereNumber('profile')->name('pic-assignments.store');
 
         Route::get('/operational-control', MaintenanceOperationalControlController::class)
             ->name('operational-control.index');
