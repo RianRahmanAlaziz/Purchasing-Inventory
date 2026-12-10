@@ -29,7 +29,7 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
 | SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Gate teknis teruji; release gate pending |
 | MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | Teruji lokal |
-| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | A1–C2 teruji lokal; D1 pure decision implemented, test pending; D2–F dan sign-off pending |
+| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | A1–D1 teruji lokal; D2 compliance API implemented, test pending; E–F dan sign-off pending |
 | MGA-R1-011 | R1 final, tests dan dokumentasi | Gate teknis teruji lokal; final sign-off BLOCKED |
 
 R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integrasi/UAT/release. Pertahankan ID dan gate Master TODO.
@@ -123,8 +123,12 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 Satu task/paket dependensi per iterasi. Review source, migration baru saja, positive/negative/401/403/409/422, audit/lock/idempotensi bila relevan, regression, update baseline dan commit. Perubahan kebutuhan melalui CR. Frontend dan integrasi eksternal ditunda.
 
 ## Next
-Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (laporan pengguna). R1-010A1 lulus 660/6134; A2 lulus 676/6315. B1 lulus 684/6386. B2 lulus 698/6527. C1 lulus 706/6593. C2 lulus 722/6761. D1 diimplementasikan; php artisan test --filter=EvaluateDailyVehicleComplianceTest lalu php artisan test serial. Target 745, runtime pending; lanjut D2 setelah lulus. Tidak ada migration baru. Independent publication concurrency tetap gate F. Paket berikutnya C exemption, D evaluasi ketepatan, E reminder, F integrasi/regression. R0-004/R0-005 serta D-01/D-10/D-11 dan sign-off formal masih terbuka; jangan memberikan grant atau menganggap per-PT scoping final. D-10/D-13 diperlukan sebelum R2-001; D-02/D-03/D-04 sebelum fitur terkait R2. Jangan lanjut implementasi R2, merge main atau deploy sebelum gate relevan terpenuhi.
+Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (laporan pengguna). R1-010A1 lulus 660/6134; A2 lulus 676/6315. B1 lulus 684/6386. B2 lulus 698/6527. C1 lulus 706/6593. C2 lulus 722/6761. D1 lulus 745/6849 (112.51s); D2 diimplementasikan, php artisan test --filter=MaintenanceComplianceApiTest lalu php artisan test serial. Target 759, runtime pending; lanjut E setelah lulus. Tidak ada migration baru. Independent publication concurrency tetap gate F. Paket berikutnya C exemption, D evaluasi ketepatan, E reminder, F integrasi/regression. R0-004/R0-005 serta D-01/D-10/D-11 dan sign-off formal masih terbuka; jangan memberikan grant atau menganggap per-PT scoping final. D-10/D-13 diperlukan sebelum R2-001; D-02/D-03/D-04 sebelum fitur terkait R2. Jangan lanjut implementasi R2, merge main atau deploy sebelum gate relevan terpenuhi.
 
 ## R1-010D1 — Pure compliance decision
 - C2 lulus 722/6761 (105.83s). D dibagi D1 pure evaluator dan D2 integrasi query/API. D1 menetapkan status dari bukti enrollment, kalender, exemption dan log odometer; WIB cutoff inklusif, original created_at, unknown untuk waktu tidak andal, coverage terpisah. Tidak ada migration, grant atau endpoint baru.
-- 23 unit cases baru, target 745, runtime pending. D2 wajib integrasi roster historis, kalender enrollment, filter-before-pagination, permission dan PIC; E/F serta sign-off tetap terbuka. Lihat MAINTENANCE_R1_010D1_COMPLIANCE_ENGINE.md.
+- 23 unit cases lulus; laporan pengguna 745 passed / 6849 assertions (112.51s) pada e704b42. D2 wajib integrasi roster historis, kalender enrollment, filter-before-pagination, permission dan PIC; E/F serta sign-off tetap terbuka. Lihat MAINTENANCE_R1_010D1_COMPLIANCE_ENGINE.md.
+
+## R1-010D2 — Compliance query/API
+- D1 lulus 745/6849. D2 menghubungkan evaluator dengan enrollment, kalender historis, holiday set, exemption, original timestamp meter, PIC historis/current. Read-only endpoint terpisah, scope global sementara, permission tambahan existing operational.view. Preview tidak diubah.
+- Filter sebelum pagination dengan scan kandidat per batch dan exact total; benchmark dan review N+1/consistency di gate F. 14 feature tests baru, target 759, runtime pending. E reminder belum ada; D-10/D-11, lifecycle, GA sign-off dan release tetap terbuka. Lihat MAINTENANCE_R1_010D2_COMPLIANCE_API.md.

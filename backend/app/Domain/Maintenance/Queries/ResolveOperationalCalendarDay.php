@@ -13,12 +13,18 @@ final class ResolveOperationalCalendarDay
 {
     public function resolve(int $companyId, string $date): array
     {
+        $calendar = MaintenanceOperationalCalendar::query()->where('company_id', $companyId)->first();
+
+        return $this->resolveCalendar($calendar, $date);
+    }
+
+    public function resolveCalendar(?MaintenanceOperationalCalendar $calendar, string $date): array
+    {
         $local = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Asia/Jakarta');
         if (! $local || $local->toDateString() !== $date) {
             throw new \InvalidArgumentException('Invalid local calendar date.');
         }
 
-        $calendar = MaintenanceOperationalCalendar::query()->where('company_id', $companyId)->first();
         $version = $calendar?->versions()->where('effective_from', '<=', $date)
             ->orderByDesc('effective_from')->first();
         $result = ['calendar_version_id' => $version?->id, 'holiday_set_id' => null, 'holiday_name' => null];

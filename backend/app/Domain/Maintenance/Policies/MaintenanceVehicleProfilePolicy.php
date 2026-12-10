@@ -45,6 +45,12 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.meters.view');
     }
 
+    public function viewCompliance(User $user): bool
+    {
+        return $this->viewMeterCoverage($user)
+            && $user->can('maintenance.operational.view');
+    }
+
     public function viewMeters(User $user, MaintenanceVehicleProfile $profile): bool
     {
         return $this->viewMeterCoverage($user) && $this->view($user, $profile);
