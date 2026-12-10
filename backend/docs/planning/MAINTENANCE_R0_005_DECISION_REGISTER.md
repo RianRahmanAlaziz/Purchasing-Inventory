@@ -82,3 +82,17 @@
 **Belum diputuskan:** role yang boleh melakukan registrasi aset dari GRN, prefix kode perusahaan dan reset counter, penanganan klasifikasi yang berubah sesudah registrasi. Semuanya tidak boleh diasumsikan sebagai keputusan GA.
 
 **Rujukan:** `MAINTENANCE_R0_R1_REKAP_DISKUSI_KEPUTUSAN_SEMENTARA_2026-11-24.md`, `MAINTENANCE_R0_010_ERD_R1_REVISI_DRAFT_v0.8.md`, `MAINTENANCE_R1_002_RBAC_MATRIX_DRAFT_v0.1.md`.
+
+## 7. Addendum preferensi desain R2-001 — 10 Desember 2026 (BUKAN persetujuan formal)
+The user explicitly confirmed the six choices presented in the interactive R2-001 review (labels below follow the actual user form, not the differently grouped A–F in the earlier draft):
+
+| Choice | Confirmed design preference |
+|---|---|
+| A | Mandatory approval by another authorized officer. |
+| B | Request may be closed without WO, with reason and audit. |
+| C | One non-cancelled WO per request; replacement after cancellation allowed. |
+| D | A different verifier closes WO. |
+| E | Internal or vendor work, with accountable internal PIC for vendor work. |
+| F | Ordinary cancellation only before in_progress. |
+
+No additional user notes. These six preferences are accepted design inputs for subsequent work, not formal GA sign-off. Other draft assumptions (including standalone WO authorization, requester feedback, rework, specific actor grants, company scope, import identity, cost thresholds and exceptional cancellation) remain proposals unless already confirmed elsewhere. D-10/D-11/D-13 formal status remains PENDING. No code, enum, migration, role grant or production changes. Proceed with D-02/D-03 preventive rule review before R2-002 schema implementation.

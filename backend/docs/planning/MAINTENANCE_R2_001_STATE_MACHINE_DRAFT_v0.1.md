@@ -96,3 +96,17 @@ E. Existing roles, granular permission, no auto grants; owner PT vs usage locati
 F. External manual/import first with dedupe reference, internal accountable user for vendor work; no automatic messages or stock mutation. Cancellation only before WO start; new linked request after close.
 
 Confirm or revise these choices as design preferences. Formal approval requires named authorized GA/product owner, date, evidence and affected scope in register. No implementation or formal decision status changed. R2-002..007 require D-02/D-03/D-04; D-10/D-13 and scope decisions required before R2 request/WO code. Release remains blocked as recorded in F3.
+
+## User design confirmation — 10 December 2026
+The user explicitly confirmed the six choices presented in the interactive R2-001 review (labels below follow the actual user form, not the differently grouped A–F in the earlier draft):
+
+| Choice | Confirmed design preference |
+|---|---|
+| A | Mandatory approval by another authorized officer. |
+| B | Request may be closed without WO, with reason and audit. |
+| C | One non-cancelled WO per request; replacement after cancellation allowed. |
+| D | A different verifier closes WO. |
+| E | Internal or vendor work, with accountable internal PIC for vendor work. |
+| F | Ordinary cancellation only before in_progress. |
+
+No additional user notes. These six preferences are accepted design inputs for subsequent work, not formal GA sign-off. Other draft assumptions (including standalone WO authorization, requester feedback, rework, specific actor grants, company scope, import identity, cost thresholds and exceptional cancellation) remain proposals unless already confirmed elsewhere. D-10/D-11/D-13 formal status remains PENDING. No code, enum, migration, role grant or production changes. Proceed with D-02/D-03 preventive rule review before R2-002 schema implementation.
