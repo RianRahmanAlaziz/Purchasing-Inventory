@@ -1,6 +1,6 @@
 # MGA-R1-010E2 — Manual reminder Action/API
 
-E1 user baseline 767 passed / 7030 assertions (107.43s) on 328b12e. 12 new feature tests, target 779 pending. No migration or grants.
+E1 user baseline 767 passed / 7030 assertions (107.43s) on 328b12e. 12 new feature tests; user reports full regression 779 passed / 7148 assertions (117.51s) on 023bb85. No migration or grants.
 
 GET/POST /api/v1/maintenance/vehicle-profiles/{profile}/operational-reminders. GET date/per_page/page optional, stable newest-first pagination. GET requires active account + D2 read scope + maintenance.reminders.view. POST requires active account + D2 read scope + maintenance.vehicles.manage, maintenance.vehicles.manage-all-companies, maintenance.reminders.record. Global scope remains provisional, no automatic role assignment.
 
