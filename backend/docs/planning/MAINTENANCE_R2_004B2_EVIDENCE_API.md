@@ -1,6 +1,6 @@
 # MGA-R2-004B2 — Service evidence and verification API
 
-B1 user report 898 passed / 8177 assertions / 126.66s on 667455b. 12 new API feature cases, target 910 pending local runtime.
+B1 user report 898 passed / 8177 assertions / 126.66s on 667455b. 12 API cases passed: user reports 910/8347 (138.32s) on 3605dd3.
 
 ## Contract
 Prefix /api/v1/maintenance; auth:sanctum and EnsureActiveAccount. Eight routes:
@@ -25,4 +25,4 @@ php artisan test --filter=MaintenanceServiceEvidenceApiTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-Serial development/test only; no fresh/reset/reseed. Runtime not executed by assistant.
+Serial development/test only; no fresh/reset/reseed. Runtime not executed by assistant; user reports full regression passed.

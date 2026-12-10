@@ -381,4 +381,47 @@ final class MaintenanceServiceScheduleApiTest extends TestCase
         $this->assertDatabaseCount('maintenance_service_decisions', 0);
         $this->postJson(self::URL, [])->assertStatus(405);
     }
+
+    public function test_schedule_query_budget_across_two_batches_with_exact_filtered_total(): void
+    {
+        $profile = $this->profile();
+        $verifier = User::factory()->create(['is_active' => true]);
+        $last = null;
+        // 120 plans on one profile: shared current meter, distinct task and baseline.
+        // 60 normal, 60 overdue, ordered by plan ID; no production data.
+        for ($i = 1; $i <= 120; $i++) {
+            $plan = $this->plan($profile, 'synthetic_service_'.$i);
+            $version = $this->version($plan);
+            $record = $this->service($plan, [
+                'verified_by' => $verifier->id,
+                'odometer_km' => $i % 2 === 0 ? '40000.000' : '45000.000',
+            ]);
+            $this->cycle($version, $record);
+            $last = $plan;
+        }
+        $this->reading($profile, '51000.000');
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $start = hrtime(true);
+        try {
+            $page = app(\App\Domain\Maintenance\Queries\ListServiceSchedules::class)->paginate([
+                'vehicle_profile_id' => $profile->id, 'status' => 'overdue', 'per_page' => 20, 'page' => 3,
+            ], CarbonImmutable::now('UTC'));
+            $elapsed = (hrtime(true) - $start) / 1_000_000;
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertSame(60, $page->total());
+        $this->assertCount(20, $page->items());
+        $this->assertSame($last->id, $page->items()[19]['plan_id']);
+        foreach ($page->items() as $row) {
+            $this->assertSame('overdue', $row['status']);
+        }
+        // Budget for current per-plan version and meter queries, not latency SLA.
+        $this->assertLessThanOrEqual(400, count($queries));
+        fwrite(STDERR, sprintf("\nService schedule benchmark: 120 plans, %d queries, %.2f ms total (%.2f ms SQL)\n",
+            count($queries), $elapsed, array_sum(array_column($queries, 'time'))));
+    }
 }
