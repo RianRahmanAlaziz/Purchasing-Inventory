@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace App\Domain\Maintenance\Queries;
 
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
+use App\Models\User;
 
 /** Resolve recorded versions, never infer history from the current master. */
 final class ResolveVehicleOperationalHistory
 {
-    public function enrollment(MaintenanceVehicleProfile $profile, string $date): array
+    public function enrollment(MaintenanceVehicleProfile $profile, string $date, bool $currentRead = false): array
     {
-        $row = $profile->operationalEnrollments()->where('effective_from', '<=', $date)->first();
+        $query = $profile->operationalEnrollments()->where('effective_from', '<=', $date);
+        $row = ($currentRead ? $query->sharedLock() : $query)->first();
 
         return [
             'enrollment_id' => $row?->id,
@@ -22,10 +24,13 @@ final class ResolveVehicleOperationalHistory
         ];
     }
 
-    public function pic(MaintenanceVehicleProfile $profile, string $date): array
+    public function pic(MaintenanceVehicleProfile $profile, string $date, bool $currentRead = false): array
     {
-        $row = $profile->picAssignments()->with('pic:id,name,is_active')->where('effective_from', '<=', $date)->first();
-        $user = $row?->pic;
+        $query = $profile->picAssignments()->where('effective_from', '<=', $date);
+        $row = ($currentRead ? $query->sharedLock() : $query->with('pic:id,name,is_active'))->first();
+        $user = $currentRead && $row?->user_id !== null
+            ? User::query()->sharedLock()->find($row->user_id, ['id', 'name', 'is_active'])
+            : $row?->pic;
 
         return [
             'assignment_id' => $row?->id,

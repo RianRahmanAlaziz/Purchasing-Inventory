@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\MaintenanceItemClassificationController;
 use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
 use App\Http\Controllers\Api\V1\MaintenanceComplianceController;
+use App\Http\Controllers\Api\V1\MaintenanceOperationalReminderController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleExemptionController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleOperationalHistoryController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
@@ -183,6 +184,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->name('operational-control.index');
         Route::get('/operational-control/compliance', MaintenanceComplianceController::class)
             ->name('operational-control.compliance');
+        Route::get('/vehicle-profiles/{profile}/operational-reminders', [MaintenanceOperationalReminderController::class, 'index'])
+            ->whereNumber('profile')->name('operational-reminders.index');
+        Route::post('/vehicle-profiles/{profile}/operational-reminders', [MaintenanceOperationalReminderController::class, 'store'])
+            ->whereNumber('profile')->name('operational-reminders.store');
 
         Route::prefix('vehicle-profiles/{profile}/meter-readings')->whereNumber('profile')
             ->name('meter-readings.')->group(function (): void {

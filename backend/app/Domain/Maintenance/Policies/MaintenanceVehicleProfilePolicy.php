@@ -51,6 +51,18 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.operational.view');
     }
 
+    public function viewReminders(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewCompliance($user) && $this->view($user, $profile)
+            && $user->can('maintenance.reminders.view');
+    }
+
+    public function recordReminder(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewCompliance($user) && $this->update($user, $profile)
+            && $user->can('maintenance.reminders.record');
+    }
+
     public function viewMeters(User $user, MaintenanceVehicleProfile $profile): bool
     {
         return $this->viewMeterCoverage($user) && $this->view($user, $profile);

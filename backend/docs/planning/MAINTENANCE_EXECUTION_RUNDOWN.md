@@ -29,7 +29,7 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
 | SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Gate teknis teruji; release gate pending |
 | MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | Teruji lokal |
-| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | A1–D2 teruji lokal; E1 reminder schema implemented, test pending; E2–F dan sign-off pending |
+| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | A1–E1 teruji lokal; E2 manual reminder API implemented, test pending; F dan sign-off pending |
 | MGA-R1-011 | R1 final, tests dan dokumentasi | Gate teknis teruji lokal; final sign-off BLOCKED |
 
 R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integrasi/UAT/release. Pertahankan ID dan gate Master TODO.
@@ -123,7 +123,7 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 Satu task/paket dependensi per iterasi. Review source, migration baru saja, positive/negative/401/403/409/422, audit/lock/idempotensi bila relevan, regression, update baseline dan commit. Perubahan kebutuhan melalui CR. Frontend dan integrasi eksternal ditunda.
 
 ## Next
-Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (laporan pengguna). R1-010A1 lulus 660/6134; A2 lulus 676/6315. B1 lulus 684/6386. B2 lulus 698/6527. C1 lulus 706/6593. C2 lulus 722/6761. D1 lulus 745/6849 (112.51s); D2 lulus 759/6965 (104.39s); E1 schema diimplementasikan. Jalankan migration development/testing, php artisan test --filter=MaintenanceOperationalReminderSchemaTest lalu php artisan test serial. Target 767, runtime pending; lanjut E2 setelah lulus. Independent publication concurrency tetap gate F. Paket berikutnya C exemption, D evaluasi ketepatan, E reminder, F integrasi/regression. R0-004/R0-005 serta D-01/D-10/D-11 dan sign-off formal masih terbuka; jangan memberikan grant atau menganggap per-PT scoping final. D-10/D-13 diperlukan sebelum R2-001; D-02/D-03/D-04 sebelum fitur terkait R2. Jangan lanjut implementasi R2, merge main atau deploy sebelum gate relevan terpenuhi.
+Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (laporan pengguna). R1-010A1 lulus 660/6134; A2 lulus 676/6315. B1 lulus 684/6386. B2 lulus 698/6527. C1 lulus 706/6593. C2 lulus 722/6761. D1 lulus 745/6849 (112.51s); D2 lulus 759/6965 (104.39s); E1 lulus 767/7030 (107.43s) setelah hotfix SQLite; E2 diimplementasikan. Jalankan php artisan test --filter=MaintenanceOperationalReminderApiTest lalu php artisan test serial. Target 779, runtime pending; lanjut F setelah lulus. Independent publication concurrency tetap gate F. Paket berikutnya C exemption, D evaluasi ketepatan, E reminder, F integrasi/regression. R0-004/R0-005 serta D-01/D-10/D-11 dan sign-off formal masih terbuka; jangan memberikan grant atau menganggap per-PT scoping final. D-10/D-13 diperlukan sebelum R2-001; D-02/D-03/D-04 sebelum fitur terkait R2. Jangan lanjut implementasi R2, merge main atau deploy sebelum gate relevan terpenuhi.
 
 ## R1-010D1 — Pure compliance decision
 - C2 lulus 722/6761 (105.83s). D dibagi D1 pure evaluator dan D2 integrasi query/API. D1 menetapkan status dari bukti enrollment, kalender, exemption dan log odometer; WIB cutoff inklusif, original created_at, unknown untuk waktu tidak andal, coverage terpisah. Tidak ada migration, grant atau endpoint baru.
@@ -135,6 +135,10 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R1-010E1 — Manual reminder schema
 - D2 lulus 759/6965. E dibagi E1 schema/model dan E2 Action/API. Tambah maintenance_operational_reminders, restrictive snapshot FK, UUID key unique global, fingerprint, waktu server dan channel/note, index histori. Guard update/delete pada model; raw DB bypass bukan DB immutability. Tidak ada backfill, auto-send, route, permission grant atau perubahan compliance.
-- 8 schema tests baru; full suite awal 762 passed / 5 failed / 6997 assertions (110.81s), seluruh kegagalan DatabaseSeederTest pada SQLite karena CHAR_LENGTH. Fix kompatibilitas LENGTH tanpa melepas CHECK; target 767 tetap, retest pending. E2 wajib recheck overdue/PIC di bawah lock, authorize, idempotent replay/conflict, snapshot, history/count dan no dispatch. F concurrency/benchmark, D-10/D-11, lifecycle dan sign-off tetap terbuka. Lihat MAINTENANCE_R1_010E1_REMINDER_SCHEMA.md.
+- 8 schema tests baru; full suite awal 762 passed / 5 failed / 6997 assertions (110.81s), seluruh kegagalan DatabaseSeederTest pada SQLite karena CHAR_LENGTH. Fix kompatibilitas LENGTH tanpa melepas CHECK; retest pengguna 767 passed / 7030 assertions (107.43s) pada 328b12e. E2 wajib recheck overdue/PIC di bawah lock, authorize, idempotent replay/conflict, snapshot, history/count dan no dispatch. F concurrency/benchmark, D-10/D-11, lifecycle dan sign-off tetap terbuka. Lihat MAINTENANCE_R1_010E1_REMINDER_SCHEMA.md.
 
 - E1 compatibility fix: gunakan LENGTH(TRIM(...)) pada CHECK nonblank untuk MySQL dan SQLite. Migration MySQL yang sudah tercatat tidak perlu rollback karena constraint awal ekuivalen. Tidak mengubah seeder. Uji DatabaseSeederTest, MaintenanceOperationalReminderSchemaTest dan full suite serial sebelum E2.
+
+## R1-010E2 — Manual reminder action/API
+- E1 lulus 767/7030. E2 tambah GET/POST histori per profile, permission khusus tanpa grant, server actor/time, required expected recipient, current-read recheck under parent locks, global key replay/conflict, daily reminder_count. Tidak mengirim pesan atau mengubah kewajiban.
+- 12 feature tests, target 779 pending. Independent race/rollback, benchmark, lifecycle, D-10/D-11, formal GA sign-off dan release masih gate F. Lihat MAINTENANCE_R1_010E2_REMINDER_API.md.

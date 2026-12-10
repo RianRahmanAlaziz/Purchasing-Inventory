@@ -18,3 +18,5 @@ Migration adds only one empty table. Runtime not verified by assistant; no destr
 
 ## SQLite compatibility correction
 Initial E1 full regression reported by user: 762 passed, 5 failed / 6997 assertions (110.81s). All five DatabaseSeederTest failures occur during SQLite in-memory migration because CHAR_LENGTH is unavailable. Replace CHAR_LENGTH with LENGTH for the nonblank CHECK; retain constraint names and semantics. Existing MySQL tables with the original equivalent constraint need no rollback or migration rerun. No seeder changes or new tests; rerun DatabaseSeederTest, MaintenanceOperationalReminderSchemaTest and full serial regression. Target remains 767; E2 blocked until pass.
+
+Retest user report on 328b12e: 767 passed / 7030 assertions (107.43s); E1 runtime gate passed, including SQLite seeder regression.

@@ -7,6 +7,7 @@ namespace App\Domain\Maintenance\Queries;
 use App\Domain\Maintenance\Models\MaintenanceNationalHolidaySet;
 use App\Domain\Maintenance\Models\MaintenanceOperationalCalendar;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /** Calendar evidence only. Vehicle enrollment and deadline evaluation are separate. */
 final class ResolveOperationalCalendarDay
@@ -18,26 +19,31 @@ final class ResolveOperationalCalendarDay
         return $this->resolveCalendar($calendar, $date);
     }
 
-    public function resolveCalendar(?MaintenanceOperationalCalendar $calendar, string $date): array
+    public function resolveCalendar(?MaintenanceOperationalCalendar $calendar, string $date, bool $currentRead = false): array
     {
         $local = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Asia/Jakarta');
         if (! $local || $local->toDateString() !== $date) {
             throw new \InvalidArgumentException('Invalid local calendar date.');
         }
 
-        $version = $calendar?->versions()->where('effective_from', '<=', $date)
-            ->orderByDesc('effective_from')->first();
+        $versionQuery = $calendar?->versions()->where('effective_from', '<=', $date)->orderByDesc('effective_from');
+        $version = $currentRead ? $versionQuery?->sharedLock()->first() : $versionQuery?->first();
         $result = ['calendar_version_id' => $version?->id, 'holiday_set_id' => null, 'holiday_name' => null];
         if ($version === null) {
             return $result + ['day_status' => 'unknown', 'reason_code' => 'calendar_not_configured'];
         }
 
-        $set = MaintenanceNationalHolidaySet::query()->where('year', $local->year)
-            ->where('effective_from', '<=', $date)->orderByDesc('effective_from')->first();
+        if ($currentRead) {
+            DB::table('maintenance_national_holiday_years')->where('year', $local->year)->sharedLock()->first();
+        }
+        $setQuery = MaintenanceNationalHolidaySet::query()->where('year', $local->year)
+            ->where('effective_from', '<=', $date)->orderByDesc('effective_from');
+        $set = ($currentRead ? $setQuery->sharedLock() : $setQuery)->first();
         $result['holiday_set_id'] = $set?->id;
 
         if ($set !== null && $set->verified_complete) {
-            $holiday = $set->holidays()->where('holiday_date', $date)->first();
+            $holidayQuery = $set->holidays()->where('holiday_date', $date);
+            $holiday = ($currentRead ? $holidayQuery->sharedLock() : $holidayQuery)->first();
             if ($holiday !== null) {
                 $result['holiday_name'] = $holiday->name;
 

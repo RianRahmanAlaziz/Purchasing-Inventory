@@ -19,26 +19,27 @@ final class ResolveDailyVehicleCompliance
         private readonly EvaluateDailyVehicleCompliance $evaluate,
     ) {}
 
-    public function resolve(MaintenanceVehicleProfile $profile, string $date, CarbonImmutable $asOf): array
+    public function resolve(MaintenanceVehicleProfile $profile, string $date, CarbonImmutable $asOf, bool $currentRead = false): array
     {
         $start = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Asia/Jakarta');
         $end = $start->addDay();
         $today = $asOf->setTimezone('Asia/Jakarta')->toDateString();
-        $enrollment = $this->history->enrollment($profile, $date);
+        $enrollment = $this->history->enrollment($profile, $date, $currentRead);
         $calendar = $enrollment['calendar_id'] === null ? null
-            : MaintenanceOperationalCalendar::query()->find($enrollment['calendar_id']);
-        $day = $this->calendarDay->resolveCalendar($calendar, $date);
+            : ($currentRead ? MaintenanceOperationalCalendar::query()->sharedLock() : MaintenanceOperationalCalendar::query())->find($enrollment['calendar_id']);
+        $day = $this->calendarDay->resolveCalendar($calendar, $date, $currentRead);
         $exemption = $enrollment['status'] === 'eligible' && $day['day_status'] === 'working_day'
-            ? $this->exemptions->resolve($profile, $date, $asOf) : null;
+            ? $this->exemptions->resolve($profile, $date, $asOf, $currentRead) : null;
 
-        $readings = $profile->meterReadings()
+        $readingQuery = $profile->meterReadings()
             ->where('meter_type', MaintenanceMeterReading::TYPE_ODOMETER_KM)
             ->where('measured_at', '>=', $start->utc()->format('Y-m-d H:i:s'))
             ->where('measured_at', '<', $end->utc()->format('Y-m-d H:i:s'))
             ->where('measured_at', '<=', $asOf->utc()->format('Y-m-d H:i:s'))
             ->where(function ($query) use ($asOf): void {
                 $query->whereNull('created_at')->orWhere('created_at', '<=', $asOf->utc()->format('Y-m-d H:i:s'));
-            })->get();
+            });
+        $readings = ($currentRead ? $readingQuery->sharedLock() : $readingQuery)->get();
 
         $evidence = $readings->map(static fn (MaintenanceMeterReading $reading): array => [
             'meter_type' => $reading->meter_type,
@@ -53,8 +54,8 @@ final class ResolveDailyVehicleCompliance
             $result['reason_code'] = $day['reason_code'];
         }
 
-        $pic = $this->history->pic($profile, $date);
-        $currentPic = $today === $date ? $pic : $this->history->pic($profile, $today);
+        $pic = $this->history->pic($profile, $date, $currentRead);
+        $currentPic = $today === $date ? $pic : $this->history->pic($profile, $today, $currentRead);
         $latest = $readings->first();
         $asset = $profile->asset;
 
@@ -77,6 +78,8 @@ final class ResolveDailyVehicleCompliance
             'exemption_id' => $exemption?->id,
             'pic' => $pic,
             'follow_up_pic' => $currentPic,
+            'reminder_count' => $profile->operationalReminders()->where('obligation_date', $date)
+                ->where('created_at', '<=', $asOf->utc()->format('Y-m-d H:i:s'))->reorder()->count(),
             'pic_configuration_issue' => $currentPic['status'] !== 'assigned',
             'manual_follow_up_candidate' => $result['obligation_status'] === 'overdue' && $currentPic['status'] === 'assigned',
             'latest_daily_reading' => $latest === null ? null : [
