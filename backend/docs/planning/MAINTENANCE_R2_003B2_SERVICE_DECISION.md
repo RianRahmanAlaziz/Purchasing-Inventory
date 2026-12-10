@@ -1,6 +1,6 @@
 # MGA-R2-003B2 — Independent service decision and atomic cycle reset
 
-B1 user reports 864 tests / 7806 assertions / 129.12s on 761a2c3. 12 additional feature cases; target 876, runtime pending. Development/test only.
+B1 user reports 864 tests / 7806 assertions / 129.12s on 761a2c3. 12 additional feature cases passed; user reports 876 passed / 7927 assertions (131.43s), 35c4845. Development/test only.
 
 ## Schema and authorization
 maintenance_service_decisions: unique submission, immutable approve/reject, verifier/time/reason, same-plan restrictive links to submission/service record/successor, unique record/successor, previous_due JSON. Rejected has no record/cycle/assessment. Model guards ordinary update/delete, not raw/quiet/bulk SQL immutability. Composite index on submission; rollback guarded. New web permission maintenance.services.decide is definition only, no grants; existing global view/manage/meter view required, active verifier, no maker self-approval or self-rejection. D-11 remains provisional global access. No endpoint.
@@ -22,4 +22,4 @@ php artisan test --filter=SubmitServiceEvidenceTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-Development/test databases only; serial; no migrate:fresh, reset or seeder. Runtime not run by assistant.
+Development/test databases only; serial; no migrate:fresh, reset or seeder. Runtime not run by assistant; user reports full regression passed.

@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\MaintenanceVehicleOperationalHistoryController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
 use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
+use App\Http\Controllers\Api\V1\MaintenancePlanController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -144,6 +145,15 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('profile')
             ->middleware('can:maintenance.vehicles.manage')
             ->name('vehicle-profiles.update');
+
+        Route::get('/vehicle-profiles/{profile}/maintenance-plans', [MaintenancePlanController::class, 'index'])
+            ->whereNumber('profile')->name('plans.index');
+        Route::post('/vehicle-profiles/{profile}/maintenance-plans', [MaintenancePlanController::class, 'store'])
+            ->whereNumber('profile')->name('plans.store');
+        Route::get('/maintenance-plans/{plan}/versions', [MaintenancePlanController::class, 'versions'])
+            ->whereNumber('plan')->name('plans.versions');
+        Route::post('/maintenance-plans/{plan}/versions', [MaintenancePlanController::class, 'publish'])
+            ->whereNumber('plan')->name('plans.publish');
 
         Route::get('/operational-calendars', [MaintenanceOperationalCalendarController::class, 'index'])
             ->name('operational-calendars.index');
