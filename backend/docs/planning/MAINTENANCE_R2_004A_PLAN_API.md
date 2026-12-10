@@ -1,6 +1,6 @@
 # MGA-R2-004A — Maintenance plan management API
 
-B2 user reports 876 passed / 7927 assertions (131.43s), 35c4845. 10 new feature cases; target 886 pending. Development/test only.
+B2 user reports 876 passed / 7927 assertions (131.43s), 35c4845. 10 feature cases passed: user reports 886 passed / 8042 assertions (143.08s) on 011285a. Development/test only.
 
 ## Contract
 Prefix /api/v1/maintenance, auth:sanctum and active account.
@@ -23,4 +23,7 @@ php artisan test --filter=MaintenancePlanApiTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-Dev/test DB only, serial, no fresh/reset/reseed. Runtime not executed by assistant.
+Dev/test DB only, serial, no fresh/reset/reseed. Runtime not executed by assistant; user reports full regression passed.
+
+## Test fixture hotfix (011285a)
+Initial 10 API cases failed 403 because the test actor had direct permissions but no web role/active employee. Fixed isolated empty web role in test fixture and explicit negative account-access assertion; no production auth changes. Full regression 886/8042 passed per user.

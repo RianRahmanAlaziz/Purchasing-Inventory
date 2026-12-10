@@ -110,9 +110,14 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.services.decide');
     }
 
+    public function viewServiceSchedules(User $user): bool
+    {
+        return $this->viewMeterCoverage($user) && $user->can('maintenance.plans.view');
+    }
+
     public function viewMaintenancePlans(User $user, MaintenanceVehicleProfile $profile): bool
     {
-        return $this->viewMeters($user, $profile) && $user->can('maintenance.plans.view');
+        return $this->viewServiceSchedules($user) && $this->view($user, $profile);
     }
 
     public function manageMaintenancePlans(User $user, MaintenanceVehicleProfile $profile): bool

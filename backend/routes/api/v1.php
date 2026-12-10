@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
 use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
 use App\Http\Controllers\Api\V1\MaintenancePlanController;
+use App\Http\Controllers\Api\V1\MaintenanceServiceScheduleController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -154,6 +155,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('plan')->name('plans.versions');
         Route::post('/maintenance-plans/{plan}/versions', [MaintenancePlanController::class, 'publish'])
             ->whereNumber('plan')->name('plans.publish');
+
+        Route::get('/service-schedules', MaintenanceServiceScheduleController::class)
+            ->name('service-schedules.index');
 
         Route::get('/operational-calendars', [MaintenanceOperationalCalendarController::class, 'index'])
             ->name('operational-calendars.index');
