@@ -1,6 +1,6 @@
 # MGA-R2-002B — Verified service evidence & pinned service cycle schema
 
-User report A baseline 799 passed / 7424 assertions (158.29s), b499af3. B adds 8 schema tests; target 807, runtime pending. Development/test-only additive migration. No application workflow activated.
+User report A baseline 799 passed / 7424 assertions (158.29s), b499af3. B adds 8 schema tests; user reports full regression 807 passed / 7508 assertions (132.93s) on a94b3a1. Development/test-only additive migration. No application workflow activated.
 
 ## ERD
 - maintenance_plans 1:N maintenance_service_records, 1:N maintenance_service_cycles.
@@ -22,4 +22,4 @@ php artisan test --filter=MaintenanceServiceCycleSchemaTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-Development/testing only; check DB names, serial, no fresh/reset/reseed. MySQL and SQLite seeder compatibility must be verified. Runtime not run by assistant. No main merge/deploy.
+Development/testing only; check DB names, serial, no fresh/reset/reseed. MySQL and SQLite seeder compatibility must be verified. Runtime not run by assistant; local full regression passed per user. No main merge/deploy.
