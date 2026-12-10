@@ -15,3 +15,6 @@ php artisan test --filter=MaintenanceOperationalReminderSchemaTest
 php artisan test
 ```
 Migration adds only one empty table. Runtime not verified by assistant; no destructive reset.
+
+## SQLite compatibility correction
+Initial E1 full regression reported by user: 762 passed, 5 failed / 6997 assertions (110.81s). All five DatabaseSeederTest failures occur during SQLite in-memory migration because CHAR_LENGTH is unavailable. Replace CHAR_LENGTH with LENGTH for the nonblank CHECK; retain constraint names and semantics. Existing MySQL tables with the original equivalent constraint need no rollback or migration rerun. No seeder changes or new tests; rerun DatabaseSeederTest, MaintenanceOperationalReminderSchemaTest and full serial regression. Target remains 767; E2 blocked until pass.
