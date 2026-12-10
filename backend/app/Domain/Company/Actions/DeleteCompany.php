@@ -19,6 +19,7 @@ final class DeleteCompany
             if (DB::table('inventory_balances')->where('company_id', $locked->id)->where('quantity', '<>', 0)->exists()
                 || DB::table('office_assets')->where('company_id', $locked->id)->exists()
                 || DB::table('maintenance_assets')->where('company_id', $locked->id)->lockForUpdate()->first(['id']) !== null
+                || DB::table('maintenance_operational_calendars')->where('company_id', $locked->id)->lockForUpdate()->first(['id']) !== null
                 || DB::table('inventory_transfers')->where('status', 'sent')
                     ->where(fn ($query) => $query->where('from_company_id', $locked->id)->orWhere('to_company_id', $locked->id))->exists()) {
                 return false;

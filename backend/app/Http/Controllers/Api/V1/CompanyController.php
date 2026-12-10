@@ -68,7 +68,7 @@ final class CompanyController extends Controller
     public function destroy(Company $company, DeleteCompany $action): JsonResponse
     {
         if (! $action->execute($company)) {
-            return ApiResponse::error('PT masih memiliki stok, aset, atau transfer dalam perjalanan dan tidak dapat dihapus.', 409);
+            return ApiResponse::error('PT masih memiliki stok, aset, kalender operasional, atau transfer dalam perjalanan dan tidak dapat dihapus.', 409);
         }
 
         return ApiResponse::success(null, 'Profil PT dihapus. Identitas pada PO lama tetap tersimpan.');
