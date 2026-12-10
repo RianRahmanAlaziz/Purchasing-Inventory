@@ -55,6 +55,11 @@ final class MaintenanceServiceSubmission extends Model
         return $this->belongsTo(MaintenanceServiceCycle::class, 'expected_cycle_id');
     }
 
+    public function decision(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(MaintenanceServiceDecision::class, 'submission_id');
+    }
+
     public function submitter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'submitted_by');

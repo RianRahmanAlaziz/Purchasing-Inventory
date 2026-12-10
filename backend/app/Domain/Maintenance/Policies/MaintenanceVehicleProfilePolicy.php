@@ -104,6 +104,12 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.services.submit');
     }
 
+    public function decideServiceEvidence(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewMeters($user, $profile) && $this->update($user, $profile)
+            && $user->can('maintenance.services.decide');
+    }
+
     public function delete(
         User $user,
         MaintenanceVehicleProfile $profile
