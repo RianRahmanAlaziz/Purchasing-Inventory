@@ -150,3 +150,6 @@ Paket A dibagi A1 schema/model/guard dan A2 publication API/resolver. A1 menamba
 
 ## Addendum A2
 A1 full regression 660 passed. A2 implements seven routes, permissions with existing global scope, append-only publication and calendar-day resolver. No schema change. Contract and limitations: MAINTENANCE_R1_010A2_CALENDAR_API.md. Target 676, pending runtime; concurrent publisher test remains F gate.
+
+## Addendum B1
+A2 full regression 676 passed / 6315 assertions (107.20s), reported by user on 5156309. B split into B1 schema/model and B2 Action/API/lifecycle integration. B1 adds enrollment and PIC assignment history with restrictive FKs, unique profile/effective_from, nullable PIC for explicit unassignment, immutable-history intent (not yet enforced by Action). No existing data backfill, routes, grants or compliance calculation. See MAINTENANCE_R1_010B1_ENROLLMENT_PIC_SCHEMA.md. Target 684 pending runtime.

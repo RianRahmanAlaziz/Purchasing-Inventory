@@ -1,6 +1,6 @@
 # MGA-R1-010A2 — Calendar publication API & resolver
 
-Baseline A1: user-reported 660 passed / 6134 assertions (138.48s), 3c877f6. A2 target 676 (16 tests), runtime pending. No new migration. No role grants or official holiday seed.
+Baseline A1: user-reported 660 passed / 6134 assertions (138.48s), 3c877f6. A2 full regression dilaporkan pengguna pada 5156309: 676 passed / 6315 assertions (107.20s). No new migration. No role grants or official holiday seed.
 
 ## Authorization
 Read: maintenance.calendars.view + maintenance.vehicles.view-all-companies.
@@ -43,4 +43,4 @@ php artisan optimize:clear
 php artisan test --filter=MaintenanceOperationalCalendarApiTest
 php artisan test
 ```
-16 feature tests: auth/scope, calendar default/version/history/conflict/local midnight, validation/spoof, holiday publication/validation/versions, resolver historical/sunday/unknown, rollback audit & details. Target 676; serial on purchasing_test. Independent concurrent publisher tests still required at F (not claimed tested here). No new schema. B enrollment/PIC next after runtime passes. Open: calendar correction/cancellation of future version, cuti bersama, internal holidays, source review, D-10/D-11, GA sign-off, audit production, release. No production deploy.
+16 feature tests: auth/scope, calendar default/version/history/conflict/local midnight, validation/spoof, holiday publication/validation/versions, resolver historical/sunday/unknown, rollback audit & details. Full regression 676 passed dilaporkan pengguna; serial on purchasing_test. Independent concurrent publisher tests still required at F (not claimed tested here). No new schema. B enrollment/PIC next after runtime passes. Open: calendar correction/cancellation of future version, cuti bersama, internal holidays, source review, D-10/D-11, GA sign-off, audit production, release. No production deploy.

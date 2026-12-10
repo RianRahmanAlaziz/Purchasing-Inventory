@@ -36,6 +36,11 @@ final class MaintenanceOperationalCalendar extends Model
         return $this->hasMany(MaintenanceOperationalCalendarVersion::class, 'calendar_id');
     }
 
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(MaintenanceOperationalEnrollment::class, 'calendar_id');
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(MaintenanceOperationalCalendarEvent::class, 'calendar_id')->orderBy('id');

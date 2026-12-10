@@ -83,6 +83,22 @@ final class MaintenanceVehicleProfile extends Model
         );
     }
 
+    public function operationalEnrollments(): HasMany
+    {
+        return $this->hasMany(
+            MaintenanceOperationalEnrollment::class,
+            'vehicle_profile_id'
+        )->orderByDesc('effective_from');
+    }
+
+    public function picAssignments(): HasMany
+    {
+        return $this->hasMany(
+            MaintenanceVehiclePicAssignment::class,
+            'vehicle_profile_id'
+        )->orderByDesc('effective_from');
+    }
+
     public function meterReadings(): HasMany
     {
         return $this->hasMany(
