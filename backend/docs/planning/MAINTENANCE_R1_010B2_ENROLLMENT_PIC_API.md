@@ -1,6 +1,6 @@
 # MGA-R1-010B2 — Vehicle enrollment and PIC API
 
-Baseline B1 684 passed / 6386 assertions (102.98s), user reported at 7265f3e. Target 698 (14 new), runtime pending. No migration.
+Baseline B1 684 passed / 6386 assertions (102.98s), user reported at 7265f3e. Full regression reported by user at 2008a7d: 698 passed / 6527 assertions (141.70s). No migration.
 
 ## API
 Prefix /api/v1/maintenance/vehicle-profiles/{profile}.
@@ -34,4 +34,4 @@ php artisan optimize:clear
 php artisan test --filter=MaintenanceVehicleOperationalHistoryApiTest
 php artisan test
 ```
-14 tests: auth/scope, explicit enrollment, foreign owner/date/spoof, eligibility, closure, auto initialization, missing calendar, mode guard, PIC history/unassignment/permissions, validation, inactive PIC, atomic rollback and inventory invariants. Target 698; serial purchasing_test, no migration or seeder. R1-010C next after pass. Formal GA sign-off, D-10/D-11, lifecycle policy, official holidays, release gates remain open.
+14 tests: auth/scope, explicit enrollment, foreign owner/date/spoof, eligibility, closure, auto initialization, missing calendar, mode guard, PIC history/unassignment/permissions, validation, inactive PIC, atomic rollback and inventory invariants. Full regression 698 passed reported by user; serial purchasing_test, no migration or seeder. R1-010C next after pass. Formal GA sign-off, D-10/D-11, lifecycle policy, official holidays, release gates remain open.

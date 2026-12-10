@@ -99,6 +99,14 @@ final class MaintenanceVehicleProfile extends Model
         )->orderByDesc('effective_from');
     }
 
+    public function exemptions(): HasMany
+    {
+        return $this->hasMany(
+            MaintenanceVehicleExemption::class,
+            'vehicle_profile_id'
+        )->orderByDesc('from_date')->orderByDesc('id');
+    }
+
     public function meterReadings(): HasMany
     {
         return $this->hasMany(
