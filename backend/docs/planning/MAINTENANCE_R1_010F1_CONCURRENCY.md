@@ -1,6 +1,6 @@
 # MGA-R1-010F1 — Independent operational concurrency
 
-E2 user baseline 779 passed / 7148 assertions (117.51s), 023bb85. Five new cases target 784, not runtime verified by assistant. F1 is test-only; no changes to migration, application workflow, permissions or production.
+E2 user baseline 779 passed / 7148 assertions (117.51s), 023bb85. Five new cases passed in user's full regression: 784 passed / 7225 assertions (139.12s) on 9b977eb. F1 is test-only; no changes to migration, application workflow, permissions or production.
 
 | Race | Expected invariant |
 |---|---|
