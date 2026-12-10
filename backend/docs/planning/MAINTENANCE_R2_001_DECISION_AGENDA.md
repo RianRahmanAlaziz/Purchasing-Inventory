@@ -31,3 +31,6 @@ Untuk tiap keputusan: ID register existing, opsi final, aktor dan scope PT, kasu
 4. Release tetap menunggu scope PT/lifecycle, real holiday calendar, representative benchmark, legacy/production audit, backup/restore, UAT dan formal sign-off.
 
 Dokumen ini menyiapkan diskusi; bukan implementasi atau persetujuan.
+
+## Draft state machine prepared
+See MAINTENANCE_R2_001_STATE_MACHINE_DRAFT_v0.1.md for proposal of transition guards, cardinality, cancellation, rework, functional actor permission matrix, D-11 constraints and test plan. Review A–F before implementation. No formal decision, schema, API, or grant changed.

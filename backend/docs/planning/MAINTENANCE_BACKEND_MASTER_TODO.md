@@ -90,7 +90,7 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 
 ## 5. R2 — Preventive maintenance, dokumen, requests, Work Order
 
-- [ ] **MGA-R2-001** `[P0]` Finalisasi state machine Request & Work Order beserta role, creator, approver, teknisi. **Deps:** D-10, D-13. **Status:** BLOCKED — agenda keputusan siap (`MAINTENANCE_R2_001_DECISION_AGENDA.md`), belum ada state machine final. **DoD:** state diagram disahkan; status masih proposal sampai tahap ini.
+- [ ] **MGA-R2-001** `[P0]` Finalisasi state machine Request & Work Order beserta role, creator, approver, teknisi. **Deps:** D-10, D-13. **Status:** BLOCKED — state machine draft v0.1 siap review (`MAINTENANCE_R2_001_STATE_MACHINE_DRAFT_v0.1.md`), D-10/D-13 dan scope D-11 belum final. **DoD:** state diagram disahkan; status masih proposal sampai tahap ini.
 - [ ] **MGA-R2-002** `[P1]` ERD/migration maintenance plan untuk kendaraan dan alat berat (FR-04; VEH-03..06). **Deps:** D-02, D-03. **DoD:** interval KM/jam/hari dapat dibedakan.
 - [ ] **MGA-R2-003** `[P1]` Service penghitung jatuh tempo, toleransi, dan histori servis. **Deps:** R2-002. **DoD:** tes batas KM yang disahkan, kalender, repeat dan reset pascaservis.
 - [ ] **MGA-R2-004** `[P1]` API jadwal servis + daftar due/overdue + rekaman servis selesai. **Deps:** R2-003. **DoD:** data terurut, filter, status & audit.

@@ -155,3 +155,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 ## Checkpoint R1 — 10 Desember 2026
 - Full regression pengguna: 792 passed / 7349 assertions (125.16s), 89e0230. Local technical regression A1–F3 passed, no independent CI claim. Actual benchmark query/elapsed/SQL numbers not supplied; synthetic query-budget pass only, not capacity acceptance.
 - Next: decision review R0-004/R0-005 and D-10/D-13 before R2-001; review D-01/D-11 and D-02/D-03/D-04 before affected implementation. Agenda in MAINTENANCE_R2_001_DECISION_AGENDA.md. No code, migration, grant, release or formal approval changes in this checkpoint.
+
+## R2-001 — Draft review
+- State machine draft v0.1 prepared against RPD section 8.3, FR-06/07/17 and decision agenda. Proposal: mandatory independent approval, optional audited no-WO resolution, one non-cancelled WO per request with pre-start cancelled replacements, standalone WO, independent verification/rework, no auto grants/stock mutation. Review A–F in MAINTENANCE_R2_001_STATE_MACHINE_DRAFT_v0.1.md; D-10/D-11/D-13 remain PENDING, no migration/code/approval. Baseline 792 unchanged.
