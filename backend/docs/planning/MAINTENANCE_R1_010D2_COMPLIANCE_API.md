@@ -1,6 +1,6 @@
 # MGA-R1-010D2 — Compliance query/API
 
-Baseline D1 745 passed / 6849 assertions (112.51s), user report on e704b42. Target 759 (14 feature tests), runtime pending.
+Baseline D1 745 passed / 6849 assertions (112.51s), user report on e704b42. Full regression user report: 759 passed / 6965 assertions (104.39s) on bba5336.
 
 GET /api/v1/maintenance/operational-control/compliance?date=2026-12-10&company_id=1&obligation_status=overdue&per_page=15&page=1
 

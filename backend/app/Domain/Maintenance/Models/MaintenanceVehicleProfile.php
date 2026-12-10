@@ -107,6 +107,14 @@ final class MaintenanceVehicleProfile extends Model
         )->orderByDesc('from_date')->orderByDesc('id');
     }
 
+    public function operationalReminders(): HasMany
+    {
+        return $this->hasMany(
+            MaintenanceOperationalReminder::class,
+            'vehicle_profile_id'
+        )->orderByDesc('created_at')->orderByDesc('id');
+    }
+
     public function meterReadings(): HasMany
     {
         return $this->hasMany(
