@@ -125,7 +125,7 @@ Pengguna secara eksplisit menyetujui: "Setuju, gunakan created_at sebagai dasar 
 - Usulan teknis: jika ada beberapa log pada tanggal wajib yang sama, satu log tepat waktu cukup untuk memenuhi kewajiban harian; penilaian ketepatan masing-masing log tetap terpisah. Jangan menilai hanya log terakhir. Log dengan created_at tidak dapat dipercaya (misalnya data migrasi) memerlukan review, bukan asumsi tepat waktu.
 - Kalender Senin–Sabtu, pengecualian Minggu dan libur nasional tetap berlaku. Cuti bersama, libur internal, sumber dan kelengkapan kalender belum ditetapkan.
 
-### Next decision — pengecualian kendaraan (usulan, belum disetujui)
+### Usulan pengecualian kendaraan (riwayat pembahasan; konfirmasi pada addendum berikut)
 
 | Kondisi | Rekomendasi untuk pembahasan |
 |---|---|
@@ -139,6 +139,46 @@ Pengguna secara eksplisit menyetujui: "Setuju, gunakan created_at sebagai dasar 
 Usulan pengecualian: per unit kendaraan dan rentang tanggal lokal terbatas (mulai dan akhir inklusif), alasan wajib, actor dan waktu dicatat; pengajuan tidak otomatis exempt. GA berizin mengajukan, petugas lain berizin menyetujui/menolak, tidak self-approval; nama role dan permission konkret menunggu D-10. Usulan perubahan/pencabutan berjejak audit, tanpa hard delete, tanpa menghapus histori keterlambatan yang telah terjadi. Perlu keputusan apakah persetujuan setelah cutoff boleh mengubah status kewajiban historis, dan bagaimana audit perubahan itu terlihat; jangan mengimplementasikan retroaktivitas sebelum disepakati.
 
 Pengecualian dan reminder belum diimplementasikan; status schema/API kandidat tetap usulan. Perlu konfirmasi kondisi, tanggal awal wajib, otorisasi, retroaktivitas, penerima reminder dan audit. Tidak ada perubahan kode, migration, permission, scheduler, main/production atau deployment. Baseline tetap 650 passed / 6044 assertions; gate bisnis R1-010 dan release masih terbuka.
+
+## Addendum keputusan pengecualian dan kalender dinamis — 10 Desember 2026
+
+Pengguna mengonfirmasi kondisi pengecualian kendaraan yang diusulkan, GA mengajukan dan petugas berizin lain menyetujui tanpa self-approval, kendaraan baru wajib input pada hari kerja berikutnya, serta pengecualian berlaku surut tidak diperbolehkan. Pengguna kemudian menambahkan persyaratan eksplisit: hari kerja harus dapat diubah apabila jadwal kerja berubah. Ini konfirmasi rancangan pengembangan; sign-off formal GA belum tersedia.
+
+### Ketentuan yang dikonfirmasi pengguna
+- Kendaraan aktif dan digunakan atau tidak digunakan tetap wajib mencatat KM pada hari wajib; hasil pemeriksaan boleh sama, bukan log otomatis.
+- Servis, kerusakan yang membuat meter tidak dapat dibaca, dan transfer ketika meter tidak dapat diperiksa dapat menjadi alasan pengecualian melalui persetujuan. Transfer sendiri bukan pengecualian otomatis.
+- Kendaraan baru wajib mulai hari kerja berikutnya; kendaraan nonaktif tidak wajib sejak efektif nonaktif. Histori kewajiban lama harus dipertahankan.
+- Pengecualian melalui pengajuan GA dan keputusan petugas berizin lain. Dilarang self-approval. Periode dan alasan wajib; pengajuan tanpa persetujuan tidak menghapus kewajiban.
+- Pengecualian tidak boleh berlaku surut setelah cutoff; tidak boleh menghapus histori overdue/late sebelumnya.
+- Senin–Sabtu adalah konfigurasi awal, bukan konstanta kode. Hari wajib harus dapat diubah. Libur nasional tetap tidak wajib sesuai konfirmasi terdahulu. Cutoff inklusif 16:00:00 WIB dan created_at tetap berlaku.
+
+### Usulan desain kalender dinamis (belum diimplementasikan)
+- Simpan versi jadwal mingguan dengan effective_from lokal, himpunan hari ISO (1=Senin sampai 7=Minggu), actor, alasan dan audit. Contoh konfigurasi awal [1,2,3,4,5,6]. Jangan mengubah versi historis yang sudah berlaku; versi baru berlaku mulai tanggal efektif yang belum dimulai, tanpa overlap atau celah selama cakupan yang ditetapkan. Pilih versi berdasarkan tanggal kewajiban, bukan tanggal query.
+- Jika jadwal berubah menjadi Senin–Jumat, Sabtu sebelum tanggal efektif tetap hari wajib jika bukan libur nasional; Sabtu setelah tanggal efektif tidak wajib. Jadwal lama tidak ditimpa.
+- Libur nasional terverifikasi menjadi override terhadap jadwal mingguan. Jangan menyimpulkan kalender lengkap hanya dari daftar libur kosong; jika versi jadwal/kelengkapan libur/roster tidak diketahui, tandai kewajiban belum dapat ditentukan, bukan overdue. Cuti bersama, libur internal dan hari pengganti masih pending.
+- Hari Minggu tidak wajib dalam konfigurasi awal, bukan aturan permanen terpisah; keputusan kalender sebelumnya harus dibaca bersama addendum ini. Jika kelak Minggu dipilih sebagai hari kerja, aturan hari wajib mengikuti versi jadwal tersebut, kecuali libur nasional.
+- Usulan scope awal satu kalender bersama; dukungan per-PT, hak perubahan/publikasi kalender, workflow approval kalender dan batas tanggal efektif masih perlu konfirmasi. Tidak otomatis memakai default_company_id sebagai hak akses.
+- Usulan pengecualian memakai tanggal lokal mulai/akhir inklusif, status requested/approved/rejected (nama kandidat). Approval harus terjadi sebelum atau tepat cutoff tanggal mulai untuk berlaku pada tanggal tersebut; jika sudah terlambat, tolak pengajuan/rentang yang akan berlaku surut dan minta rentang baru untuk hari mendatang. Aturan final pencabutan/perpanjangan, rentang maksimal dan audit keputusan perlu dirinci. Jangan menimpa data meter atau histori kewajiban.
+- Awal kewajiban kendaraan baru mengikuti hari wajib berikutnya menurut versi kalender efektif dan libur nasional; jangan mengasumsikan besok selalu hari kerja.
+
+### Acceptance cases tambahan (usulan desain, bukan hasil test)
+
+| Kasus | Hasil rancangan |
+|---|---|
+| Jadwal awal Senin–Sabtu | Sabtu biasa wajib, Minggu tidak wajib |
+| Jadwal baru Senin–Jumat berlaku tanggal efektif mendatang | Sabtu setelah efektif tidak wajib; histori Sabtu sebelum efektif tetap |
+| Minggu dijadikan hari wajib dalam versi baru | Minggu setelah efektif wajib kecuali libur nasional |
+| Libur nasional jatuh pada hari yang dikonfigurasi wajib | not_required |
+| Petugas mengubah jadwal untuk menghapus overdue kemarin | Ditolak |
+| GA mengajukan pengecualian dan menyetujui sendiri | Ditolak |
+| Pengecualian belum approved | Kewajiban tetap berlaku |
+| Approval setelah cutoff tanggal mulai | Tidak boleh menghapus overdue tanggal itu |
+| Kendaraan baru pada Sabtu dalam konfigurasi awal, Senin libur nasional | Mulai wajib Selasa jika Selasa merupakan hari wajib |
+
+### Next decision — PIC dan manual reminder
+Usulan: daftar overdue menjadi antrean tindak lanjut GA; petugas berizin memilih admin penanggung jawab yang valid dan mencatat pengingat manual (waktu, aktor, penerima, kendaraan/tanggal, kanal, catatan). Tidak mengirim pesan otomatis. Reminder bukan penyelesaian kewajiban; status berubah sesuai pembacaan valid, bukan karena pengingat dikirim. Perlu keputusan apakah PIC ditetapkan per PT atau per kendaraan, bagaimana fallback jika belum ada PIC, apakah pencatatan pengingat wajib, dan siapa yang dapat mengelola kalender. Role/grant konkret menunggu D-10/D-11.
+
+Baseline 650 passed / 6044 assertions. Hanya dokumentasi. Belum ada ERD final, migration, endpoint, permission, scheduler, atau perubahan preview. Gate bisnis R1-010 tetap terbuka.
 
 ## Test
 ```bash
