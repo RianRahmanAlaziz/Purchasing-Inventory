@@ -59,6 +59,11 @@ final class MaintenancePlan extends Model
         return $this->hasMany(MaintenanceServiceCycle::class, 'plan_id')->orderByDesc('opened_at')->orderByDesc('id');
     }
 
+    public function serviceSubmissions(): HasMany
+    {
+        return $this->hasMany(MaintenanceServiceSubmission::class, 'plan_id')->orderByDesc('id');
+    }
+
     public function openCycle(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(MaintenanceServiceCycle::class, 'plan_id')->where('open_slot', 1);

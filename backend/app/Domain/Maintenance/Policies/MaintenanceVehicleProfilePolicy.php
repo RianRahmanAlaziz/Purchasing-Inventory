@@ -98,6 +98,12 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.operational.manage-pic');
     }
 
+    public function submitServiceEvidence(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewMeters($user, $profile) && $this->update($user, $profile)
+            && $user->can('maintenance.services.submit');
+    }
+
     public function delete(
         User $user,
         MaintenanceVehicleProfile $profile

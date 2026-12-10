@@ -1,6 +1,6 @@
 # MGA-R2-003A — Pure preventive due engine
 
-Baseline user report 807 passed / 7508 assertions / 132.93s, a94b3a1. New 47 unit cases, target 854 pending local runtime. No migration, grants, endpoints, writes, stock/finance changes or automatic reminders.
+Baseline user report 807 passed / 7508 assertions / 132.93s, a94b3a1. 47 unit cases passed in user-reported full regression 854 passed / 7714 assertions (156.82s), 47dd63c. No migration, grants, endpoints, writes, stock/finance changes or automatic reminders.
 
 ## Contract
 EvaluateServiceDue::evaluate(array $rule, ?array $baseline, array $current, CarbonImmutable $asOf): array. Caller supplies the immutable pinned cycle version (NOT latest version), verified baseline service_date (local WIB Y-m-d) and baseline meter snapshot, latest trusted as-of meter values for correct profile and type. Fixed-point strings matching DECIMAL(18,3), null means missing or not reliable. This pure evaluator does not validate source identity, reading timestamps, verifier or permissions, and does not itself fetch any rows. Future resolver must handle time ordering, correction evidence, current account and company access, missing/stale data policies and historical/as-of scope. No baseline/date invalid -> unknown on enabled triggers; no trigger -> unknown; meter reversal -> unknown; no implicit zero. Explicit verified zero is valid.
@@ -18,4 +18,4 @@ php artisan optimize:clear
 php artisan test --filter=EvaluateServiceDueTest
 php artisan test
 ```
-Serial testing only. No migration/seed. Runtime not run by assistant.
+Serial testing only. No migration/seed. Runtime not run by assistant; full regression passed per user.
