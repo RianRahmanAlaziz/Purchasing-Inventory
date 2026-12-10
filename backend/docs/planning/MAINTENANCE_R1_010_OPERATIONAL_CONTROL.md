@@ -110,10 +110,35 @@ Cutoff rancangan sebelumnya tetap 16.00 WIB; tidak ada pengecualian jam khusus S
 | Sabtu libur nasional | Ada | Ya | not_required; coverage recorded |
 | Hari Senin–Sabtu dengan kalender belum terverifikasi | Tidak ada | Ya | Belum dapat menentukan overdue resmi |
 
-### Keputusan berikutnya: ukuran ketepatan
-Rekomendasi untuk dikonfirmasi: measured_at menentukan tanggal kewajiban; created_at pertama menentukan tepat waktu, sampai dan termasuk 16:00:00 WIB (09:00:00 UTC). Backfill tetap diizinkan dan diklasifikasikan late jika entry melewati deadline tanggal pengukuran. Koreksi nilai tidak mengubah ketepatan. Jika terdapat lebih dari satu log pada hari wajib, cukup satu log yang dicatat tepat waktu untuk memenuhi ketepatan. Setelah konfirmasi, lanjut otorisasi dan masa berlaku pengecualian serta PIC reminder.
+### Ukuran ketepatan
+Konfirmasi pengguna telah diterima pada 10 Desember 2026; lihat addendum berikut. Aturan beberapa log pada satu hari tetap usulan teknis untuk memenuhi kewajiban harian.
 
 Tidak ada perubahan kode, schema, permission, scheduler, atau deployment. Preview existing tetap berlaku, baseline 650 passed / 6044 assertions. R1-010 business gate masih terbuka.
+
+## Addendum keputusan ketepatan — 10 Desember 2026
+
+Pengguna secara eksplisit menyetujui: "Setuju, gunakan created_at sebagai dasar ketepatan input, batas inklusif 16:00:00 WIB, input terlambat tetap diperbolehkan dan koreksi tidak menghapus status keterlambatan. Lanjutkan sesuai rundown." Dicatat sebagai keputusan rancangan pengembangan, bukan sign-off formal GA.
+
+- measured_at tetap menentukan tanggal pengukuran dalam Asia/Jakarta; created_at asli yang ditetapkan server menentukan ketepatan input pada tanggal tersebut.
+- Tepat pukul 16:00:00 WIB (09:00:00 UTC) masih tepat waktu; setelah batas tersebut terlambat. Sebelum atau tepat pada batas, tanpa log berstatus pending; setelah batas tanpa log berstatus overdue apabila kalender dan kewajiban diketahui.
+- Input terlambat dan backfill tetap diperbolehkan melalui validasi R1-009; late tidak diubah menjadi on_time hanya karena measured_at lebih awal atau koreksi nilai. Jangan memperbarui created_at saat koreksi.
+- Usulan teknis: jika ada beberapa log pada tanggal wajib yang sama, satu log tepat waktu cukup untuk memenuhi kewajiban harian; penilaian ketepatan masing-masing log tetap terpisah. Jangan menilai hanya log terakhir. Log dengan created_at tidak dapat dipercaya (misalnya data migrasi) memerlukan review, bukan asumsi tepat waktu.
+- Kalender Senin–Sabtu, pengecualian Minggu dan libur nasional tetap berlaku. Cuti bersama, libur internal, sumber dan kelengkapan kalender belum ditetapkan.
+
+### Next decision — pengecualian kendaraan (usulan, belum disetujui)
+
+| Kondisi | Rekomendasi untuk pembahasan |
+|---|---|
+| Aktif dan digunakan | Wajib input KM |
+| Aktif tetapi tidak digunakan | Tetap wajib mencatat hasil pengecekan KM, nilai dapat sama dengan sebelumnya; jangan membuat log otomatis |
+| Sedang servis atau rusak sehingga meter tidak dapat dibaca | Dapat dikecualikan hanya dengan alasan dan persetujuan petugas berizin |
+| In transit / dipindah PT | Tetap wajib jika KM dapat diperiksa; jika tidak, pengecualian beralasan melalui proses yang sama |
+| Baru terdaftar | Usulan kewajiban mulai hari wajib berikutnya setelah registrasi profil eligible |
+| Nonaktif | Tidak wajib sejak tanggal efektif nonaktif; histori sebelum nonaktif tetap dipertahankan |
+
+Usulan pengecualian: per unit kendaraan dan rentang tanggal lokal terbatas (mulai dan akhir inklusif), alasan wajib, actor dan waktu dicatat; pengajuan tidak otomatis exempt. GA berizin mengajukan, petugas lain berizin menyetujui/menolak, tidak self-approval; nama role dan permission konkret menunggu D-10. Usulan perubahan/pencabutan berjejak audit, tanpa hard delete, tanpa menghapus histori keterlambatan yang telah terjadi. Perlu keputusan apakah persetujuan setelah cutoff boleh mengubah status kewajiban historis, dan bagaimana audit perubahan itu terlihat; jangan mengimplementasikan retroaktivitas sebelum disepakati.
+
+Pengecualian dan reminder belum diimplementasikan; status schema/API kandidat tetap usulan. Perlu konfirmasi kondisi, tanggal awal wajib, otorisasi, retroaktivitas, penerima reminder dan audit. Tidak ada perubahan kode, migration, permission, scheduler, main/production atau deployment. Baseline tetap 650 passed / 6044 assertions; gate bisnis R1-010 dan release masih terbuka.
 
 ## Test
 ```bash
