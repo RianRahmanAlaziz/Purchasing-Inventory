@@ -1,6 +1,6 @@
 # MGA-R1-010F3 — Security, performance & release review
 
-F2 baseline user report 789 passed / 7310 assertions (113.45s), 53acc05. F3 adds 3 tests; target 792, runtime pending.
+F2 baseline user report 789 passed / 7310 assertions (113.45s), 53acc05. F3 adds 3 tests; user reports 792 passed / 7349 assertions (125.16s) on 89e0230. All 13 A1–F3 subtasks pass local regression. Actual benchmark output (query count, elapsed, SQL time) was not supplied. Synthetic query-budget test passed as part of reported full suite, not a production capacity sign-off.
 
 ## Review findings and changes
 - Compliance exact count scans all candidates in 100-row batches. Prior code repeated calendar/version/holiday lookups for every profile. Memoize calendar and day evidence by effective enrollment calendar ID, within one date/report transaction only. Preserve unknown/no calendar, distinct company/date, stable sorting, exact filtering and total. Never use cache for mutation currentRead; reminder locks unchanged. Per-profile enrollment, exemptions, readings, PIC and count still query individually; not constant query complexity. Historical report query snapshot depends on MySQL isolation; cache does not create full snapshot guarantees. No change to business logic or API shape.
@@ -22,7 +22,7 @@ No fresh/reset or reseed. Record actual benchmark line, full pass count/assertio
 ## Remaining release gates
 | Gate | Status |
 |---|---|
-| Technical F3 regression & synthetic benchmark | pending user run |
+| Technical F3 regression & synthetic query budget | passed per user; actual benchmark metrics and representative capacity acceptance pending |
 | R0-004 23 requirements GA validation, R0-005 decision register | pending formal approval |
 | D-01 asset classification, D-10 matrix actor/permission, D-11 owner PT/scope | pending; global permission is not tenant authorization |
 | D-13 Request/WO state machine | pending; prerequisite R2-001 with D-10 |

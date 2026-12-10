@@ -85,12 +85,12 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 - [ ] **MGA-R1-007** `[P1]` API master kendaraan/alber: metadata, identitas, status, relasi aset. **Deps:** R1-006. **DoD:** validasi dan ownership diuji.
 - [ ] **MGA-R1-008** `[P1]` ERD/migration histori odometer/hourmeter, input manual harian (FR-03; VEH-01). **Deps:** R1-006. **DoD:** nilai tidak menurun tanpa koreksi beralasan dan audit.
 - [ ] **MGA-R1-009** `[P1]` API log KM/meter, riwayat, last-reading, pencegahan duplikasi, koreksi beralasan. **Deps:** R1-008. **DoD:** test chronological, duplicate, forbidden.
-- [ ] **MGA-R1-010** `[P1]` Deteksi log operational control terlambat (VEH-02), manual reminder dulu. **Deps:** R1-009. **DoD:** definisi overdue disetujui; belum mengirim pengingat otomatis tanpa jadwal.
-- [ ] **MGA-R1-011** `[P0]` Feature test R1: role/record ownership, data per PT, validasi kendaraan, audit KM, dan rollback. **DoD:** seluruh tes baru + regresi existing lulus.
+- [ ] **MGA-R1-010** `[P1]` Deteksi log operational control terlambat (VEH-02), manual reminder dulu. **Status:** regression lokal A1–F3 lulus (792/7349 pada 89e0230); sign-off GA dan data operasional nyata masih pending. **Deps:** R1-009. **DoD:** definisi overdue disetujui; belum mengirim pengingat otomatis tanpa jadwal.
+- [ ] **MGA-R1-011** `[P0]` Feature test R1: role/record ownership, data per PT, validasi kendaraan, audit KM, dan rollback. **Status:** regression lokal 792/7349 (125.16s), scope global sementara; final per-PT/ownership, capacity review dan sign-off belum ditutup. **DoD:** seluruh tes baru + regresi existing lulus.
 
 ## 5. R2 — Preventive maintenance, dokumen, requests, Work Order
 
-- [ ] **MGA-R2-001** `[P0]` Finalisasi state machine Request & Work Order beserta role, creator, approver, teknisi. **Deps:** D-10, D-13. **DoD:** state diagram disahkan; status masih proposal sampai tahap ini.
+- [ ] **MGA-R2-001** `[P0]` Finalisasi state machine Request & Work Order beserta role, creator, approver, teknisi. **Deps:** D-10, D-13. **Status:** BLOCKED — agenda keputusan siap (`MAINTENANCE_R2_001_DECISION_AGENDA.md`), belum ada state machine final. **DoD:** state diagram disahkan; status masih proposal sampai tahap ini.
 - [ ] **MGA-R2-002** `[P1]` ERD/migration maintenance plan untuk kendaraan dan alat berat (FR-04; VEH-03..06). **Deps:** D-02, D-03. **DoD:** interval KM/jam/hari dapat dibedakan.
 - [ ] **MGA-R2-003** `[P1]` Service penghitung jatuh tempo, toleransi, dan histori servis. **Deps:** R2-002. **DoD:** tes batas KM yang disahkan, kalender, repeat dan reset pascaservis.
 - [ ] **MGA-R2-004** `[P1]` API jadwal servis + daftar due/overdue + rekaman servis selesai. **Deps:** R2-003. **DoD:** data terurut, filter, status & audit.
