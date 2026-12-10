@@ -1,6 +1,6 @@
 # MGA-R2-002A — Maintenance plan schema foundation
 
-User confirms seven preventive rules on 10 December 2026. Baseline 792/7349 (89e0230). Development/test-only schema foundation, not permission to deploy or formal GA approval. 7 feature tests target 799 pending runtime.
+User confirms seven preventive rules on 10 December 2026. Baseline 792/7349 (89e0230). Development/test-only schema foundation, not permission to deploy or formal GA approval. 7 feature tests passed in user-reported full regression: 799 passed / 7424 assertions (158.29s), b499af3.
 
 ## ERD / technical choices
 maintenance_vehicle_profiles 1:N maintenance_plans 1:N maintenance_plan_versions. Profile already belongs to one maintenance_asset, so do not duplicate asset/company identifiers. Plan identity = unique profile + stable service_code, allowing separate service tasks. No is_active flag yet: lifecycle cannot silently erase obligation. Version unique plan/effective_from, service_name, interval_km/interval_months/interval_hours, warning_km/days/hours, publisher, publication time, reason. NULL disables trigger; any enabled trigger uses OR. Decimal 18,3 same as existing readings. Row-local CHECK: at least one positive interval, maximum 10000 for any KM trigger, warnings nonnegative and lower than associated KM/hour interval, warning requires matching trigger, text nonblank. Calendar warning bound depends on actual month/date and must be validated in Action. Defaults 10000 KM / 2 months and 1000 KM /14 days belong to future authorized publication Action, not schema defaults; hour interval and warning must be explicitly configured. No default plan or baseline. Restrictive FKs, ordinary model update/delete refused; raw/quiet/bulk bypass model events, not DB immutability. Down checks history before any DDL.
@@ -17,4 +17,4 @@ php artisan test --filter=MaintenancePlanSchemaTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-No fresh/reset/reseed, no parallel, verify DB names. SQLite in-memory seeder compatibility uses LENGTH/TRIM like E1. Runtime not executed by assistant. Target 799 tests; formal GA D-02/D-03 pending, no main merge/deploy.
+No fresh/reset/reseed, no parallel, verify DB names. SQLite in-memory seeder compatibility uses LENGTH/TRIM like E1. Runtime not executed by assistant; user reports 799 passed; formal GA D-02/D-03 pending, no main merge/deploy.

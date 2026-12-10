@@ -51,4 +51,9 @@ final class MaintenancePlanVersion extends Model
     {
         return $this->belongsTo(User::class, 'published_by');
     }
+
+    public function cycles(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(MaintenanceServiceCycle::class, 'plan_version_id');
+    }
 }

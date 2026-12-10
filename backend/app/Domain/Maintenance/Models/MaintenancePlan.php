@@ -48,4 +48,19 @@ final class MaintenancePlan extends Model
     {
         return $this->hasMany(MaintenancePlanVersion::class, 'plan_id')->orderByDesc('effective_from');
     }
+
+    public function serviceRecords(): HasMany
+    {
+        return $this->hasMany(MaintenanceServiceRecord::class, 'plan_id')->orderByDesc('service_date')->orderByDesc('id');
+    }
+
+    public function serviceCycles(): HasMany
+    {
+        return $this->hasMany(MaintenanceServiceCycle::class, 'plan_id')->orderByDesc('opened_at')->orderByDesc('id');
+    }
+
+    public function openCycle(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(MaintenanceServiceCycle::class, 'plan_id')->where('open_slot', 1);
+    }
 }
