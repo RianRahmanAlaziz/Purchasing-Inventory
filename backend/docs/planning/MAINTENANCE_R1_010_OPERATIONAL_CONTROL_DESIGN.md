@@ -147,3 +147,6 @@ Implementasikan satu paket per iterasi pada feature branch. Jangan menaikkan bas
 
 ## Addendum implementasi A1
 Paket A dibagi A1 schema/model/guard dan A2 publication API/resolver. A1 menambah parent maintenance_national_holiday_years untuk lock per tahun; FK holiday set ke parent. Set menyimpan verified_complete (default false), source_reference, published_by, published_at, reason sebagai snapshot attestation; tidak ada kolom verified_by terpisah karena belum ada workflow verifikator independen yang disetujui. API A2 harus mewajibkan attestation; A1 belum mengklaim set resmi telah diverifikasi. Enam tabel ditambahkan, bukan sepuluh sekaligus. Lihat MAINTENANCE_R1_010A1_CALENDAR_SCHEMA.md. Target 660 tests pending.
+
+## Addendum A2
+A1 full regression 660 passed. A2 implements seven routes, permissions with existing global scope, append-only publication and calendar-day resolver. No schema change. Contract and limitations: MAINTENANCE_R1_010A2_CALENDAR_API.md. Target 676, pending runtime; concurrent publisher test remains F gate.

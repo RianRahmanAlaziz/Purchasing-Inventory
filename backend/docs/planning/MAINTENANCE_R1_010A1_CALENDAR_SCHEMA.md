@@ -1,6 +1,6 @@
 # MGA-R1-010A1 — Calendar schema foundation
 
-Baseline 650 passed / 6044 assertions (f6410d3), reported by user. Target 660 after ten schema tests; not yet runtime verified.
+Baseline 650 passed / 6044 assertions (f6410d3), reported by user. Full regression reported by user on 3c877f6: 660 passed / 6134 assertions (138.48s).
 A1 implements six tables and six guarded models, plus Company deletion protection. A2 will implement authorized publication, future-effective rules, input validation, audit atomicity, resolver and concurrency. No new routes or grants in A1.
 
 ## Schema

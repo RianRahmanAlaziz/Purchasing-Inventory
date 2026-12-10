@@ -29,7 +29,7 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
 | SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Gate teknis teruji; release gate pending |
 | MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | Teruji lokal |
-| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | Preview teruji lokal; A1 schema/model implemented, test pending; A2–F dan sign-off pending |
+| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | A1 teruji lokal; A2 API/resolver implemented, test pending; B–F dan sign-off pending |
 | MGA-R1-011 | R1 final, tests dan dokumentasi | Gate teknis teruji lokal; final sign-off BLOCKED |
 
 R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integrasi/UAT/release. Pertahankan ID dan gate Master TODO.
@@ -87,11 +87,17 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 ## R1-010A1 — Schema kalender dan libur nasional
 - Paket A dipecah menjadi A1 schema/model/guard dan A2 publication API/resolver agar migration dapat diuji terpisah. Tambah enam tabel: calendar/version/event, holiday year parent/set/detail. Holiday year parent disiapkan sebagai lock untuk publikasi pertama dan berikutnya. FK restrict, unique PT, unique tanggal efektif per kalender/tahun, unique event per versi dan tanggal libur per set.
 - Model guarded; belum ada endpoint atau action publikasi. Immutable published version, validasi weekday/year, attestation, audit atomik dan future effective akan ditegakkan A2; constraint DB saja tidak membuktikan aturan bisnis. Tidak ada seed kalender/libur maupun permission/grant.
-- DeleteCompany menolak soft-delete bila kalender sudah ada; pemeriksaan menggunakan lock yang sama dengan Company existing. Rollback migration menolak jika ada data di salah satu tabel baru sebelum DDL. Test schema 10 baru, target 660, belum runtime.
+- DeleteCompany menolak soft-delete bila kalender sudah ada; pemeriksaan menggunakan lock yang sama dengan Company existing. Rollback migration menolak jika ada data di salah satu tabel baru sebelum DDL. 10 schema test lulus; laporan pengguna 660 passed / 6134 assertions (138.48s) pada 3c877f6.
 - Lihat MAINTENANCE_R1_010A1_CALENDAR_SCHEMA.md. D-10/D-11, sign-off dan release gate masih terbuka.
+
+## R1-010A2 — Publication API dan resolver
+- 7 endpoint kalender/libur nasional, 2 permission tambahan tanpa grant (maintenance.calendars.view/manage) + existing vehicle global read/manage scope; 16 feature tests termasuk rollback audit/dataset. Tidak ada migration baru.
+- Kalender per PT, default hari awal Senin–Sabtu hanya saat create, versi berikutnya wajib working_days eksplisit. Tanggal efektif lokal WIB harus lebih dari hari ini dan lebih besar dari versi terakhir. Company -> calendar lock; national holiday year parent lock. Duplicate/retroactive 409, malformed 422. Tidak ada PATCH/DELETE.
+- Holiday set lengkap berdasarkan pernyataan eksplisit publisher berizin + referensi sumber + alasan, bukan verifikasi pemerintah otomatis. Resolver memilih versi menurut tanggal kewajiban; hari kerja dengan holiday set belum siap -> unknown. Tidak ada seed tanggal resmi, compliance atau reminder.
+- Target 676 tests (660 + 16), belum terverifikasi runtime. Independent concurrent publisher tests ditunda ke F (locking design dan rollback teruji setelah runtime). D-10/D-11, sign-off dan release masih pending. Lihat MAINTENANCE_R1_010A2_CALENDAR_API.md.
 
 ## Quality gate
 Satu task/paket dependensi per iterasi. Review source, migration baru saja, positive/negative/401/403/409/422, audit/lock/idempotensi bila relevan, regression, update baseline dan commit. Perubahan kebutuhan melalui CR. Frontend dan integrasi eksternal ditunda.
 
 ## Next
-Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (laporan pengguna). R1-010A1 diimplementasikan. Verifikasi DB testing, jalankan migration baru, php artisan test --filter=MaintenanceOperationalCalendarSchemaTest, lalu php artisan test serial. Target 660 passed, belum terverifikasi runtime. Lanjut A2 (publication API, permission, resolver, audit transaction) setelah A1 lulus. Paket berikutnya B enrollment/PIC, C exemption, D evaluasi ketepatan, E reminder, F integrasi/regression. R0-004/R0-005 serta D-01/D-10/D-11 dan sign-off formal masih terbuka; jangan memberikan grant atau menganggap per-PT scoping final. D-10/D-13 diperlukan sebelum R2-001; D-02/D-03/D-04 sebelum fitur terkait R2. Jangan lanjut implementasi R2, merge main atau deploy sebelum gate relevan terpenuhi.
+Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (laporan pengguna). R1-010A1 lulus 660/6134. A2 diimplementasikan; php artisan test --filter=MaintenanceOperationalCalendarApiTest, kemudian php artisan test serial. Target 676, belum runtime; lanjut B setelah lulus. Independent publication concurrency tetap gate F. Paket berikutnya B enrollment/PIC, C exemption, D evaluasi ketepatan, E reminder, F integrasi/regression. R0-004/R0-005 serta D-01/D-10/D-11 dan sign-off formal masih terbuka; jangan memberikan grant atau menganggap per-PT scoping final. D-10/D-13 diperlukan sebelum R2-001; D-02/D-03/D-04 sebelum fitur terkait R2. Jangan lanjut implementasi R2, merge main atau deploy sebelum gate relevan terpenuhi.

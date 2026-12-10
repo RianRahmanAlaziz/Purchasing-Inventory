@@ -22,6 +22,8 @@ use App\Http\Controllers\Api\V1\MaintenanceAssetRegistrationController;
 use App\Http\Controllers\Api\V1\MaintenanceItemClassificationController;
 use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
+use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
+use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
@@ -138,6 +140,21 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('profile')
             ->middleware('can:maintenance.vehicles.manage')
             ->name('vehicle-profiles.update');
+
+        Route::get('/operational-calendars', [MaintenanceOperationalCalendarController::class, 'index'])
+            ->name('operational-calendars.index');
+        Route::post('/operational-calendars', [MaintenanceOperationalCalendarController::class, 'store'])
+            ->name('operational-calendars.store');
+        Route::get('/operational-calendars/{calendar}/versions', [MaintenanceOperationalCalendarController::class, 'versions'])
+            ->whereNumber('calendar')->name('operational-calendars.versions');
+        Route::post('/operational-calendars/{calendar}/versions', [MaintenanceOperationalCalendarController::class, 'publish'])
+            ->whereNumber('calendar')->name('operational-calendars.publish');
+        Route::get('/national-holiday-sets', [MaintenanceNationalHolidayController::class, 'index'])
+            ->name('national-holiday-sets.index');
+        Route::get('/national-holiday-sets/{holidaySet}', [MaintenanceNationalHolidayController::class, 'show'])
+            ->whereNumber('holidaySet')->name('national-holiday-sets.show');
+        Route::post('/national-holiday-sets', [MaintenanceNationalHolidayController::class, 'store'])
+            ->name('national-holiday-sets.store');
 
         Route::get('/operational-control', MaintenanceOperationalControlController::class)
             ->name('operational-control.index');
