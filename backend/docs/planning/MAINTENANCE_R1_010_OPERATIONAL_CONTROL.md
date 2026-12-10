@@ -175,10 +175,21 @@ Pengguna mengonfirmasi kondisi pengecualian kendaraan yang diusulkan, GA mengaju
 | Approval setelah cutoff tanggal mulai | Tidak boleh menghapus overdue tanggal itu |
 | Kendaraan baru pada Sabtu dalam konfigurasi awal, Senin libur nasional | Mulai wajib Selasa jika Selasa merupakan hari wajib |
 
-### Next decision — PIC dan manual reminder
+### Usulan PIC dan manual reminder (riwayat; keputusan pada addendum berikut)
 Usulan: daftar overdue menjadi antrean tindak lanjut GA; petugas berizin memilih admin penanggung jawab yang valid dan mencatat pengingat manual (waktu, aktor, penerima, kendaraan/tanggal, kanal, catatan). Tidak mengirim pesan otomatis. Reminder bukan penyelesaian kewajiban; status berubah sesuai pembacaan valid, bukan karena pengingat dikirim. Perlu keputusan apakah PIC ditetapkan per PT atau per kendaraan, bagaimana fallback jika belum ada PIC, apakah pencatatan pengingat wajib, dan siapa yang dapat mengelola kalender. Role/grant konkret menunggu D-10/D-11.
 
 Baseline 650 passed / 6044 assertions. Hanya dokumentasi. Belum ada ERD final, migration, endpoint, permission, scheduler, atau perubahan preview. Gate bisnis R1-010 tetap terbuka.
+
+## Addendum keputusan PIC, reminder dan kalender per PT — 10 Desember 2026
+
+Pengguna mengonfirmasi PIC per kendaraan; GA memberi reminder manual dan wajib mencatat histori; kalender dikelola user dengan permission khusus; kalender dapat berbeda per PT; kalender berversi dengan tanggal efektif dan audit, tanpa perubahan berlaku surut. Ini keputusan rancangan pengembangan yang dikonfirmasi pengguna, bukan sign-off formal GA.
+
+- Keputusan ini menggantikan usulan satu kalender bersama. Senin–Sabtu hanya konfigurasi awal per PT; perubahan tidak menimpa periode historis. Libur nasional tetap dikecualikan.
+- PIC per kendaraan tidak otomatis berarti hak akses, bukan holder Inventory, dan bukan PIC per PT. Usulan teknis: satu akun aktif sebagai PIC pada suatu waktu; perubahan assignment diaudit dan berlaku prospektif. Jika belum ada PIC atau akun tidak aktif, tampilkan masalah konfigurasi; jangan menebak penerima.
+- GA berizin melakukan reminder di luar sistem secara manual dan wajib mencatat histori tindakan. Tidak ada pengiriman otomatis; audit merekam klaim tindakan manual, bukan bukti pesan diterima. Reminder tidak menyelesaikan overdue.
+- Pengelolaan kalender menggunakan permission khusus dan scope yang diotorisasi; tidak mewajibkan nama role tertentu atau mengasumsikan akses hanya karena default_company_id.
+- ERD, kontrak endpoint, matriks permission kandidat, test dan pembagian implementasi tersedia pada MAINTENANCE_R1_010_OPERATIONAL_CONTROL_DESIGN.md. Seluruh nama tabel/endpoint/permission tambahan merupakan proposal teknis, belum kode.
+- Masih perlu sign-off dan validasi rincian seperti dasar PT penentu kalender saat transfer (usulan owner PT), kelengkapan libur nasional, cuti bersama/libur internal, histori enrollment, penanganan PIC tidak aktif dan otorisasi konkret D-10/D-11. Tidak ada penerapan aturan baru pada production. Baseline 650 passed / 6044 assertions.
 
 ## Test
 ```bash
