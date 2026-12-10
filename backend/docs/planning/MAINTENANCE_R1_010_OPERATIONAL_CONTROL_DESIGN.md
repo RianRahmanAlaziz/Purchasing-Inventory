@@ -159,3 +159,6 @@ B1 passed 684/6386. B2 implements four nested history endpoints, existing vehicl
 
 ## Addendum C1
 B2 full regression 698 passed / 6527 assertions (141.70s), reported by user on 2008a7d. C split into C1 schema/model and C2 approval Action/API. C1 adds two tables, restrictive history links, status and date-range CHECK constraints, guarded models and eight schema tests. No routes, workflow, grants or compliance changes. C2 must validate eligibility, cutoff, non-self approval, overlap and atomic audit under parent locks; revocation/extension still open. See MAINTENANCE_R1_010C1_EXEMPTION_SCHEMA.md. Target 706 pending runtime.
+
+## Addendum C2
+C1 lulus 706/6593. C2 adds five routes, three action permissions with vehicle global scope, locked request/decision workflow and atomic audit, inclusive start cutoff and overlap guard, internal approved exemption resolver. Pending overlaps allowed; rejection after cutoff allowed, no self-decision. Whole interval enrollment validation, no approved revocation/extension, no migration. See MAINTENANCE_R1_010C2_EXEMPTION_API.md. Target 722 pending runtime. D–F remain open.

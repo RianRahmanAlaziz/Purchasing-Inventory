@@ -1,6 +1,6 @@
 # MGA-R1-010C1 — Vehicle Exemption schema
 
-Baseline B2: 698 passed / 6527 assertions (141.70s), user reported on 2008a7d. C1 target 706 (8 new schema tests), runtime pending.
+Baseline B2: 698 passed / 6527 assertions (141.70s), user reported on 2008a7d. C1 full regression reported by user on db5d099: 706 passed / 6593 assertions (129.47s).
 
 ## Schema
 - maintenance_vehicle_exemptions: vehicle_profile_id, inclusive from_date/to_date (local WIB), status default requested, reason, requested_by/at, nullable decided_by/at/decision_reason. Restrictive foreign keys, index profile/status/from/to, CHECK from_date <= to_date and status requested/approved/rejected.

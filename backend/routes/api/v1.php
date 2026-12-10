@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\MaintenanceAssetRegistrationController;
 use App\Http\Controllers\Api\V1\MaintenanceItemClassificationController;
 use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
+use App\Http\Controllers\Api\V1\MaintenanceVehicleExemptionController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleOperationalHistoryController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
 use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
@@ -165,6 +166,17 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('profile')->name('pic-assignments.index');
         Route::post('/vehicle-profiles/{profile}/pic-assignments', [MaintenanceVehicleOperationalHistoryController::class, 'assign'])
             ->whereNumber('profile')->name('pic-assignments.store');
+
+        Route::get('/vehicle-exemptions', [MaintenanceVehicleExemptionController::class, 'index'])
+            ->name('vehicle-exemptions.index');
+        Route::post('/vehicle-exemptions', [MaintenanceVehicleExemptionController::class, 'store'])
+            ->name('vehicle-exemptions.store');
+        Route::get('/vehicle-exemptions/{exemption}', [MaintenanceVehicleExemptionController::class, 'show'])
+            ->whereNumber('exemption')->name('vehicle-exemptions.show');
+        Route::post('/vehicle-exemptions/{exemption}/approve', [MaintenanceVehicleExemptionController::class, 'approve'])
+            ->whereNumber('exemption')->name('vehicle-exemptions.approve');
+        Route::post('/vehicle-exemptions/{exemption}/reject', [MaintenanceVehicleExemptionController::class, 'reject'])
+            ->whereNumber('exemption')->name('vehicle-exemptions.reject');
 
         Route::get('/operational-control', MaintenanceOperationalControlController::class)
             ->name('operational-control.index');

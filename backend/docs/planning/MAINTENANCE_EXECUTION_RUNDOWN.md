@@ -29,7 +29,7 @@ Semua keputusan bisnis GA tetap pending sampai ada sign-off.
 | SYNC-002G | PT pembeli tetap pemilik (usulan D-11); lokasi Inventory, transfer | Teruji lokal |
 | SYNC-003 | Concurrency, rollback, RBAC, regression, audit data production | Gate teknis teruji; release gate pending |
 | MGA-R1-009 | API meter, history/latest, koreksi audit, kronologi, meter mode guard | Teruji lokal |
-| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | A1–B2 teruji lokal; C1 exemption schema implemented, test pending; C2–F dan sign-off pending |
+| MGA-R1-010 | Operational control, definisi overdue disetujui, manual reminder | A1–C1 teruji lokal; C2 exemption API implemented, test pending; D–F dan sign-off pending |
 | MGA-R1-011 | R1 final, tests dan dokumentasi | Gate teknis teruji lokal; final sign-off BLOCKED |
 
 R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integrasi/UAT/release. Pertahankan ID dan gate Master TODO.
@@ -111,10 +111,16 @@ R2 preventive/request/WO -> R3 spare part/ATK -> R4 operasional GA -> R5 integra
 ## R1-010C1 — Vehicle Exemption schema
 - Paket C dibagi C1 schema/model/relasi dan C2 Action/API. Tambah maintenance_vehicle_exemptions dan maintenance_vehicle_exemption_events. Status awal requested; kandidat terminal approved/rejected; tanggal lokal WIB inklusif, requester/decider, reason dan timestamp; audit before/after, actor dan action. Restrictive FK, index profile/status/range, DB CHECK rentang tanggal dan status. Rollback menolak jika ada histori sebelum DDL.
 - C1 belum menerapkan workflow atau mengubah status compliance. C2 wajib menegakkan izin terpisah, no self-approval, cutoff dan no retroactive, eligibility/enrollment, approved overlap di bawah lock Asset -> Profile -> Exemption, audit atomik. DB constraint saja tidak cukup untuk invariant lintas baris atau actor. Tidak ada route/grant, auto-exemption, stock change atau reminder. Revocation/extension belum disepakati.
-- 8 schema tests baru, target 706 passed, belum runtime. Lihat MAINTENANCE_R1_010C1_EXEMPTION_SCHEMA.md. D-10/D-11, formal GA sign-off, lifecycle dan release gate tetap terbuka.
+- 8 schema tests lulus; laporan pengguna 706 passed / 6593 assertions (129.47s) pada db5d099. Lihat MAINTENANCE_R1_010C1_EXEMPTION_SCHEMA.md. D-10/D-11, formal GA sign-off, lifecycle dan release gate tetap terbuka.
+
+## R1-010C2 — Vehicle Exemption API
+- 5 endpoint dan 3 permission tambahan tanpa grant; existing vehicle global scope. Pengajuan/approval/rejection diaudit atomik; requester berbeda dari decider, status terminal, no PATCH/DELETE. Reason wajib; actor/status/time server-owned.
+- Asset -> Profile -> Exemption locking, enrollment current reads untuk seluruh rentang inklusif, kalender milik owner PT sementara; active vehicle odometer/both. Request dan approval harus sebelum atau tepat 16:00:00 WIB tanggal mulai. Reject oleh petugas lain boleh setelah cutoff. Approved overlap ditolak saat request dan approval; pending overlap boleh, keputusan pertama yang sah menang.
+- Resolver exemption internal memerlukan approved, actor berbeda, keputusan tidak melewati cutoff, tanggal dalam periode dan keputusan sudah terjadi pada as_of; belum menentukan compliance. Tidak mengubah meter/enrollment/PIC/stock/preview.
+- 16 feature tests baru, target 722, runtime pending. Race independen tetap gate F. Tidak ada migration. Batas maksimal periode, revoke/extension, formal sign-off, D-10/D-11 dan lifecycle/release tetap terbuka. Lihat MAINTENANCE_R1_010C2_EXEMPTION_API.md.
 
 ## Quality gate
 Satu task/paket dependensi per iterasi. Review source, migration baru saja, positive/negative/401/403/409/422, audit/lock/idempotensi bila relevan, regression, update baseline dan commit. Perubahan kebutuhan melalui CR. Frontend dan integrasi eksternal ditunda.
 
 ## Next
-Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (laporan pengguna). R1-010A1 lulus 660/6134; A2 lulus 676/6315. B1 lulus 684/6386. B2 lulus 698/6527. C1 diimplementasikan; verifikasi database purchasing_test, php artisan migrate --env=testing, php artisan test --filter=MaintenanceVehicleExemptionSchemaTest lalu php artisan test serial. Target 706, belum runtime; lanjut C2 Action/API setelah lulus. Independent publication concurrency tetap gate F. Paket berikutnya C exemption, D evaluasi ketepatan, E reminder, F integrasi/regression. R0-004/R0-005 serta D-01/D-10/D-11 dan sign-off formal masih terbuka; jangan memberikan grant atau menganggap per-PT scoping final. D-10/D-13 diperlukan sebelum R2-001; D-02/D-03/D-04 sebelum fitur terkait R2. Jangan lanjut implementasi R2, merge main atau deploy sebelum gate relevan terpenuhi.
+Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (laporan pengguna). R1-010A1 lulus 660/6134; A2 lulus 676/6315. B1 lulus 684/6386. B2 lulus 698/6527. C1 lulus 706/6593. C2 diimplementasikan; php artisan test --filter=MaintenanceVehicleExemptionApiTest lalu php artisan test serial. Target 722, belum runtime; lanjut D setelah lulus. Tidak ada migration baru. Independent publication concurrency tetap gate F. Paket berikutnya C exemption, D evaluasi ketepatan, E reminder, F integrasi/regression. R0-004/R0-005 serta D-01/D-10/D-11 dan sign-off formal masih terbuka; jangan memberikan grant atau menganggap per-PT scoping final. D-10/D-13 diperlukan sebelum R2-001; D-02/D-03/D-04 sebelum fitur terkait R2. Jangan lanjut implementasi R2, merge main atau deploy sebelum gate relevan terpenuhi.
