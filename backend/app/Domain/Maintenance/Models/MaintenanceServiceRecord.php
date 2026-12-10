@@ -54,6 +54,11 @@ final class MaintenanceServiceRecord extends Model
         return $this->belongsTo(MaintenanceMeterReading::class, 'hourmeter_reading_id');
     }
 
+    public function decision(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(MaintenanceServiceDecision::class, 'service_record_id');
+    }
+
     public function recorder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');

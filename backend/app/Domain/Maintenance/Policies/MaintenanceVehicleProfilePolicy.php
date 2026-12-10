@@ -98,6 +98,11 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.operational.manage-pic');
     }
 
+    public function viewServiceHistory(User $user): bool
+    {
+        return $this->viewMeterCoverage($user) && $user->can('maintenance.services.view');
+    }
+
     public function submitServiceEvidence(User $user, MaintenanceVehicleProfile $profile): bool
     {
         return $this->viewMeters($user, $profile) && $this->update($user, $profile)

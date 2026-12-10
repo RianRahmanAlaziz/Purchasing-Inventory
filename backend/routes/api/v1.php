@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
 use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
 use App\Http\Controllers\Api\V1\MaintenancePlanController;
 use App\Http\Controllers\Api\V1\MaintenanceServiceScheduleController;
+use App\Http\Controllers\Api\V1\MaintenanceServiceEvidenceController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -155,6 +156,23 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('plan')->name('plans.versions');
         Route::post('/maintenance-plans/{plan}/versions', [MaintenancePlanController::class, 'publish'])
             ->whereNumber('plan')->name('plans.publish');
+
+        Route::get('/service-submissions', [MaintenanceServiceEvidenceController::class, 'index'])
+            ->name('service-submissions.index');
+        Route::get('/maintenance-plans/{plan}/service-submissions', [MaintenanceServiceEvidenceController::class, 'forPlan'])
+            ->whereNumber('plan')->name('service-submissions.for-plan');
+        Route::post('/maintenance-plans/{plan}/service-submissions', [MaintenanceServiceEvidenceController::class, 'store'])
+            ->whereNumber('plan')->name('service-submissions.store');
+        Route::get('/service-submissions/{submission}', [MaintenanceServiceEvidenceController::class, 'show'])
+            ->whereNumber('submission')->name('service-submissions.show');
+        Route::post('/service-submissions/{submission}/approve', [MaintenanceServiceEvidenceController::class, 'approve'])
+            ->whereNumber('submission')->name('service-submissions.approve');
+        Route::post('/service-submissions/{submission}/reject', [MaintenanceServiceEvidenceController::class, 'reject'])
+            ->whereNumber('submission')->name('service-submissions.reject');
+        Route::get('/maintenance-plans/{plan}/service-records', [MaintenanceServiceEvidenceController::class, 'records'])
+            ->whereNumber('plan')->name('service-records.index');
+        Route::get('/maintenance-plans/{plan}/service-cycles', [MaintenanceServiceEvidenceController::class, 'cycles'])
+            ->whereNumber('plan')->name('service-cycles.index');
 
         Route::get('/service-schedules', MaintenanceServiceScheduleController::class)
             ->name('service-schedules.index');
