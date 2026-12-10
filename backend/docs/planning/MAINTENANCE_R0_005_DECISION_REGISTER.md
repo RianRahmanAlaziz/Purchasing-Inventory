@@ -96,3 +96,13 @@ The user explicitly confirmed the six choices presented in the interactive R2-00
 | F | Ordinary cancellation only before in_progress. |
 
 No additional user notes. These six preferences are accepted design inputs for subsequent work, not formal GA sign-off. Other draft assumptions (including standalone WO authorization, requester feedback, rework, specific actor grants, company scope, import identity, cost thresholds and exceptional cancellation) remain proposals unless already confirmed elsewhere. D-10/D-11/D-13 formal status remains PENDING. No code, enum, migration, role grant or production changes. Proceed with D-02/D-03 preventive rule review before R2-002 schema implementation.
+
+## 8. Addendum preferensi Preventive Maintenance — 10 Desember 2026 (BUKAN sign-off formal)
+A. Vehicle maximum 10000 KM since last verified qualifying service, shorter configurable.
+B. Optional calendar trigger configurable per vehicle.
+C. Heavy equipment default two calendar months, configurable with optional hourmeter.
+D. Combined trigger OR (first reached).
+E. Default early warnings 1000 KM / 14 days adjustable, hours configured per unit.
+F. Baseline reset based on actual verified service; incomplete evidence unknown.
+G. Effective-dated version history with audit; existing overdue cannot be erased.
+No additional notes. These are confirmed project design inputs, not formal GA sign-off. D-02/D-03 formal register status remains PENDING. Technical split R2-002A master/version foundation (development branch only) and R2-002B baseline/cycle design. D-10/D-11, correction/reset, active-cycle tightening and formal release gates remain open.

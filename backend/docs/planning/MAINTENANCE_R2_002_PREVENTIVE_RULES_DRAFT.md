@@ -24,3 +24,13 @@ Plan master per asset and service task/type; versioned rule with effective date 
 5. Plan revision: prospective audited effective versions; confirm approach to already-due cycles before implementation.
 
 D-04 document expiry vs periodic inspection will be reviewed for R2-005 separately. D-10/D-11 and formal GA approval remain open. No application, DB migration or grant changes. After design choices, prepare technical ERD and acceptance cases, then implement only after relevant gates.
+
+## Confirmed user design preferences — 10 December 2026
+A. Vehicle maximum 10000 KM since last verified qualifying service, shorter configurable.
+B. Optional calendar trigger configurable per vehicle.
+C. Heavy equipment default two calendar months, configurable with optional hourmeter.
+D. Combined trigger OR (first reached).
+E. Default early warnings 1000 KM / 14 days adjustable, hours configured per unit.
+F. Baseline reset based on actual verified service; incomplete evidence unknown.
+G. Effective-dated version history with audit; existing overdue cannot be erased.
+No additional notes. These are confirmed project design inputs, not formal GA sign-off. D-02/D-03 formal register status remains PENDING. Technical split R2-002A master/version foundation (development branch only) and R2-002B baseline/cycle design. D-10/D-11, correction/reset, active-cycle tightening and formal release gates remain open.

@@ -161,3 +161,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-001 — User design confirmation, 10 December 2026
 - User confirms mandatory independent request approval, audited closure without WO, one non-cancelled WO with replacement allowed, independent WO verifier, internal/vendor work with internal PIC, ordinary cancellation only before in_progress. No additional notes. Recorded in state machine draft and decision register. Formal D-10/D-11/D-13 and other unconfirmed details remain pending. Proceed to D-02/D-03 rule review for R2-002; no schema/API changes. Baseline 792 unchanged.
+
+## R2-002A — Maintenance plan foundation
+- User confirms A–G preventive design preferences on 10 December 2026. Schema-only development implementation: plans keyed by vehicle profile and service code, immutable effective-dated versions with KM/month/hour triggers, warning fields, actor/reason; no default auto activation. Seven schema tests target 799 pending. No API, permissions, stock, scheduler, baseline or cycle writes. B must review pinning active cycle version, shorter interval safety, historical evidence and service reset. Formal D-02/D-03/D-10/D-11, lifecycle and release remain pending. See MAINTENANCE_R2_002A_PLAN_SCHEMA.md.
