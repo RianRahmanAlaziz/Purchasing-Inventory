@@ -16,3 +16,6 @@ php artisan test --filter=MaintenanceServiceScheduleApiTest
 php artisan test
 ```
 No migrate/seed/fresh/reset. Runtime not executed by assistant.
+
+## Meter worker startup hotfix
+Full regression reported 918 passed / 1 failed (8535 assertions, 245.31s) on d4ab781. Failure was the pre-existing MaintenanceMeterReadingConcurrencyTest equivalent timestamp case, before release of the start barrier. All nine new cases passed. Exact startup cause not confirmed. Old meter parent polled without clearstatcache and had a 20s startup deadline. Refresh per-worker readiness metadata, use monotonic bounded startup 60s, worker wait 75s and process timeout 120s; show per-worker readiness and elapsed time on failure. No retries, skips, changed outcomes or production code. Full target remains 919, rerun pending. Run php artisan test --filter=MaintenanceMeterReadingConcurrencyTest (4 cases), then php artisan test serially. If it recurs, capture readiness diagnostics; investigate local PHP startup, DB connection and filesystem before further changes.

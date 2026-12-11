@@ -27,9 +27,10 @@ if (file_put_contents($barrier.'.ready.'.$index, 'ready') === false) {
     throw new RuntimeException('Unable to create ready signal.');
 }
 
-$deadline = microtime(true) + 25;
+// Allow the parent its full bounded startup window before timing out.
+$deadline = hrtime(true) + 75_000_000_000;
 while (! is_file($barrier.'.go')) {
-    if (microtime(true) > $deadline) {
+    if (hrtime(true) > $deadline) {
         throw new RuntimeException('Meter start barrier timed out.');
     }
     usleep(10000);

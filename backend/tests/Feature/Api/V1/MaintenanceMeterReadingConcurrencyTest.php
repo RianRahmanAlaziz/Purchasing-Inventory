@@ -171,27 +171,39 @@ final class MaintenanceMeterReadingConcurrencyTest extends TestCase
                     (string) $this->fixture['actor'],
                     (string) $this->fixture['profile'],
                     $barrier, (string) $index,
-                ], base_path(), $environment, input: json_encode($payload, JSON_THROW_ON_ERROR), timeout: 35);
+                ], base_path(), $environment, input: json_encode($payload, JSON_THROW_ON_ERROR), timeout: 120);
                 $processes[] = $process;
                 $process->start();
             }
 
-            $deadline = microtime(true) + 20;
+            // Bound startup independently of the transaction assertions. Refresh
+            // filesystem metadata because readiness files are written by other processes.
+            $started = hrtime(true);
+            $deadline = $started + 60_000_000_000;
             do {
                 $ready = true;
+                $workerStates = [];
                 foreach ($processes as $index => $process) {
                     if (! $process->isRunning()) {
-                        $this->fail('Meter worker exited early: '.$process->getErrorOutput());
+                        $this->fail('Meter worker '.$index.' exited early: '.$process->getErrorOutput());
                     }
-                    $ready = $ready && is_file($barrier.'.ready.'.$index);
+                    $path = $barrier.'.ready.'.$index;
+                    clearstatcache(true, $path);
+                    $workerReady = is_file($path);
+                    $workerStates[] = 'worker '.$index.': '.($workerReady ? 'ready' : 'not ready');
+                    $ready = $ready && $workerReady;
                 }
                 if ($ready) {
                     break;
                 }
                 usleep(10000);
-            } while (microtime(true) < $deadline);
+            } while (hrtime(true) < $deadline);
 
-            $this->assertTrue($ready, 'Meter workers did not reach the barrier.');
+            $this->assertTrue($ready, sprintf(
+                'Meter workers did not reach the barrier after %.2f seconds (%s).',
+                (hrtime(true) - $started) / 1_000_000_000,
+                implode(', ', $workerStates)
+            ));
             $this->assertNotFalse(file_put_contents($barrier.'.go', 'go'));
 
             return array_map(function (Process $process): array {
