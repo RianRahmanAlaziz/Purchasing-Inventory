@@ -26,4 +26,6 @@ php artisan optimize:clear
 php artisan test --filter=ProjectPreventiveReminderSignalsTest
 php artisan test
 ```
-Target 1132 full suite. No reset/reseed.
+User reports full regression passed: 1132 tests / 10802 assertions / 224.22s on 245a213. All 25 added unit cases passed per user. No reset/reseed.
+
+R2-007A technical gate passed. A–F delivery policy decisions remain explicitly unconfirmed; R2-007B configuration schema awaits confirmation. No scheduler, delivery or permission changes authorized by the regression result.
