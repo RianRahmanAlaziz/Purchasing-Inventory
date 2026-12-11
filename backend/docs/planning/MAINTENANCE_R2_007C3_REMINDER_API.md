@@ -1,6 +1,6 @@
 # MGA-R2-007C3 — Preventive reminder configuration and history REST API
 
-C2 passed per user: 1169 tests / 11202 assertions / 209.20s on 8c88252. 12 HTTP integration cases; target 1181 pending. A–F remain unchanged.
+C2 passed per user: 1169 tests / 11202 assertions / 209.20s on 8c88252. 12 HTTP integration cases passed per user: 1181 tests / 11397 assertions / 212.34s on 68c58cd. A–F remain unchanged.
 
 ## Routes (prefix /api/v1/maintenance)
 GET/POST /companies/{company}/preventive-reminder-configs
