@@ -1,6 +1,6 @@
 # MGA-R2-006B2 — Document evidence and independent verification
 
-B1 user reports 1041 tests / 9498 assertions / 202.84s on bc6549b. 15 integration tests; target 1056 pending runtime.
+B1 user reports 1041 tests / 9498 assertions / 202.84s on bc6549b. 15 integration tests passed per user: 1056 / 9712 assertions / 216.55s on 3296940.
 
 Two migrations add nullable global unique UUID/fingerprint to document versions (legacy both null, length pair CHECK consistent with B1, rollback refuses used key) and define maintenance.documents.evidence.submit/decide without grants. Both require existing viewDocuments/global manage and eligible active account. Approval also requires download permission, rejection does not. No self decision. No requirement creation here; B1 creates it. Applicability governs monitoring, not archival submission; documents may be recorded against any existing requirement without inferring required or not_required.
 
@@ -19,4 +19,4 @@ php artisan test --filter=ManageDocumentEvidenceTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-No fresh/reset/seed or storage:link. Runtime not executed by assistant.
+No fresh/reset/seed or storage:link. Runtime not executed by assistant; full regression passed per user.

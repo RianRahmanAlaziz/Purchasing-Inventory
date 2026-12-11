@@ -15,6 +15,7 @@ final class MaintenanceDocumentCheck extends Model
 {
     protected $table = 'maintenance_document_checks';
     protected $guarded = ['*'];
+    protected $hidden = ['idempotency_key', 'fingerprint'];
     public $timestamps = false;
 
     public const RESULTS = ['satisfactory', 'issues_found', 'unable_to_verify'];
