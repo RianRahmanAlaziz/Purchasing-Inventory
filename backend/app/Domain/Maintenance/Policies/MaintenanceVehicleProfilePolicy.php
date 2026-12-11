@@ -139,6 +139,18 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.documents.view');
     }
 
+    public function proposeDocumentRule(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewDocuments($user, $profile) && $this->update($user, $profile)
+            && $user->can('maintenance.documents.rules.propose');
+    }
+
+    public function decideDocumentRule(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewDocuments($user, $profile) && $this->update($user, $profile)
+            && $user->can('maintenance.documents.rules.decide');
+    }
+
     public function uploadDocumentFile(User $user, MaintenanceVehicleProfile $profile): bool
     {
         return $this->viewDocuments($user, $profile) && $this->update($user, $profile)

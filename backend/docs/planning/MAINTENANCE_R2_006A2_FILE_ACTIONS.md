@@ -1,6 +1,6 @@
 # MGA-R2-006A2 — Authorized private file Actions
 
-A1 + SQLite hotfix passed per user 1011 tests / 9149 assertions / 195.28s on 3694f17. 15 additional tests; target 1026 pending runtime.
+A1 + SQLite hotfix passed per user 1011 tests / 9149 assertions / 195.28s on 3694f17. 15 additional tests passed per user: 1026 / 9379 assertions / 211.14s on 47a4365.
 
 ## Permissions
 Register maintenance.documents.view, maintenance.documents.files.upload, maintenance.documents.files.download via ModulePermissionRegistrar (no role grants; down preserves grants). Existing global vehicle view/view-all-companies required for both; upload also manage/manage-all-companies. Active account plus web role or active employee mirrors EnsureActiveAccount. Fresh user rechecked under lock. No per-PT enforcement until D-11; historical download allowed for globally authorized users including inactive asset, not a legal title claim. Permission pivot changes concurrently are not fully serialized by user shared lock; future RBAC revocation test needed.
@@ -23,4 +23,4 @@ php artisan test --filter=AccessMaintenanceDocumentFileTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-No fresh/reset/seed or storage:link. Runtime not executed by assistant.
+No fresh/reset/seed or storage:link. Runtime not executed by assistant; user reported full regression passed.
