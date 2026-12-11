@@ -15,6 +15,7 @@ final class MaintenanceDocumentVersion extends Model
 {
     protected $table = 'maintenance_document_versions';
     protected $guarded = ['*'];
+    protected $hidden = ['idempotency_key', 'fingerprint'];
     public $timestamps = false;
 
     protected function casts(): array

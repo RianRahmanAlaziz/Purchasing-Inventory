@@ -151,6 +151,18 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.documents.rules.decide');
     }
 
+    public function submitDocumentEvidence(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewDocuments($user, $profile) && $this->update($user, $profile)
+            && $user->can('maintenance.documents.evidence.submit');
+    }
+
+    public function decideDocumentEvidence(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewDocuments($user, $profile) && $this->update($user, $profile)
+            && $user->can('maintenance.documents.evidence.decide');
+    }
+
     public function uploadDocumentFile(User $user, MaintenanceVehicleProfile $profile): bool
     {
         return $this->viewDocuments($user, $profile) && $this->update($user, $profile)

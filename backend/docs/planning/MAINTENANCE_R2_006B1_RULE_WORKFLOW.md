@@ -1,6 +1,6 @@
 # MGA-R2-006B1 — Document requirement and rule workflow
 
-A2 user reports 1026 tests / 9379 assertions / 211.14s on 47a4365. 15 domain integration tests, target 1041 pending local runtime.
+A2 user reports 1026 tests / 9379 assertions / 211.14s on 47a4365. 15 domain integration tests passed per user: 1041 / 9498 assertions / 202.84s on bc6549b.
 
 Two migrations: nullable global unique UUID idempotency_key and fingerprint (legacy both null; new pair length CHECK, no MySQL-only functions); rollback refuses used key. Permission definitions maintenance.documents.rules.propose and maintenance.documents.rules.decide without grants. Existing viewDocuments, vehicle manage/global permissions and active eligible account required for both. Separate maker/reviewer, no self decision even reject. No changes to existing Purchasing role or seed. Hidden keys/fingerprint, immutable proposals/decisions.
 
@@ -19,4 +19,4 @@ php artisan test --filter=ManageDocumentRulesTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-Serial, no migrate:fresh/reset or reseeding. Runtime not executed by assistant.
+Serial, no migrate:fresh/reset or reseeding. Runtime not executed by assistant; full regression passed per user.
