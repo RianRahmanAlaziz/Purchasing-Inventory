@@ -115,6 +115,11 @@ final class MaintenanceVehicleProfile extends Model
         )->orderByDesc('created_at')->orderByDesc('id');
     }
 
+    public function documentRequirements(): HasMany
+    {
+        return $this->hasMany(MaintenanceDocumentRequirement::class, 'vehicle_profile_id')->orderBy('document_type');
+    }
+
     public function maintenancePlans(): HasMany
     {
         return $this->hasMany(MaintenancePlan::class, 'vehicle_profile_id')->orderBy('service_code');

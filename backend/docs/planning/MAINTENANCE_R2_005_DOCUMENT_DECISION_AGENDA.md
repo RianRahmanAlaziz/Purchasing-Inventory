@@ -1,11 +1,11 @@
 # MGA-R2-005 — Vehicle document decision agenda (D-04)
 
-Status: draft for user preference and formal GA approval; 11 December 2026. Technical baseline: 919 passed / 8550 assertions / 195.34s reported on 3ed625d. No migration or grant until decisions recorded. Formal D-04 remains PENDING in R0-005 register.
+Status: user confirmed A–G on 11 December 2026; formal GA approval pending; 11 December 2026. Technical baseline: 919 passed / 8550 assertions / 195.34s reported on 3ed625d. User authorization to start R2-005A recorded; no automatic grants. Formal D-04 remains PENDING in R0-005 register.
 
 ## Source and boundaries
 RPD Maintenance GA v1.0 VEH-07 KIR check 6 months, VEH-08 STNK check 1 year, VEH-09 insurance coverage check 1 year; FR-05 archive, actual expiry, document owner, notification. Section 8.2 GA inputs document number, owner, issue and expiry; private authorized download; upcoming/expired lists and reminder history; source check frequency is separate from actual document expiry. RPD is draft, not a legal rule or final schema. Do not infer legal validity or KIR applicability from asset type or check interval. Purchasing/Inventory manual remains unchanged.
 
-## Proposed decisions (not approved)
+## User-confirmed design preferences A–G (formal GA approval pending)
 A. Two independent clocks. Internal check interval defaults KIR 6 calendar months, STNK/insurance 12 calendar months, adjustable prospectively with effective date and audit. Next check from last recorded verified check actual WIB date, not upload or renewal by itself. Calendar arithmetic no month overflow; no automatic expiry extension. Without verified check baseline, check status unknown. No working-day postponement unless separate approved SOP.
 B. Applicability per vehicle/profile and document requirement: required/not_required/unknown; unknown by default, reason/evidence, independent authorized approval for not_required, effective date and audit; never assume KIR for all vehicles, insurance optionality, or heavy equipment eligibility. Unknown or absent required document not counted valid. No automatic license to operate.
 C. Actual validity: issued/effective date and actual end date from authentic document/authorized evidence, independently editable only by append-only corrected version. End date inclusive WIB for date-only internal monitoring unless source explicitly defines time; time-specific insurance expiry needs separate handling (capture exact end time/zone if present). STNK annual tax/validation milestone and five-year registration expiry separate fields or document kinds; don't label tax date as STNK expiry. No guessed legal validity dates. Missing evidence/expiry unknown, never valid by default.
@@ -16,3 +16,6 @@ G. Legacy data: import authorized real evidence with actual dates, historical ve
 
 ## Technical sequence after decision
 R2-005A ERD, applicability and document version/decision schema; R2-005B independent check history and read-only validity/due resolver; R2-006 private file handling and authorized APIs, R2-007 notifications after cadence decision. Exact table names and endpoint contract to be designed after D-04 preferences. No change to asset owner semantics, stock, finance or service cycle.
+
+## Implementation note
+User explicitly confirmed all A–G and requested R2-005A. Separate stnk_registration/stnk_annual slots, single primary insurance slot, explicit rule proposals and independent decisions, immutable document versions/decisions. Defaults are constants, no automatic records or validity. See MAINTENANCE_R2_005A_DOCUMENT_SCHEMA.md. No formal legal or GA sign-off inferred.

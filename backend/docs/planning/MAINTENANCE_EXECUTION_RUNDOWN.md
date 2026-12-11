@@ -191,3 +191,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-005 — Vehicle document decision gate
 - Preventive technical regression passed 919/8550; formal release gates open. D-04 agenda prepared for separate internal check and actual validity, document applicability, STNK milestones, renewal lineage, authorization and notifications. No schema/migration/runtime changes pending decisions. See MAINTENANCE_R2_005_DOCUMENT_DECISION_AGENDA.md.
+
+## R2-005A — Document requirement and version schema
+- User confirmed A–G, 11 Dec 2026; no formal GA sign-off. Five tables requirement/rule proposal/rule decision/document candidate/document decision. Four primary slots KIR, STNK registration, STNK annual, insurance. Independent decisions and composite same-requirement/maker FK, one accepted rule per date, nullable actual validity and paired exact UTC time/source zone, append-only lineage, no automatic activation or default rows. 12 schema cases target 931 pending. Check history/resolver B, transactional authorization/actions and private storage R2-006, reminders R2-007 still open. See MAINTENANCE_R2_005A_DOCUMENT_SCHEMA.md.
