@@ -10,7 +10,7 @@ ProjectPreventiveReminderSignals consumes trusted server-side resolver snapshots
 
 Identity v1 SHA256 canonical ordered tuple [namespace,kind,owner_company_id,asset_id,vehicle_profile_id,subject_id,baseline_id,stage]. Service subject=plan, baseline=open cycle; expiry subject=requirement, baseline=accepted document version; check subject=requirement, baseline=verified check. Changes in observation time, measured reading and config warning do not create same-stage new identity. New cycle/version/check, owner or stage creates distinct identity. This is a candidate grouping key, not a delivery idempotency key or a once-ever policy. Correction version is new identity. Owner transfer must still follow D-06/D-11; no transfer flow implemented. Re-entry into same stage keeps key, even if temporary correction removed condition; recurrence policy pending. Do not derive a delivery claim from this key. Later recipient/channel/cadence slot and unique delivery identity plus outbox and retry need design.
 
-## Decision agenda (proposed, not confirmed)
+## Decision agenda (confirmed by user 11 Dec 2026; formal GA sign-off pending)
 A. Recipients: GA designated for owner PT and optionally active vehicle PIC; explicit authorized mapping, no guessing from default company or all admins; missing recipient blocked and visible. Document ownership vs asset PT distinct. Formal tenant scope pending.
 B. Channel: in-app first using existing notification capability only after RBAC/recipient scope agreed; no external email/WhatsApp/Whatsup until explicitly enabled and verified. Keep manual logging separate from actual delivery.
 C. Cadence: proposed one daily scan at 08:00 WIB (calendar days including holidays, no workday postponement of actual expiry); exact-time expiry evaluated at scan time, not promise of instant notification. Alternative scan hourly with same dedupe policy. No schedule registered.
@@ -28,4 +28,4 @@ php artisan test
 ```
 User reports full regression passed: 1132 tests / 10802 assertions / 224.22s on 245a213. All 25 added unit cases passed per user. No reset/reseed.
 
-R2-007A technical gate passed. A–F delivery policy decisions remain explicitly unconfirmed; R2-007B configuration schema awaits confirmation. No scheduler, delivery or permission changes authorized by the regression result.
+R2-007A technical gate passed. User explicitly approved A–F on 11 Dec 2026: designated owner-PT GA and vehicle PIC, in-app first, daily 08:00 WIB including holidays, once per stage then overdue/expired every 7 days, missing/unknown manual follow-up, queue after commit/bounded retry/failure history. Formal GA sign-off and D-11 remain open. R2-007B schema implemented; no scheduler or delivery yet.
