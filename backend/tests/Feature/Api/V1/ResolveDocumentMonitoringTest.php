@@ -154,9 +154,21 @@ final class ResolveDocumentMonitoringTest extends TestCase
 
     private function resolve(MaintenanceDocumentRequirement $req, string $at = '2027-02-10 09:00:00'): array
     {
-        return app(ResolveDocumentMonitoring::class)->resolve(
-            $req->vehicleProfile()->firstOrFail(), $req->document_type, CarbonImmutable::parse($at, 'UTC')
-        );
+        $profile = $req->vehicleProfile()->firstOrFail();
+        $asOf = CarbonImmutable::parse($at, 'UTC');
+        $resolver = app(ResolveDocumentMonitoring::class);
+        $direct = $resolver->resolve($profile, $req->document_type, $asOf);
+        $batch = iterator_to_array($resolver->resolveBatch(
+            new \Illuminate\Database\Eloquent\Collection([$profile->fresh()]), [$req->document_type], $asOf
+        ));
+        $this->assertCount(1, $batch);
+        $this->assertSame($direct + [
+            'asset_code' => $profile->asset->asset_code,
+            'asset_name' => $profile->asset->asset_name,
+            'asset_type' => $profile->asset->asset_type,
+        ], $batch[0]);
+
+        return $direct;
     }
 
     private function required(?MaintenanceDocumentRequirement $req = null): array
@@ -406,5 +418,25 @@ final class ResolveDocumentMonitoringTest extends TestCase
         $this->assertDatabaseCount('maintenance_document_decisions', 1);
         $this->assertDatabaseCount('maintenance_document_checks', 1);
         $this->assertDatabaseCount('maintenance_document_check_decisions', 1);
+    }
+
+    public function test_batch_does_not_hide_impossible_approved_creation_chronology(): void
+    {
+        [$req] = $this->required();
+        $this->accepted($req, ['created_at' => '2027-02-11 01:00:00'],
+            ['decided_at' => '2027-02-10 08:00:00']);
+        $this->assertSame('document_lineage_unreliable', $this->resolve($req)['validity']['reason_code']);
+    }
+
+    public function test_batch_pending_existence_uses_decision_as_of_not_current_status(): void
+    {
+        [$req] = $this->required();
+        $doc = $this->document($req);
+        $this->decision($doc, ['decision' => 'rejected', 'decided_at' => '2027-02-11 01:00:00']);
+        $this->assertSame('document_awaiting_verification', $this->resolve($req)['validity']['reason_code']);
+        $this->assertSame('no_approved_document', $this->resolve($req, '2027-02-11 01:00:00')['validity']['reason_code']);
+        $other = $this->document($req, ['created_at' => '2027-02-12 01:00:00']);
+        $this->assertSame('no_approved_document', $this->resolve($req, '2027-02-11 01:00:00')['validity']['reason_code']);
+        $this->assertSame('document_awaiting_verification', $this->resolve($req, '2027-02-12 01:00:00')['validity']['reason_code']);
     }
 }

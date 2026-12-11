@@ -18,7 +18,7 @@ final class ListDocumentMonitoring
     public function paginate(array $filters, CarbonImmutable $asOf): LengthAwarePaginator
     {
         return DB::transaction(function () use ($filters, $asOf): LengthAwarePaginator {
-            $query = MaintenanceVehicleProfile::query()->with('asset')
+            $query = MaintenanceVehicleProfile::query()
                 ->where('created_at', '<=', $asOf->utc()->toDateTimeString())
                 ->whereHas('asset', function ($asset) use ($filters): void {
                     $asset->whereIn('asset_type', ['vehicle', 'heavy_equipment']);
@@ -42,26 +42,21 @@ final class ListDocumentMonitoring
             $offset = ($page - 1) * $perPage;
             $total = 0;
             $items = [];
-            // Stable profile ID then declared type order. Exact filtered total;
-            // bounded page buffer, not a claim of bounded query count.
-            foreach ($query->lazyById(100) as $profile) {
-                foreach ($types as $type) {
-                    $row = $this->resolve->resolve($profile, $type, $asOf);
+            // Stable profile ID then declared type order. Batch approved
+            // histories and existence flags, never query per document slot.
+            $query->chunkById(100, function ($profiles) use ($types, $asOf, $filters, $offset, $perPage, &$total, &$items): void {
+                foreach ($this->resolve->resolveBatch($profiles, $types, $asOf) as $row) {
                     if ((isset($filters['applicability']) && $row['applicability'] !== $filters['applicability'])
                         || (isset($filters['validity_status']) && $row['validity']['status'] !== $filters['validity_status'])
                         || (isset($filters['check_status']) && $row['check']['status'] !== $filters['check_status'])) {
                         continue;
                     }
                     if ($total >= $offset && count($items) < $perPage) {
-                        $items[] = $row + [
-                            'asset_code' => $profile->asset->asset_code,
-                            'asset_name' => $profile->asset->asset_name,
-                            'asset_type' => $profile->asset->asset_type,
-                        ];
+                        $items[] = $row;
                     }
                     $total++;
                 }
-            }
+            });
 
             return new LengthAwarePaginator($items, $total, $perPage, $page);
         });

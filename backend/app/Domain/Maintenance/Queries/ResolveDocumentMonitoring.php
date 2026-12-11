@@ -9,6 +9,7 @@ use App\Domain\Maintenance\Models\MaintenanceDocumentVersion;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -24,9 +25,63 @@ final class ResolveDocumentMonitoring
         if (! in_array($type, MaintenanceDocumentRequirement::TYPES, true)) {
             throw new \InvalidArgumentException('Jenis dokumen tidak didukung.');
         }
-        $today = $asOf->setTimezone('Asia/Jakarta')->toDateString();
         $req = $profile->documentRequirements()->where('document_type', $type)
             ->where('created_at', '<=', $asOf->utc()->toDateTimeString())->first();
+
+        return $this->resolveSnapshot($profile, $type, $asOf, $req, false);
+    }
+
+    /**
+     * Report-only batch read. Fetch approved histories as-of, including
+     * impossible creation chronology, plus existence flags for other versions.
+     * Never reuse these models for write Actions or a different snapshot.
+     *
+     * @return iterable<array>
+     */
+    public function resolveBatch(EloquentCollection $profiles, array $types, CarbonImmutable $asOf): iterable
+    {
+        foreach ($types as $type) {
+            if (! in_array($type, MaintenanceDocumentRequirement::TYPES, true)) {
+                throw new \InvalidArgumentException('Jenis dokumen tidak didukung.');
+            }
+        }
+        $cutoff = $asOf->utc()->toDateTimeString();
+        $approved = static fn ($q) => $q->where('decision', 'approved')->where('decided_at', '<=', $cutoff);
+        $visible = static fn ($q) => $q->where('created_at', '<=', $cutoff);
+        $profiles->load([
+            'asset',
+            'documentRequirements' => fn ($q) => $q->whereIn('document_type', $types)
+                ->where('created_at', '<=', $cutoff)
+                ->withExists([
+                    'documentVersions as has_visible_document' => $visible,
+                    'documentVersions as has_pending_document' => fn ($q) => $visible($q)
+                        ->whereDoesntHave('decision', fn ($decision) => $decision->where('decided_at', '<=', $cutoff)),
+                ]),
+            'documentRequirements.ruleVersions' => fn ($q) => $q->whereHas('decision', $approved)->with('decision'),
+            'documentRequirements.documentVersions' => fn ($q) => $q->whereHas('decision', $approved)->with('decision'),
+            'documentRequirements.checks' => fn ($q) => $q->whereHas('decision', $approved)->with('decision'),
+        ]);
+
+        foreach ($profiles as $profile) {
+            $requirements = $profile->documentRequirements->keyBy('document_type');
+            foreach ($types as $type) {
+                $req = $requirements->get($type);
+                if ($req !== null) {
+                    $req->setRelation('vehicleProfile', $profile);
+                }
+                yield $this->resolveSnapshot($profile, $type, $asOf, $req, true) + [
+                    'asset_code' => $profile->asset->asset_code,
+                    'asset_name' => $profile->asset->asset_name,
+                    'asset_type' => $profile->asset->asset_type,
+                ];
+            }
+        }
+    }
+
+    private function resolveSnapshot(MaintenanceVehicleProfile $profile, string $type, CarbonImmutable $asOf,
+        ?MaintenanceDocumentRequirement $req, bool $prefetched): array
+    {
+        $today = $asOf->setTimezone('Asia/Jakarta')->toDateString();
         $out = [
             'vehicle_profile_id' => $profile->id, 'asset_id' => $profile->asset_id,
             'asset_active' => (bool) $profile->asset->is_active,
@@ -43,7 +98,8 @@ final class ResolveDocumentMonitoring
 
         // Include approved proposals even when their creation chronology is
         // impossible. Such evidence must fail closed, not silently disappear.
-        $rules = $this->approved($req->ruleVersions(), $asOf)->sortBy('effective_from')->values();
+        $rules = ($prefetched ? $req->ruleVersions : $this->approved($req->ruleVersions(), $asOf))
+            ->sortBy('effective_from')->values();
         $current = $rules->filter(fn ($rule) => $rule->effective_from->toDateString() <= $today)->last();
         if ($current === null) {
             return $this->bothUnknown($out, 'effective_rule_missing');
@@ -62,25 +118,27 @@ final class ResolveDocumentMonitoring
             return $out;
         }
 
-        [$doc, $future, $docIssue, $approvedDocs] = $this->selectDocument($req, $asOf);
+        [$doc, $future, $docIssue, $approvedDocs] = $this->selectDocument($req, $asOf, $prefetched);
         $out['document_version_id'] = $doc?->id;
         $out['future_document_version_id'] = $future?->id;
         $out['validity'] = $this->evaluate->evaluate($ruleData, $doc === null ? null : $this->documentData($doc), null, $asOf)['validity'];
         if ($docIssue !== null) {
             $out['validity'] = $this->unknown($docIssue);
         } elseif ($doc === null) {
-            $pending = $req->documentVersions()->where('created_at', '<=', $asOf->utc()->toDateTimeString())
+            $pending = $prefetched ? (bool) $req->has_pending_document
+                : $req->documentVersions()->where('created_at', '<=', $asOf->utc()->toDateTimeString())
                 ->whereDoesntHave('decision', fn ($q) => $q->where('decided_at', '<=', $asOf->utc()->toDateTimeString()))->exists();
             if ($pending) {
                 $out['validity']['reason_code'] = 'document_awaiting_verification';
-            } elseif ($req->documentVersions()->where('created_at', '<=', $asOf->utc()->toDateTimeString())->exists()) {
+            } elseif ($prefetched ? (bool) $req->has_visible_document
+                : $req->documentVersions()->where('created_at', '<=', $asOf->utc()->toDateTimeString())->exists()) {
                 $out['validity']['reason_code'] = 'no_approved_document';
             }
         }
 
         // Independent latest check; do not skip an approved incomplete or
         // inconsistent observation in favor of an older satisfactory result.
-        $checks = $this->approved($req->checks(), $asOf)->values();
+        $checks = ($prefetched ? $req->checks : $this->approved($req->checks(), $asOf))->values();
         $latest = $checks->first();
         if ($latest === null) {
             return $out;
@@ -172,9 +230,10 @@ final class ResolveDocumentMonitoring
             && ($rule->applicability !== 'not_required' || trim((string) $rule->evidence_reference) !== '');
     }
 
-    private function selectDocument(MaintenanceDocumentRequirement $req, CarbonImmutable $asOf): array
+    private function selectDocument(MaintenanceDocumentRequirement $req, CarbonImmutable $asOf, bool $prefetched): array
     {
-        $docs = $this->approved($req->documentVersions(), $asOf)->sortBy('id')->keyBy('id');
+        $docs = ($prefetched ? $req->documentVersions : $this->approved($req->documentVersions(), $asOf))
+            ->sortBy('id')->keyBy('id');
         $current = null;
         $future = null;
         $previous = null;
