@@ -1,6 +1,6 @@
 # MGA-R2-007D1B — Personal Maintenance notification inbox
 
-D1A passed per user 1197 tests / 11587 assertions / 178.39s on 622ac52. 12 HTTP integration tests target 1209 pending. A–F unchanged.
+D1A passed per user 1197 tests / 11587 assertions / 178.39s on 622ac52. 12 HTTP integration tests passed per user: 1209 tests / 11747 assertions / 231.34s on 6fdb2cc. A–F unchanged.
 
 ## Routes
 GET /api/v1/maintenance/notifications
@@ -19,4 +19,4 @@ php artisan route:list --path=api/v1/maintenance/notifications
 php artisan test --filter=MaintenanceNotificationInboxTest
 php artisan test
 ```
-Target 1209. No migration/reset/reseed.
+Full regression passed per user. No migration/reset/reseed.

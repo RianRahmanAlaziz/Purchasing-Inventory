@@ -21,10 +21,16 @@ use App\Domain\Maintenance\Queries\ResolveServiceSchedule;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use PDOException;
+use RuntimeException;
+use Throwable;
 
 /**
  * Internal atomic database-only delivery. No external transport, public
- * trigger, queue claim, scheduler or automatic retry on terminal outcomes.
+ * trigger, scheduler or automatic retry on terminal outcomes. Bounded
+ * database-only retry is explicit; the queue adapter will use that path.
  */
 final class DeliverPreventiveReminder
 {
@@ -39,6 +45,17 @@ final class DeliverPreventiveReminder
     /** @return array{status:string,replayed:bool,event_id:?int} */
     public function deliver(int $deliveryId): array
     {
+        return $this->execute($deliveryId, false);
+    }
+
+    /** Internal bounded retry path. Never bind directly to an HTTP route. */
+    public function deliverWithRetry(int $deliveryId): array
+    {
+        return $this->execute($deliveryId, true);
+    }
+
+    private function execute(int $deliveryId, bool $bounded): array
+    {
         if (config('maintenance.preventive_reminders.delivery_enabled') !== true) {
             return $this->result('disabled');
         }
@@ -51,7 +68,7 @@ final class DeliverPreventiveReminder
             throw new PreventiveReminderConflict('Profil delivery tidak tersedia.');
         }
 
-        return DB::transaction(function () use ($locator, $assetId, $deliveryId): array {
+        return DB::transaction(function () use ($locator, $assetId, $deliveryId, $bounded): array {
             $asset = MaintenanceAsset::query()->lockForUpdate()->findOrFail($assetId);
             $profile = MaintenanceVehicleProfile::query()->lockForUpdate()->findOrFail($locator->vehicle_profile_id);
             if ((int) $profile->asset_id !== (int) $asset->id) {
@@ -94,13 +111,24 @@ final class DeliverPreventiveReminder
             if ($delivery->scheduled_for->toDateString() > $day) {
                 return $this->result('not_due');
             }
-            // D1 accepts a pristine intent or a truthful queue handoff.
-            // D2 will extend the ledger transition rules for bounded retries
-            // and recovery; never guess the outcome of an unfinished attempt.
-            if ($events->count() > 1 || ($events->isNotEmpty()
+            $limit = 1;
+            $attempt = 1;
+            if ($bounded) {
+                // Pin retry budget to the original intent's config, not a
+                // newer publication. Current config still gates eligibility.
+                $limit = $delivery->configVersion()->firstOrFail()->max_attempts;
+                if ($limit < 1 || $limit > 10) {
+                    throw new PreventiveReminderConflict('Batas percobaan delivery tidak konsisten.');
+                }
+                [$attempt, $retryAt] = $this->nextAttempt($delivery, $events, $at, $limit);
+                if ($retryAt !== null && $at->lessThan($retryAt)) {
+                    return $this->result('backoff') + ['retry_at' => $retryAt->toIso8601String()];
+                }
+            } elseif ($events->count() > 1 || ($events->isNotEmpty()
                 && ($events->first()->event !== 'queued' || $events->first()->attempt_no !== 0
                     || $events->first()->created_at->lessThan($delivery->created_at)
                     || $events->first()->created_at->greaterThan($at)))) {
+                // Legacy one-shot path cannot bypass a retry ledger.
                 throw new PreventiveReminderConflict('Histori percobaan memerlukan rekonsiliasi.');
             }
 
@@ -122,7 +150,7 @@ final class DeliverPreventiveReminder
                 }
             }
             if ($reason !== null) {
-                $event = $this->event($delivery, 'suppressed', 0, $reason, $at, terminal: true);
+                $event = $this->event($delivery, 'suppressed', $attempt === 1 ? 0 : $attempt, $reason, $at, terminal: true);
 
                 return $this->result('suppressed', false, $event->id);
             }
@@ -135,19 +163,117 @@ final class DeliverPreventiveReminder
                 throw new PreventiveReminderConflict('Identitas notifikasi sudah ada tanpa hasil terminal.');
             }
             $recipient = User::query()->findOrFail($delivery->recipient_user_id);
-            $this->event($delivery, 'attempt_started', 1, 'database_delivery_started', $at);
-            DB::table('notifications')->insert([
-                'id' => $notificationId,
-                'type' => PreventiveReminderNotification::TYPE,
-                'notifiable_type' => $recipient->getMorphClass(),
-                'notifiable_id' => $recipient->id,
-                'data' => json_encode(PreventiveReminderNotification::data($delivery, $candidate), JSON_THROW_ON_ERROR),
-                'read_at' => null, 'created_at' => $at, 'updated_at' => $at,
-            ]);
-            $event = $this->event($delivery, 'sent', 1, 'database_notification_created', $at, terminal: true, notificationId: $notificationId);
+            $this->event($delivery, 'attempt_started', $attempt, 'database_delivery_started', $at);
+            $write = function () use ($delivery, $candidate, $notificationId, $recipient, $attempt, $at): MaintenanceReminderEvent {
+                DB::table('notifications')->insert([
+                    'id' => $notificationId,
+                    'type' => PreventiveReminderNotification::TYPE,
+                    'notifiable_type' => $recipient->getMorphClass(),
+                    'notifiable_id' => $recipient->id,
+                    'data' => json_encode(PreventiveReminderNotification::data($delivery, $candidate), JSON_THROW_ON_ERROR),
+                    'read_at' => null, 'created_at' => $at, 'updated_at' => $at,
+                ]);
+
+                return $this->event($delivery, 'sent', $attempt, 'database_notification_created', $at,
+                    terminal: true, notificationId: $notificationId);
+            };
+            if (! $bounded) {
+                $event = $write();
+
+                return $this->result('sent', false, $event->id);
+            }
+
+            // Keep root locks and attempt start in the outer transaction.
+            // Roll back inbox + sent together at a nested savepoint before
+            // recording a known failed database write. No external I/O.
+            $connection = DB::connection();
+            $level = $connection->transactionLevel();
+            try {
+                $event = $connection->transaction($write, attempts: 1);
+            } catch (Throwable $exception) {
+                // Deadlocks, lost connections, unknown commit/rollback state,
+                // and unexpected programming errors are NOT known outcomes.
+                // Let the outer transaction fail; worker recovery is D2B/D3.
+                if (! $this->knownWriteFailure($exception)
+                    || $connection->transactionLevel() !== $level || ! $connection->getPdo()->inTransaction()) {
+                    throw $exception;
+                }
+                $failedAt = CarbonImmutable::now('UTC')->startOfSecond();
+                if ($failedAt->lessThan($at)) {
+                    throw new PreventiveReminderConflict('Waktu percobaan mundur.');
+                }
+                $terminal = $attempt >= $limit;
+                $event = $this->event($delivery, $terminal ? 'failed' : 'retryable_failure', $attempt,
+                    'database_notification_write_failed', $failedAt, terminal: $terminal, outcome: true);
+
+                return $this->result($event->event, false, $event->id)
+                    + ($terminal ? [] : ['retry_at' => $failedAt->addSeconds(self::backoffSeconds($attempt))->toIso8601String()]);
+            }
 
             return $this->result('sent', false, $event->id);
         }, attempts: 3);
+    }
+
+    /** @return array{0:int,1:?CarbonImmutable} */
+    private function nextAttempt(MaintenanceReminderDelivery $delivery, Collection $events, CarbonImmutable $at, int $limit): array
+    {
+        $attempt = 1;
+        $started = false;
+        $retryAt = null;
+        $last = $delivery->created_at;
+        foreach ($events as $i => $event) {
+            if ($event->created_at->lessThan($last) || $event->created_at->greaterThan($at)) {
+                throw new PreventiveReminderConflict('Histori percobaan memerlukan rekonsiliasi.');
+            }
+            $last = $event->created_at;
+            if ($i === 0 && $event->event === 'queued' && $event->attempt_no === 0) {
+                continue;
+            }
+            if ($event->attempt_no !== $attempt || $attempt > $limit) {
+                throw new PreventiveReminderConflict('Histori percobaan memerlukan rekonsiliasi.');
+            }
+            if (! $started && $event->event === 'attempt_started'
+                && ($retryAt === null || $event->created_at->greaterThanOrEqualTo($retryAt))) {
+                $started = true;
+
+                continue;
+            }
+            if ($started && $event->event === 'retryable_failure' && $event->outcome_slot === 1 && $attempt < $limit) {
+                $retryAt = CarbonImmutable::instance($event->created_at)->utc()->addSeconds(self::backoffSeconds($attempt));
+                $attempt++;
+                $started = false;
+
+                continue;
+            }
+            throw new PreventiveReminderConflict('Histori percobaan memerlukan rekonsiliasi.');
+        }
+        if ($started || $attempt > $limit) {
+            throw new PreventiveReminderConflict('Histori percobaan memerlukan rekonsiliasi.');
+        }
+
+        return [$attempt, $retryAt];
+    }
+
+    public static function backoffSeconds(int $attempt): int
+    {
+        return match ($attempt) {
+            1 => 60,
+            2 => 300,
+            default => 900,
+        };
+    }
+
+    private function knownWriteFailure(Throwable $exception): bool
+    {
+        if ($exception instanceof QueryException) {
+            // Only row-local data/integrity failures on this savepoint.
+            return in_array(substr((string) ($exception->errorInfo[0] ?? ''), 0, 2), ['22', '23'], true);
+        }
+
+        // Explicit application write failure, e.g. an event listener. PDO
+        // errors and Laravel deadlock exceptions must escape to outer retry.
+        return $exception instanceof RuntimeException && ! $exception instanceof PDOException
+            && ! $exception instanceof \Illuminate\Database\DeadlockException;
     }
 
     private function currentCandidate(MaintenanceReminderSignal $signal, MaintenanceVehicleProfile $profile, CarbonImmutable $at): ?array
@@ -186,13 +312,13 @@ final class DeliverPreventiveReminder
     }
 
     private function event(MaintenanceReminderDelivery $delivery, string $kind, int $attempt, string $reason,
-        CarbonImmutable $at, bool $terminal = false, ?string $notificationId = null): MaintenanceReminderEvent
+        CarbonImmutable $at, bool $terminal = false, ?string $notificationId = null, bool $outcome = false): MaintenanceReminderEvent
     {
         $event = new MaintenanceReminderEvent();
         $event->forceFill([
             'signal_id' => $delivery->signal_id, 'delivery_id' => $delivery->id,
             'event' => $kind, 'attempt_no' => $attempt, 'reason_code' => $reason,
-            'terminal_slot' => $terminal ? 1 : null, 'outcome_slot' => $terminal ? 1 : null,
+            'terminal_slot' => $terminal ? 1 : null, 'outcome_slot' => ($terminal || $outcome) ? 1 : null,
             'notification_id' => $notificationId, 'created_at' => $at,
         ])->save();
 
