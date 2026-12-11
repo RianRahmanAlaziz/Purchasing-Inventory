@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\MaintenanceDocumentWorkflowController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentFileController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentMonitoringController;
 use App\Http\Controllers\Api\V1\MaintenancePreventiveReminderController;
+use App\Http\Controllers\Api\V1\MaintenanceNotificationController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -222,6 +223,11 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->name('document-files.events');
         Route::get('/document-monitoring', MaintenanceDocumentMonitoringController::class)
             ->name('document-monitoring.index');
+
+        Route::get('/notifications', [MaintenanceNotificationController::class, 'index'])->name('notifications.index');
+        Route::patch('/notifications/read-all', [MaintenanceNotificationController::class, 'markAllRead'])->name('notifications.read-all');
+        Route::patch('/notifications/{notification}/read', [MaintenanceNotificationController::class, 'markRead'])
+            ->whereUuid('notification')->name('notifications.read');
 
         // Preventive reminder administration; no dispatch or collection endpoint.
         Route::get('/companies/{company}/preventive-reminder-configs', [MaintenancePreventiveReminderController::class, 'configs'])

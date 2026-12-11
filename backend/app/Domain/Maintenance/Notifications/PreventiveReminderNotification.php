@@ -19,16 +19,7 @@ final class PreventiveReminderNotification
 
     public static function data(MaintenanceReminderDelivery $delivery, array $candidate): array
     {
-        $title = match ($candidate['kind']) {
-            'service' => 'Pengingat servis',
-            'document_expiry' => 'Pengingat masa berlaku dokumen',
-            'document_check' => 'Pengingat pemeriksaan dokumen',
-        };
-        $message = match ($candidate['stage']) {
-            'due_soon', 'expiring_soon' => 'Mendekati batas waktu atau ambang yang ditetapkan.',
-            'due', 'expires_today' => 'Telah mencapai batas yang ditetapkan.',
-            'overdue', 'expired' => 'Telah melewati batas yang ditetapkan.',
-        };
+        $presentation = self::presentation($candidate['kind'], $candidate['stage']);
 
         return [
             'delivery_id' => $delivery->id,
@@ -40,10 +31,25 @@ final class PreventiveReminderNotification
             'stage' => $candidate['stage'],
             'repeat_slot' => $delivery->repeat_slot,
             'as_of_date' => $candidate['as_of_date'],
-            'title' => $title,
-            'message' => $message,
+            ...$presentation,
             'document_type' => $candidate['details']['document_type'] ?? null,
             'target_date' => $candidate['details']['target_date'] ?? null,
         ];
+    }
+
+    public static function presentation(string $kind, string $stage): array
+    {
+        $title = match ($kind) {
+            'service' => 'Pengingat servis',
+            'document_expiry' => 'Pengingat masa berlaku dokumen',
+            'document_check' => 'Pengingat pemeriksaan dokumen',
+        };
+        $message = match ($stage) {
+            'due_soon', 'expiring_soon' => 'Mendekati batas waktu atau ambang yang ditetapkan.',
+            'due', 'expires_today' => 'Telah mencapai batas yang ditetapkan.',
+            'overdue', 'expired' => 'Telah melewati batas yang ditetapkan.',
+        };
+
+        return ['title' => $title, 'message' => $message];
     }
 }
