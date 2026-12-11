@@ -1,6 +1,6 @@
 # MGA-R2-006A1 — Private storage foundations
 
-R2-005B2 passed per user 995/8975 (207.03s) on 134b414. 6 schema + 9 inspection/config tests; target 1010 pending runtime.
+R2-005B2 passed per user 995/8975 (207.03s) on 134b414. 6 schema + 9 inspection/config tests and one SQLite regression passed per user: 1011/9149 (195.28s) on 3694f17.
 
 Dedicated local disk maintenance_private root storage/app/maintenance-private, separate sibling of storage/app/private (local serve=true) and storage/app/public; private visibility, serve=false, throw=true, no public URL or symlink. Existing purchasing document disk untouched. Production webroot must be public/ only, verify host configuration, permissions, backup and storage capacity. No new routes or serving methods.
 
@@ -23,4 +23,4 @@ php artisan test
 No fresh/reset/reseed or storage:link. Runtime not executed by assistant.
 
 ## SQLite migration compatibility hotfix
-User reported all five DatabaseSeederTest cases failed at migration before seeding (SQLite no such function CHAR_LENGTH); MySQL-specific UNHEX would also be unavailable. Use SQLite LENGTH/HEX/GLOB constraint only on SQLite, keep original MySQL predicate unchanged (including deployed development/test migration semantics). One new SQLite migration/insertion regression tests invalid length, nonhex, whitespace, NUL, non-ASCII and valid lower/uppercase. No seeder, role or business changes. Target 1011 total after hotfix; local rerun pending. Existing migrated MySQL databases need no rollback or fresh migration. Run DatabaseSeederTest, MaintenanceDocumentFileSqliteSchemaTest, MaintenanceDocumentFileSchemaTest, InspectMaintenanceDocumentFileTest and full suite serially.
+User reported all five DatabaseSeederTest cases failed at migration before seeding (SQLite no such function CHAR_LENGTH); MySQL-specific UNHEX would also be unavailable. Use SQLite LENGTH/HEX/GLOB constraint only on SQLite, keep original MySQL predicate unchanged (including deployed development/test migration semantics). One new SQLite migration/insertion regression tests invalid length, nonhex, whitespace, NUL, non-ASCII and valid lower/uppercase. No seeder, role or business changes. Full regression passed per user: 1011 / 9149 assertions / 195.28s on 3694f17. Existing migrated MySQL databases need no rollback or fresh migration. Run DatabaseSeederTest, MaintenanceDocumentFileSqliteSchemaTest, MaintenanceDocumentFileSchemaTest, InspectMaintenanceDocumentFileTest and full suite serially.

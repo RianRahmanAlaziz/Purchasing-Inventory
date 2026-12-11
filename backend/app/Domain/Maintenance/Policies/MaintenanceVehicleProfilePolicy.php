@@ -131,6 +131,26 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.plans.manage');
     }
 
+    public function viewDocuments(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $user->is_active && $this->view($user, $profile)
+            && ($user->roles()->where('guard_name', 'web')->exists()
+                || $user->employee()->where('is_active', true)->exists())
+            && $user->can('maintenance.documents.view');
+    }
+
+    public function uploadDocumentFile(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewDocuments($user, $profile) && $this->update($user, $profile)
+            && $user->can('maintenance.documents.files.upload');
+    }
+
+    public function downloadDocumentFile(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewDocuments($user, $profile)
+            && $user->can('maintenance.documents.files.download');
+    }
+
     public function delete(
         User $user,
         MaintenanceVehicleProfile $profile
