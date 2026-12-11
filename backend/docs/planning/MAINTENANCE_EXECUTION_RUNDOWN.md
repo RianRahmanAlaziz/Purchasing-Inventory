@@ -203,3 +203,5 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-006A1 — Private document storage foundations
 - B2 lulus 995/8975. Dedicated maintenance_private disk separate from local/public roots, no serve; one immutable primary file/version, same-requirement FK, size/MIME/hash metadata, append-only upload/download authorization/failure event. Actual-byte bounded inspection PDF/JPEG/PNG <=10 MiB, fileinfo, extension and basic markers/dimensions, SHA-256; not malware scanning. 6 schema + 9 inspection/config cases target 1010 pending. No actual upload/download Action, route, grants, access audit emission or approval binding yet; A2 then B. See MAINTENANCE_R2_006A1_PRIVATE_STORAGE.md.
+
+- A1 hotfix: user reported five SQLite DatabaseSeederTest failures before seeding on CHAR_LENGTH. SQLite uses length/hex/glob checksum predicate; MySQL unchanged. One additional SQLite constraint regression, target 1011 pending. No production migration rerun, seeder changes or reset.

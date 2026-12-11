@@ -40,11 +40,18 @@ return new class extends Migration
             $table->index(['file_id', 'id'], 'md_file_event_history_idx');
         });
 
+        // SQLite in-memory seeder tests exercise the same migration. Keep
+        // checksum validation on both engines, without MySQL-only functions
+        // on SQLite. Byte length also rejects embedded NUL/non-ASCII input.
+        $checksumCheck = DB::connection()->getDriverName() === 'sqlite'
+            ? "LENGTH(sha256) = 64 AND LENGTH(HEX(sha256)) = 128 AND sha256 NOT GLOB '*[^0-9a-fA-F]*'"
+            : 'CHAR_LENGTH(sha256) = 64 AND UNHEX(sha256) IS NOT NULL';
+
         DB::statement("ALTER TABLE maintenance_document_files ADD CONSTRAINT md_file_meta_chk CHECK (
             mime_type IN ('application/pdf', 'image/jpeg', 'image/png')
             AND size_bytes BETWEEN 1 AND 10485760
             AND LENGTH(TRIM(storage_key)) > 0
-            AND CHAR_LENGTH(sha256) = 64 AND UNHEX(sha256) IS NOT NULL
+            AND ({$checksumCheck})
         )");
         DB::statement("ALTER TABLE maintenance_document_file_events ADD CONSTRAINT md_file_event_chk CHECK (
             ((event = 'uploaded' AND upload_slot IS NOT NULL AND upload_slot = 1)

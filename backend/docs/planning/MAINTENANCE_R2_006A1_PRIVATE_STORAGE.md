@@ -21,3 +21,6 @@ php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
 No fresh/reset/reseed or storage:link. Runtime not executed by assistant.
+
+## SQLite migration compatibility hotfix
+User reported all five DatabaseSeederTest cases failed at migration before seeding (SQLite no such function CHAR_LENGTH); MySQL-specific UNHEX would also be unavailable. Use SQLite LENGTH/HEX/GLOB constraint only on SQLite, keep original MySQL predicate unchanged (including deployed development/test migration semantics). One new SQLite migration/insertion regression tests invalid length, nonhex, whitespace, NUL, non-ASCII and valid lower/uppercase. No seeder, role or business changes. Target 1011 total after hotfix; local rerun pending. Existing migrated MySQL databases need no rollback or fresh migration. Run DatabaseSeederTest, MaintenanceDocumentFileSqliteSchemaTest, MaintenanceDocumentFileSchemaTest, InspectMaintenanceDocumentFileTest and full suite serially.
