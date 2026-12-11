@@ -1,6 +1,6 @@
 # MGA-R2-006B3 — Periodic document check workflow
 
-B2 user report 1056 tests / 9712 assertions / 216.55s on 3296940. 16 integration tests; target 1072 pending runtime.
+B2 user report 1056 tests / 9712 assertions / 216.55s on 3296940. 16 integration tests passed per user: 1072 / 9900 assertions / 161.46s on a4dffa6.
 
 Two migrations: nullable global unique UUID and fingerprint pair on check proposals (legacy both null, portable length CHECK, rollback refuses used keys); define maintenance.documents.checks.submit and maintenance.documents.checks.decide without grants. Model hides keys. Existing active account, document view and global vehicle manage required. Linked document additionally requires download permission for maker and approving reviewer, not rejection. No self approval/rejection.
 
@@ -21,4 +21,4 @@ php artisan test --filter=ManageDocumentChecksTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-No fresh/reset/reseed or storage:link. Runtime not executed by assistant.
+No fresh/reset/reseed or storage:link. Runtime not executed by assistant; full regression passed per user.

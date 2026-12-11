@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
 use App\Http\Controllers\Api\V1\MaintenancePlanController;
 use App\Http\Controllers\Api\V1\MaintenanceServiceScheduleController;
 use App\Http\Controllers\Api\V1\MaintenanceServiceEvidenceController;
+use App\Http\Controllers\Api\V1\MaintenanceDocumentWorkflowController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -173,6 +174,42 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('plan')->name('service-records.index');
         Route::get('/maintenance-plans/{plan}/service-cycles', [MaintenanceServiceEvidenceController::class, 'cycles'])
             ->whereNumber('plan')->name('service-cycles.index');
+
+        // MAINTENANCE — Document workflow (private file endpoints follow separately)
+        Route::get('/vehicle-profiles/{profile}/document-requirements', [MaintenanceDocumentWorkflowController::class, 'requirements'])
+            ->name('document-requirements.index');
+        Route::get('/document-requirements/{requirement}', [MaintenanceDocumentWorkflowController::class, 'requirement'])
+            ->name('document-requirements.show');
+        Route::post('/vehicle-profiles/{profile}/document-rules/{type}', [MaintenanceDocumentWorkflowController::class, 'proposeRule'])
+            ->name('document-rules.store');
+        Route::get('/document-requirements/{requirement}/rules', [MaintenanceDocumentWorkflowController::class, 'rules'])
+            ->name('document-rules.index');
+        Route::get('/document-rules/{rule}', [MaintenanceDocumentWorkflowController::class, 'rule'])
+            ->name('document-rules.show');
+        Route::post('/document-rules/{rule}/approve', [MaintenanceDocumentWorkflowController::class, 'approveRule'])
+            ->name('document-rules.approve');
+        Route::post('/document-rules/{rule}/reject', [MaintenanceDocumentWorkflowController::class, 'rejectRule'])
+            ->name('document-rules.reject');
+        Route::get('/document-requirements/{requirement}/versions', [MaintenanceDocumentWorkflowController::class, 'versions'])
+            ->name('document-versions.index');
+        Route::post('/document-requirements/{requirement}/versions', [MaintenanceDocumentWorkflowController::class, 'submitVersion'])
+            ->name('document-versions.store');
+        Route::get('/document-versions/{version}', [MaintenanceDocumentWorkflowController::class, 'version'])
+            ->name('document-versions.show');
+        Route::post('/document-versions/{version}/approve', [MaintenanceDocumentWorkflowController::class, 'approveVersion'])
+            ->name('document-versions.approve');
+        Route::post('/document-versions/{version}/reject', [MaintenanceDocumentWorkflowController::class, 'rejectVersion'])
+            ->name('document-versions.reject');
+        Route::get('/document-requirements/{requirement}/checks', [MaintenanceDocumentWorkflowController::class, 'checks'])
+            ->name('document-checks.index');
+        Route::post('/document-requirements/{requirement}/checks', [MaintenanceDocumentWorkflowController::class, 'submitCheck'])
+            ->name('document-checks.store');
+        Route::get('/document-checks/{check}', [MaintenanceDocumentWorkflowController::class, 'check'])
+            ->name('document-checks.show');
+        Route::post('/document-checks/{check}/approve', [MaintenanceDocumentWorkflowController::class, 'approveCheck'])
+            ->name('document-checks.approve');
+        Route::post('/document-checks/{check}/reject', [MaintenanceDocumentWorkflowController::class, 'rejectCheck'])
+            ->name('document-checks.reject');
 
         Route::get('/service-schedules', MaintenanceServiceScheduleController::class)
             ->name('service-schedules.index');
