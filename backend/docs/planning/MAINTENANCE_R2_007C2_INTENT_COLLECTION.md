@@ -1,6 +1,6 @@
 # MGA-R2-007C2 — Transactional reminder intent collection
 
-C1 passed per user: 1156 tests / 11073 assertions / 172.85s on 82bb229. 13 added integration cases, target 1169 pending.
+C1 passed per user: 1156 tests / 11073 assertions / 172.85s on 82bb229. 13 added integration cases passed per user: 1169 tests / 11202 assertions / 209.20s on 8c88252.
 
 CollectPreventiveReminderIntents::collect(profileId) internal trusted system method, no actor impersonation or public HTTP trigger. Caller must be authorized internal scheduler/orchestrator; never bind this method directly to route. Server clock only. Asset/Profile exclusive then Company shared locks, align existing profile writes and company config publication; lock recipient rows in ID order and existing signals/deliveries/events; DB transaction retry 3. Company deletion/other lock-order races and role pivot changes need E tests. Normal entry top-level transaction, first consistent read after roots locked; do not call inside previously established stale snapshot. Read actual direct service and document resolver, no client candidates, no new business calculations. Active vehicle/heavy equipment current profile only, configuration enabled, scan eligible at or after 08:00 WIB (not a scheduler, permits late catch-up). No inactive, missing/invalid/disabled config or unknown/missing obligation signal. Current-stage only, no backfill skipped stages. Existing approved legacy metadata used per resolver; production evidence reconciliation remains gate.
 
@@ -15,4 +15,4 @@ php artisan optimize:clear
 php artisan test --filter=CollectPreventiveReminderIntentsTest
 php artisan test
 ```
-No migration/reseed/reset. Target 1169.
+No migration/reseed/reset. Full regression passed per user.

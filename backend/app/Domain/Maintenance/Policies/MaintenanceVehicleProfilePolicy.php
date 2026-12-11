@@ -213,6 +213,13 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.preventive-reminders.receive');
     }
 
+    public function viewPreventiveReminderHistory(User $user): bool
+    {
+        return $this->eligibleReminderAccount($user)
+            && $this->viewServiceSchedules($user) && $this->viewDocumentMonitoring($user)
+            && $user->can('maintenance.preventive-reminders.history.view');
+    }
+
     private function eligibleReminderAccount(User $user): bool
     {
         return $user->is_active && ($user->roles()->where('guard_name', 'web')->exists()

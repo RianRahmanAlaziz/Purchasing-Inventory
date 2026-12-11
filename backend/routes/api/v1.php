@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\V1\MaintenanceServiceEvidenceController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentWorkflowController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentFileController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentMonitoringController;
+use App\Http\Controllers\Api\V1\MaintenancePreventiveReminderController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -221,6 +222,26 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->name('document-files.events');
         Route::get('/document-monitoring', MaintenanceDocumentMonitoringController::class)
             ->name('document-monitoring.index');
+
+        // Preventive reminder administration; no dispatch or collection endpoint.
+        Route::get('/companies/{company}/preventive-reminder-configs', [MaintenancePreventiveReminderController::class, 'configs'])
+            ->name('preventive-reminder-configs.index');
+        Route::post('/companies/{company}/preventive-reminder-configs', [MaintenancePreventiveReminderController::class, 'publish'])
+            ->name('preventive-reminder-configs.store');
+        Route::get('/companies/{company}/preventive-reminder-configs/effective', [MaintenancePreventiveReminderController::class, 'effective'])
+            ->name('preventive-reminder-configs.effective');
+        Route::get('/preventive-reminder-signals', [MaintenancePreventiveReminderController::class, 'signals'])
+            ->name('preventive-reminder-signals.index');
+        Route::get('/preventive-reminder-signals/{signal}', [MaintenancePreventiveReminderController::class, 'signal'])
+            ->name('preventive-reminder-signals.show');
+        Route::get('/preventive-reminder-signals/{signal}/events', [MaintenancePreventiveReminderController::class, 'signalEvents'])
+            ->name('preventive-reminder-signals.events');
+        Route::get('/preventive-reminder-deliveries', [MaintenancePreventiveReminderController::class, 'deliveries'])
+            ->name('preventive-reminder-deliveries.index');
+        Route::get('/preventive-reminder-deliveries/{delivery}', [MaintenancePreventiveReminderController::class, 'delivery'])
+            ->name('preventive-reminder-deliveries.show');
+        Route::get('/preventive-reminder-deliveries/{delivery}/events', [MaintenancePreventiveReminderController::class, 'deliveryEvents'])
+            ->name('preventive-reminder-deliveries.events');
 
         Route::get('/service-schedules', MaintenanceServiceScheduleController::class)
             ->name('service-schedules.index');
