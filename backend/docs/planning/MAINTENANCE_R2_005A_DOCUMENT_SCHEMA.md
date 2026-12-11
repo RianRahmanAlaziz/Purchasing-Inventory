@@ -1,6 +1,6 @@
 # MGA-R2-005A — Document requirement and version schema
 
-User confirmed D-04 A–G on 11 December 2026, authorizing schema work. Baseline 919/8550 (195.34s). Formal GA approval and legal evidence remain pending. 12 schema cases, target 931 pending runtime.
+User confirmed D-04 A–G on 11 December 2026, authorizing schema work. Baseline 919/8550 (195.34s). Formal GA approval and legal evidence remain pending. 12 schema cases passed per user: 931 tests / 8694 assertions / 154.80s on eeffda1.
 
 ## ERD
 maintenance_vehicle_profiles 1:N maintenance_document_requirements (unique profile/type)
@@ -25,4 +25,4 @@ php artisan test --filter=MaintenanceDocumentSchemaTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-No migrate:fresh or reset. Runtime not executed by assistant. R2-005B check history + validity resolver; R2-006 file storage and transactional API; R2-007 reminder. No production merge/deploy.
+No migrate:fresh or reset. Runtime not executed by assistant; user reported full regression passed. R2-005B check history + validity resolver; R2-006 file storage and transactional API; R2-007 reminder. No production merge/deploy.

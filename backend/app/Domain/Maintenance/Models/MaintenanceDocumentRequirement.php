@@ -60,6 +60,11 @@ final class MaintenanceDocumentRequirement extends Model
         return $this->hasMany(MaintenanceDocumentRuleVersion::class, 'requirement_id')->orderByDesc('effective_from')->orderByDesc('id');
     }
 
+    public function checks(): HasMany
+    {
+        return $this->hasMany(MaintenanceDocumentCheck::class, 'requirement_id')->orderByDesc('check_date')->orderByDesc('id');
+    }
+
     public function documentVersions(): HasMany
     {
         return $this->hasMany(MaintenanceDocumentVersion::class, 'requirement_id')->orderByDesc('id');
