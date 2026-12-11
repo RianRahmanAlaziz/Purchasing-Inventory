@@ -1,6 +1,6 @@
 # MGA-R2-006B4B — Private file and document monitoring REST API
 
-B4A user reports 1084 tests / 10151 assertions / 180.56s on 27bd8e6. 12 HTTP feature cases; target 1096 pending local runtime.
+B4A user reports 1084 tests / 10151 assertions / 180.56s on 27bd8e6. 12 HTTP feature cases passed per user: 1096 / 10418 assertions / 186.25s on 734cb33.
 
 ## Routes /api/v1/maintenance
 POST /document-versions/{version}/file (multipart field file only; max 10240 KiB, existing actual-byte inspector authoritative)
@@ -21,4 +21,4 @@ php artisan route:list --path=api/v1/maintenance
 php artisan test --filter=MaintenanceDocumentFileMonitoringApiTest
 php artisan test
 ```
-No migrations, reseed, reset or storage:link. Runtime not executed by assistant.
+No migrations, reseed, reset or storage:link. Runtime not executed by assistant; full regression passed per user.
