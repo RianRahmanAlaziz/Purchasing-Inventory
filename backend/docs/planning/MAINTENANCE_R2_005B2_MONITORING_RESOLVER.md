@@ -1,6 +1,6 @@
 # MGA-R2-005B2 — Effective document monitoring resolver
 
-B1 user report 978 / 8871 assertions / 155.18s on 9c8049b. 17 integration cases, target 995 pending runtime. No schema or permission changes.
+B1 user report 978 / 8871 assertions / 155.18s on 9c8049b. 17 integration cases passed per user: 995 / 8975 assertions / 207.03s on 134b414. No schema or permission changes.
 
 ResolveDocumentMonitoring::resolve(MaintenanceVehicleProfile, document type, CarbonImmutable asOf) is an internal read-only query. Caller owns authorization and transaction consistency; not an endpoint or historical asset ownership reconstruction. Current profile asset owner/active flag, four supported types, missing requirement unknown (no auto rows). Select approved rule effective <= WIB date and approved <=asOf, ignore pending/rejected/future effective rules, require decision before effective WIB day and valid independent chronology; unreliable effective history -> unknown. Strict prospective rule publication even first rule: technical conservative gate, legacy rule backdating not supported. No legal claim.
 
@@ -14,4 +14,4 @@ php artisan optimize:clear
 php artisan test --filter=ResolveDocumentMonitoringTest
 php artisan test
 ```
-No migration/seed. Runtime not executed by assistant.
+No migration/seed. Runtime not executed by assistant; full regression passed per user.

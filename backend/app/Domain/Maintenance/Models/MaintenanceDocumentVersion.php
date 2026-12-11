@@ -59,6 +59,11 @@ final class MaintenanceDocumentVersion extends Model
         return $this->belongsTo(User::class, 'submitted_by');
     }
 
+    public function file(): HasOne
+    {
+        return $this->hasOne(MaintenanceDocumentFile::class, 'document_version_id');
+    }
+
     public function decision(): HasOne
     {
         return $this->hasOne(MaintenanceDocumentDecision::class, 'document_version_id');
