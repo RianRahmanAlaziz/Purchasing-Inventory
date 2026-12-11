@@ -131,12 +131,17 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.plans.manage');
     }
 
-    public function viewDocuments(User $user, MaintenanceVehicleProfile $profile): bool
+    public function viewDocumentMonitoring(User $user): bool
     {
-        return $user->is_active && $this->view($user, $profile)
+        return $user->is_active && $this->viewAny($user)
             && ($user->roles()->where('guard_name', 'web')->exists()
                 || $user->employee()->where('is_active', true)->exists())
             && $user->can('maintenance.documents.view');
+    }
+
+    public function viewDocuments(User $user, MaintenanceVehicleProfile $profile): bool
+    {
+        return $this->viewDocumentMonitoring($user) && $this->view($user, $profile);
     }
 
     public function proposeDocumentRule(User $user, MaintenanceVehicleProfile $profile): bool

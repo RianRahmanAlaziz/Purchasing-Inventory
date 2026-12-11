@@ -1,6 +1,6 @@
 # MGA-R2-006B4A — Document workflow REST API
 
-B3 user reports 1072 tests / 9900 assertions / 161.46s on a4dffa6. 12 HTTP feature tests; target 1084 pending runtime. Split B4 into A workflow JSON and B private file HTTP + monitoring/report.
+B3 user reports 1072 tests / 9900 assertions / 161.46s on a4dffa6. 12 HTTP feature tests passed per user: 1084 / 10151 assertions / 180.56s on 27bd8e6. Split B4 into A workflow JSON and B private file HTTP + monitoring/report.
 
 ## Routes (prefix /api/v1/maintenance)
 GET /vehicle-profiles/{profile}/document-requirements
@@ -27,4 +27,4 @@ php artisan route:list --path=api/v1/maintenance
 php artisan test --filter=MaintenanceDocumentWorkflowApiTest
 php artisan test
 ```
-No migrations, seed, reset or storage:link. Runtime not executed by assistant.
+No migrations, seed, reset or storage:link. Runtime not executed by assistant; full regression passed per user.

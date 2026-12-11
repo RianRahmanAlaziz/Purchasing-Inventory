@@ -33,6 +33,8 @@ use App\Http\Controllers\Api\V1\MaintenancePlanController;
 use App\Http\Controllers\Api\V1\MaintenanceServiceScheduleController;
 use App\Http\Controllers\Api\V1\MaintenanceServiceEvidenceController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentWorkflowController;
+use App\Http\Controllers\Api\V1\MaintenanceDocumentFileController;
+use App\Http\Controllers\Api\V1\MaintenanceDocumentMonitoringController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -210,6 +212,15 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->name('document-checks.approve');
         Route::post('/document-checks/{check}/reject', [MaintenanceDocumentWorkflowController::class, 'rejectCheck'])
             ->name('document-checks.reject');
+
+        Route::post('/document-versions/{version}/file', [MaintenanceDocumentFileController::class, 'store'])
+            ->name('document-files.store');
+        Route::get('/document-versions/{version}/file/download', [MaintenanceDocumentFileController::class, 'download'])
+            ->name('document-files.download');
+        Route::get('/document-versions/{version}/file/events', [MaintenanceDocumentFileController::class, 'events'])
+            ->name('document-files.events');
+        Route::get('/document-monitoring', MaintenanceDocumentMonitoringController::class)
+            ->name('document-monitoring.index');
 
         Route::get('/service-schedules', MaintenanceServiceScheduleController::class)
             ->name('service-schedules.index');
