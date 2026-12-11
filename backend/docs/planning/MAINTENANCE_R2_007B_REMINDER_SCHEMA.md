@@ -25,4 +25,4 @@ php artisan test --filter=MaintenancePreventiveReminderSchemaTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-Target 1144. No migrate:fresh/reset/reseed. Formal GA/D-10/D-11 and production gates remain pending.
+User reports full regression passed: 1144 tests / 10947 assertions / 225.94s on ab47de9. All 12 schema tests passed per user. No migrate:fresh/reset/reseed. Formal GA/D-10/D-11 and production gates remain pending.

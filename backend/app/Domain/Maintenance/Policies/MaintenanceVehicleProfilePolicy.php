@@ -192,6 +192,33 @@ final class MaintenanceVehicleProfilePolicy
             && $user->can('maintenance.documents.files.download');
     }
 
+    public function viewPreventiveReminderConfig(User $user): bool
+    {
+        return $this->eligibleReminderAccount($user) && $this->viewAny($user)
+            && $user->can('maintenance.preventive-reminders.config.view');
+    }
+
+    public function managePreventiveReminderConfig(User $user): bool
+    {
+        return $this->viewPreventiveReminderConfig($user) && $this->create($user)
+            && $user->can('maintenance.preventive-reminders.config.manage');
+    }
+
+    public function receivePreventiveReminders(User $user): bool
+    {
+        // Temporary conservative scope until D-11 is implemented. Explicit
+        // GA/PIC assignment never grants access to another company's data.
+        return $this->eligibleReminderAccount($user)
+            && $this->viewServiceSchedules($user) && $this->viewDocumentMonitoring($user)
+            && $user->can('maintenance.preventive-reminders.receive');
+    }
+
+    private function eligibleReminderAccount(User $user): bool
+    {
+        return $user->is_active && ($user->roles()->where('guard_name', 'web')->exists()
+            || $user->employee()->where('is_active', true)->exists());
+    }
+
     public function delete(
         User $user,
         MaintenanceVehicleProfile $profile
