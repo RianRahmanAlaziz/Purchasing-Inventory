@@ -1,6 +1,6 @@
 # MGA-R2-005B1 — Inspection history and document validity evaluator
 
-R2-005A user reports 931/8694 (154.80s) on eeffda1. 7 schema cases and 40 unit cases, target 978 pending local runtime.
+R2-005A user reports 931/8694 (154.80s) on eeffda1. 7 schema cases and 40 unit cases passed per user: 978/8871 (155.18s) on 9c8049b.
 
 ## Schema
 maintenance_document_checks: requirement_id, rule_version_id (same requirement composite FK), optional document_version_id (same requirement composite FK), actual WIB check_date, result, evidence_reference, notes, checked_by, created_at. Rule unique(requirement_id,id) added for FK. Decision table: requirement_id, check_id, checked_by (composite same proposal maker), approved/rejected, decided_by distinct actor, decided_at, nonblank reason; one final decision per check. Pending derived from no decision. Restrictive FKs, immutable ordinary Eloquent model events, destructive rollback guard before DDL. Raw/quiet/bulk writes bypass model immutability. No automatically created checks on upload/renewal. No schema-level assurance of actual rule approval, document approval, date chronology, eligibility, evidence authenticity or actor permissions; B2/transactional Actions must enforce those. No idempotent submission Action yet.
@@ -22,4 +22,4 @@ php artisan test --filter=EvaluateDocumentValidityTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-No fresh/reset/reseed; no production merge/deploy. Runtime not executed by assistant.
+No fresh/reset/reseed; no production merge/deploy. Runtime not executed by assistant; full regression passed per user.
