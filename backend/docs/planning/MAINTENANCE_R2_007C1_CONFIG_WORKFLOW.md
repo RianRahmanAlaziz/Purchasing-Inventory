@@ -1,6 +1,6 @@
 # MGA-R2-007C1 — Reminder configuration publication
 
-B passed per user: 1144 tests / 10947 assertions / 225.94s on ab47de9. A–F confirmed; formal GA and D-11 remain open. Split C into C1 config publication, C2 actual signal/recipient/delivery intent, C3 HTTP and histories. 12 new tests, target 1156 pending.
+B passed per user: 1144 tests / 10947 assertions / 225.94s on ab47de9. A–F confirmed; formal GA and D-11 remain open. Split C into C1 config publication, C2 actual signal/recipient/delivery intent, C3 HTTP and histories. 12 tests passed per user: 1156 / 11073 assertions / 172.85s on 82bb229.
 
 ## Permissions (registered only)
 maintenance.preventive-reminders.config.view: active eligible account + global vehicle view.
@@ -23,4 +23,4 @@ php artisan test --filter=PublishPreventiveReminderConfigTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-Target 1156. No migrate:fresh/reset/reseed.
+Full regression passed per user. No migrate:fresh/reset/reseed.
