@@ -1,6 +1,6 @@
 # MGA-R2-007D2B — Laravel database queue job and handoff
 
-D2A passed per user 1222 tests / 11856 assertions / 238.80s on affa424. 13 integration tests target 1235 pending. A–F unchanged.
+D2A passed per user 1222 tests / 11856 assertions / 238.80s on affa424. 13 integration tests passed per user: 1235 tests / 11982 assertions / 212.70s on 7fcd29b. A–F unchanged.
 
 ## Initial handoff
 QueuePreventiveReminder::request(deliveryId) internal only. Global switch false => no action. Inside caller transaction register DB::afterCommit callback, return deferred_until_commit; rollback discards callback. Outside transaction invoke immediately. Handoff transaction uses Asset/Profile/Signal/Delivery locks, validates scope, current server clock and scheduled local day, only pristine intent. Terminal or already queued no-op, other nonterminal ledger conflict (not recovery). Dedicated Laravel DatabaseQueue connection maintenance_reminders, queue maintenance-reminders, same default DB instance and existing jobs table, retry_after 120s, after_commit false. Force beforeCommit on job ONLY inside second transaction after intent commit: actual queue row and queued audit commit atomically. No Redis/SQS/sync handoff support, no fake queue success, no job if audit fails. Callback failure does not roll back already committed intent; D3 recovers pristine intents. No collector wiring yet, no scheduler or public route. Existing default queue untouched.
@@ -17,4 +17,4 @@ php artisan test --filter=PreventiveReminderQueueTest
 php artisan test --filter=PreventiveReminderRetryTest
 php artisan test
 ```
-Target 1235. No migration/reset/reseed. Do not enable global switch or start production queue worker. Future worker would use queue:work maintenance_reminders --queue=maintenance-reminders --timeout=60; verify runtime, hosting and scheduler at D3/E.
+Full regression passed per user. No migration/reset/reseed. Do not enable global switch or start production queue worker. Future worker would use queue:work maintenance_reminders --queue=maintenance-reminders --timeout=60; verify runtime, hosting and scheduler at D3/E.
