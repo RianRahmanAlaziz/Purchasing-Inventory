@@ -1,6 +1,6 @@
 # MGA-R2-007D2A — Bounded durable database delivery retry
 
-D1B passed per user: 1209 tests / 11747 assertions / 231.34s on 6fdb2cc. 13 new integration tests target 1222 pending. D2 split into A durable attempt ledger and B Laravel Queue adapter/handoff. A–F unchanged.
+D1B passed per user: 1209 tests / 11747 assertions / 231.34s on 6fdb2cc. 13 new integration tests passed per user: 1222 tests / 11856 assertions / 238.80s on affa424. D2 split into A durable attempt ledger and B Laravel Queue adapter/handoff. A–F unchanged.
 
 ## Delivery retry
 Internal DeliverPreventiveReminder::deliverWithRetry(deliveryId) reuses D1A fresh revalidation, lock order, terminal replay and global switch. Original delivery config max_attempts (1..10, default 3) is pinned; effective current config and recipient still checked. Existing one-shot deliver() remains compatible with D1A tests, cannot bypass retry ledger. D2B must exclusively use bounded method. No client-controlled attempt number, delay or public endpoint.
@@ -18,4 +18,4 @@ php artisan test --filter=PreventiveReminderRetryTest
 php artisan test --filter=DeliverPreventiveReminderTest
 php artisan test
 ```
-Target 1222. No migration/reset/reseed.
+Full regression passed per user. No migration/reset/reseed.
