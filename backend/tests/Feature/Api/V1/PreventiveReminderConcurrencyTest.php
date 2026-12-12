@@ -304,7 +304,7 @@ final class PreventiveReminderConcurrencyTest extends TestCase
         try {
             foreach ($payloads as $index => $payload) {
                 $process = new Process([
-                    PHP_BINARY, base_path('tests/Support/write_maintenance_reminder_race.php'),
+                    PHP_BINARY, base_path('tests/Support/write_maintenance_preventive_reminder_race.php'),
                     (string) $this->fixture['profile'],
                     $this->raceRoot, $barrier, (string) $index, CarbonImmutable::now('UTC')->toDateTimeString(),
                 ], base_path(), $env, input: json_encode($payload, JSON_THROW_ON_ERROR), timeout: 120);

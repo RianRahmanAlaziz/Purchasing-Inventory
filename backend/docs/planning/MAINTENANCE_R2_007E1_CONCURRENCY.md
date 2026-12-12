@@ -26,3 +26,6 @@ php artisan test --filter=PreventiveReminderOrphanRecoveryTest
 php artisan test
 ```
 Target 1265. No migrations, reseed/reset or worker/cron activation. Keep all three switches false outside isolated testing.
+
+## E1 regression hotfix — separate worker paths
+User reported 1261 passed / 4 failed (12416 assertions, 249.12s) on 6d3c409. The four failures were legacy R1 MaintenanceReminderConcurrencyTest cases: E1 accidentally overwrote tests/Support/write_maintenance_reminder_race.php with a different CLI argument contract. Restore the original worker byte-for-byte from 513bb59, move the preventive worker to tests/Support/write_maintenance_preventive_reminder_race.php, and update only the preventive test launcher. No change to test assertions, production behavior or database schema. Re-run both suites and full regression (target 1265); runtime verification pending.

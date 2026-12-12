@@ -265,3 +265,5 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-007E1 — Committed concurrency and queue interruption regression
 - D3B lulus 1257/12255. Eight MySQL tests with independently booted PHP processes, committed scoped fixtures, barrier synchronization, concurrent collection, handoff, duplicate handler, failed write vs success, orphan redrive, reservation exit and commit-before-ack exit, seven-day repeat. Target 1265 pending. No daemon kill/timing or failure-provider race proof; E2 performance and final review pending. No production activation. See MAINTENANCE_R2_007E1_CONCURRENCY.md.
+
+- E1 hotfix: 1261 passed / 4 failed (12416 assertions, 249.12s) per user on 6d3c409. Restored R1 operational reminder worker and separated preventive worker filename; both suites and full 1265 regression pending. No production changes.
