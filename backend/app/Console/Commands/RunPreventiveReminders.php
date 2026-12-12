@@ -63,6 +63,7 @@ final class RunPreventiveReminders extends Command
             'profiles_scanned' => 0, 'signals_observed' => 0, 'intents_created' => 0,
             'blocked_events_created' => 0, 'handoffs_requested' => 0,
             'handoffs_queued' => 0, 'handoffs_deferred' => 0, 'errors' => 0,
+            'orphan_recovered' => 0, 'orphan_deferred' => 0, 'orphan_review' => 0,
         ];
         try {
             if (! $pendingOnly) {
@@ -70,6 +71,9 @@ final class RunPreventiveReminders extends Command
             }
             if (self::enabled()) {
                 $this->handoff($handoff, $stats);
+            }
+            if (self::enabled() && config('maintenance.preventive_reminders.orphan_recovery_enabled') === true) {
+                $this->recover($handoff, $stats);
             }
             $this->line(json_encode($stats, JSON_THROW_ON_ERROR));
 
@@ -152,5 +156,43 @@ final class RunPreventiveReminders extends Command
 
                 return true;
             });
+    }
+
+    private function recover(QueuePreventiveReminder $handoff, array &$stats): void
+    {
+        $at = CarbonImmutable::now('UTC')->startOfSecond();
+        $query = MaintenanceReminderDelivery::query()
+            ->where('scheduled_for', '<=', $at->setTimezone(MaintenanceReminderConfigVersion::TIMEZONE)->toDateString())
+            ->whereHas('events', fn ($events) => $events->where('event', 'queued'))
+            ->whereDoesntHave('events', fn ($events) => $events->where('terminal_slot', 1))
+            ->whereDoesntHave('events', fn ($events) => $events->where('created_at', '>', $at->subSeconds(900)));
+        $upper = (clone $query)->max('id');
+        if ($upper === null) {
+            return;
+        }
+        $query->where('id', '<=', $upper)->select('id')->chunkById(self::CHUNK_SIZE, function ($rows) use ($handoff, &$stats): bool {
+            foreach ($rows as $row) {
+                if (! self::enabled() || config('maintenance.preventive_reminders.orphan_recovery_enabled') !== true) {
+                    return false;
+                }
+                try {
+                    $status = $handoff->recover($row->id);
+                    if ($status === 'recovered') {
+                        $stats['orphan_recovered']++;
+                    } elseif (in_array($status, ['transport_failed', 'failure_store_unavailable', 'recovery_exhausted', 'not_recoverable'], true)) {
+                        $stats['orphan_review']++;
+                    } elseif ($status === 'deferred_until_commit') {
+                        $stats['orphan_deferred']++;
+                    }
+                } catch (Throwable $exception) {
+                    $stats['errors']++;
+                    Log::warning('maintenance_reminder_orphan_recovery_error', [
+                        'delivery_id' => $row->id, 'exception_type' => $exception::class,
+                    ]);
+                }
+            }
+
+            return true;
+        });
     }
 }

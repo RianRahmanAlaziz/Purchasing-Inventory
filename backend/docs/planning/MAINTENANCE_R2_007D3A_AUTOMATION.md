@@ -1,6 +1,6 @@
 # MGA-R2-007D3A — Guarded daily collection and pristine outbox recovery
 
-D2B passed per user 1235 tests / 11982 assertions / 212.70s on 7fcd29b. 11 integration tests target 1246 pending. A–F remain unchanged. Split D3 into A daily collection/pristine handoff and B queued-orphan recovery and operational stop procedure.
+D2B passed per user 1235 tests / 11982 assertions / 212.70s on 7fcd29b. 11 integration tests passed per user: 1246 tests / 12106 assertions / 215.38s on 396e5b5. A–F remain unchanged. Split D3 into A daily collection/pristine handoff and B queued-orphan recovery and operational stop procedure.
 
 ## Command and scheduler
 maintenance:preventive-reminders collects active registered vehicle/heavy-equipment profiles after 08:00 WIB using current resolvers and effective company config, then requests handoff for all due pristine delivery intents. --pending-only skips collection and may recover older due pristine intents before 08:00. Both require strict true of automation_enabled AND delivery_enabled (default false). Register daily 08:00 Asia/Jakarta (all calendar days) and pending recovery every five minutes. No cron/worker start or .env activation. Manual run after 08:00 can recover missed daily collection, not historical backfill. No automatic daily catch-up if cron misses the entire 08:00 minute; operational monitoring/decision D3B. No send directly from command.
@@ -17,4 +17,4 @@ php artisan test --filter=PreventiveReminderAutomationTest
 php artisan test --filter=PreventiveReminderQueueTest
 php artisan test
 ```
-Target 1246. No migration/reseed/reset. Do not enable either switch, configure cron or start production maintenance worker yet.
+Full regression passed per user. No migration/reseed/reset. Do not enable either switch, configure cron or start production maintenance worker yet.

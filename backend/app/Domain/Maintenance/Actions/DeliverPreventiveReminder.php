@@ -120,7 +120,7 @@ final class DeliverPreventiveReminder
                 if ($limit < 1 || $limit > 10) {
                     throw new PreventiveReminderConflict('Batas percobaan delivery tidak konsisten.');
                 }
-                [$attempt, $retryAt] = $this->nextAttempt($delivery, $events, $at, $limit);
+                [$attempt, $retryAt] = self::nextAttempt($delivery, $events, $at, $limit);
                 if ($retryAt !== null && $at->lessThan($retryAt)) {
                     return $this->result('backoff') + ['retry_at' => $retryAt->toIso8601String()];
                 }
@@ -215,7 +215,7 @@ final class DeliverPreventiveReminder
     }
 
     /** @return array{0:int,1:?CarbonImmutable} */
-    private function nextAttempt(MaintenanceReminderDelivery $delivery, Collection $events, CarbonImmutable $at, int $limit): array
+    public static function nextAttempt(MaintenanceReminderDelivery $delivery, Collection $events, CarbonImmutable $at, int $limit): array
     {
         $attempt = 1;
         $started = false;
