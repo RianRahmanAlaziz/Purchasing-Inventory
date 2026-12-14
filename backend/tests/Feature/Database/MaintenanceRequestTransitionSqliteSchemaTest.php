@@ -91,4 +91,34 @@ final class MaintenanceRequestTransitionSqliteSchemaTest extends TestCase
         }
         $this->assertDatabaseCount('maintenance_request_transitions', 1);
     }
+
+    public function test_cancellation_path_migration_preserves_history_and_refuses_lossy_rollback(): void
+    {
+        $request = DB::table('maintenance_requests')->insertGetId($this->attributes());
+        $actor = User::factory()->create(['is_active' => true]);
+        $row = [
+            'request_id' => $request, 'sequence_no' => 1,
+            'from_status' => 'requested', 'to_status' => 'cancelled',
+            'actor_id' => $actor->id, 'reason' => 'Synthetic cancellation.',
+            'created_at' => '2026-12-14 03:01:00',
+            'idempotency_key' => (string) Str::uuid(), 'fingerprint' => hash('sha256', 'Synthetic cancellation'),
+        ];
+        $migration = require database_path('migrations/2026_12_14_090008_extend_maintenance_request_transition_cancellation.php');
+        $migration->down();
+        try {
+            DB::table('maintenance_request_transitions')->insert($row);
+            $this->fail('Expected old path check.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('maint_rt_path_chk', $exception->getMessage());
+        }
+        $migration->up();
+        $id = DB::table('maintenance_request_transitions')->insertGetId($row);
+        try {
+            $migration->down();
+            $this->fail('Expected rollback guard.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('Rollback ditolak', $exception->getMessage());
+        }
+        $this->assertDatabaseHas('maintenance_request_transitions', ['id' => $id, 'to_status' => 'cancelled']);
+    }
 }

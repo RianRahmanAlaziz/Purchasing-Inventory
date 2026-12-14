@@ -298,3 +298,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-009 — Provisional closure without Work Order
 - Baseline 1345/13380. Explicit resolution permission, approved-only terminal closure, reason and resolution note, immutable original and approval, scope revalidation, locking projection and authorized replay. Full regression passed per user: 1356 tests / 13481 assertions (227.21s) on a6e59dc. No auto grants or production activation; cancellation/WO conversion, formal scope and true concurrency remain open. See MAINTENANCE_R2_009_REQUEST_RESOLUTION.md.
+
+## R2-009 — Provisional pre-conversion request cancellation
+- Baseline 1356/13481. Additive path CHECK migration, own requested cancellation and separate global non-owner officer cancellation before conversion, mandatory reason, immutable terminal event and authorized replay. Review uses locking history projection. 11 API + 1 SQLite test target 1368 pending. No role grants or production activation. WO conversion, external/delegated intake, formal scope and true concurrency remain open. See MAINTENANCE_R2_009_REQUEST_CANCELLATION.md.

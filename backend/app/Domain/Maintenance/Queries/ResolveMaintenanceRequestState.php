@@ -39,9 +39,9 @@ final class ResolveMaintenanceRequestState
                 return $this->invalid();
             }
             $allowed = match ($state) {
-                'requested' => ['reviewed'],
-                'reviewed' => ['approved', 'rejected'],
-                'approved' => ['closed_without_wo'],
+                'requested' => ['reviewed', 'cancelled'],
+                'reviewed' => ['approved', 'rejected', 'cancelled'],
+                'approved' => ['closed_without_wo', 'cancelled'],
                 default => [],
             };
             if (! in_array($event->to_status, $allowed, true)) {

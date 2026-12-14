@@ -79,7 +79,7 @@ final class ReviewMaintenanceRequest
                 return null;
             }
             $at = CarbonImmutable::now('UTC')->startOfSecond();
-            $state = app(ResolveMaintenanceRequestState::class)->resolve($row, $at);
+            $state = app(ResolveMaintenanceRequestState::class)->resolve($row, $at, lockForUpdate: true);
             if ($state['status'] !== 'requested') {
                 throw new MaintenanceRequestConflict('Status pengajuan tidak dapat direview.');
             }

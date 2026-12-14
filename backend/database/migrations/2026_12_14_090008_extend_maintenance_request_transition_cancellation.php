@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+
+return new class extends Migration
+{
+    private const TABLE = 'maintenance_request_transitions';
+
+    public function up(): void
+    {
+        $this->replacePath(true);
+    }
+
+    public function down(): void
+    {
+        if (DB::table(self::TABLE)->where('to_status', 'cancelled')->exists()) {
+            throw new RuntimeException('Rollback ditolak: histori pembatalan maintenance request sudah tersedia.');
+        }
+
+        $this->replacePath(false);
+    }
+
+    private function path(bool $allowCancellation): string
+    {
+        $first = $allowCancellation ? "IN ('reviewed', 'cancelled')" : "= 'reviewed'";
+        $second = $allowCancellation ? "IN ('approved', 'rejected', 'cancelled')" : "IN ('approved', 'rejected')";
+        $third = $allowCancellation ? "IN ('closed_without_wo', 'cancelled')" : "= 'closed_without_wo'";
+
+        return "(sequence_no = 1 AND from_status = 'requested' AND to_status {$first})
+            OR (sequence_no = 2 AND from_status = 'reviewed' AND to_status {$second})
+            OR (sequence_no = 3 AND from_status = 'approved' AND to_status {$third})";
+    }
+
+    private function replacePath(bool $allowCancellation): void
+    {
+        $driver = DB::connection()->getDriverName();
+        $path = $this->path($allowCancellation);
+        if ($driver === 'mysql' || $driver === 'mariadb') {
+            $version = (string) DB::selectOne('SELECT VERSION() AS version')->version;
+            $drop = $driver === 'mariadb' || stripos($version, 'MariaDB') !== false
+                ? 'DROP CONSTRAINT' : 'DROP CHECK';
+
+            // One ALTER: never expose an intermediate table without the path check.
+            DB::statement("ALTER TABLE maintenance_request_transitions
+                {$drop} maint_rt_path_chk,
+                ADD CONSTRAINT maint_rt_path_chk CHECK ({$path})");
+            return;
+        }
+
+        if ($driver !== 'sqlite') {
+            throw new RuntimeException('Driver database ledger tidak didukung.');
+        }
+
+        // SQLite cannot replace CHECK constraints with ALTER TABLE. Rebuild
+        // from the existing schema, retaining other constraints, indexes and IDs.
+        DB::transaction(function () use ($path): void {
+            $table = self::TABLE;
+            $temporary = 'maintenance_request_transitions_path_tmp';
+            $definition = DB::selectOne(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [$table]
+            );
+            if ($definition === null || ! is_string($definition->sql)) {
+                throw new RuntimeException('Skema ledger SQLite tidak ditemukan.');
+            }
+
+            $sql = $definition->sql;
+            if (! preg_match('/\bCONSTRAINT\s+["`\[]?maint_rt_path_chk["`\]]?\s+CHECK\s*\(/i', $sql, $matches, PREG_OFFSET_CAPTURE)) {
+                throw new RuntimeException('Constraint path ledger SQLite tidak ditemukan.');
+            }
+            $start = $matches[0][1] + strlen($matches[0][0]);
+            $depth = 1;
+            $end = $start;
+            // The existing expression uses only fixed status literals without
+            // parentheses in strings; scan its balanced CHECK expression.
+            for (; $end < strlen($sql) && $depth > 0; $end++) {
+                if ($sql[$end] === '(') {
+                    $depth++;
+                } elseif ($sql[$end] === ')') {
+                    $depth--;
+                }
+            }
+            if ($depth !== 0) {
+                throw new RuntimeException('Constraint path ledger SQLite tidak valid.');
+            }
+
+            $sql = substr($sql, 0, $start).$path.substr($sql, $end - 1);
+            $sql = preg_replace('/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"maintenance_request_transitions"|`maintenance_request_transitions`|\[maintenance_request_transitions\]|maintenance_request_transitions)(?=\s*\()/i',
+                'CREATE TABLE "'.$temporary.'"', $sql, 1, $count);
+            if ($count !== 1 || $sql === null) {
+                throw new RuntimeException('Definisi tabel ledger SQLite tidak dikenali.');
+            }
+
+            $indexes = DB::select(
+                "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL", [$table]
+            );
+            // No dependent tables in the pre-WO schema. Fail rather than
+            // risk dropping referenced history if a later schema is present.
+            foreach (DB::select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") as $other) {
+                foreach (DB::select('PRAGMA foreign_key_list("'.str_replace('"', '""', $other->name).'")') as $fk) {
+                    if ($fk->table === $table) {
+                        throw new RuntimeException('Ledger SQLite masih direferensikan oleh tabel lain.');
+                    }
+                }
+            }
+            $sequence = DB::selectOne('SELECT seq FROM sqlite_sequence WHERE name = ?', [$table]);
+            $columns = 'id, request_id, sequence_no, from_status, to_status, reviewed_asset_id, reviewed_company_id, actor_id, reason, resolution_note, created_at, idempotency_key, fingerprint';
+            DB::statement($sql);
+            DB::statement("INSERT INTO {$temporary} ({$columns}) SELECT {$columns} FROM {$table}");
+            DB::statement("DROP TABLE {$table}");
+            DB::statement("ALTER TABLE {$temporary} RENAME TO {$table}");
+            foreach ($indexes as $index) {
+                DB::statement($index->sql);
+            }
+            if ($sequence !== null) {
+                $current = DB::selectOne('SELECT seq FROM sqlite_sequence WHERE name = ?', [$table]);
+                if ($current === null) {
+                    DB::insert('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)', [$table, $sequence->seq]);
+                } elseif ((int) $current->seq < (int) $sequence->seq) {
+                    DB::update('UPDATE sqlite_sequence SET seq = ? WHERE name = ?', [$sequence->seq, $table]);
+                }
+            }
+            if (DB::select('PRAGMA foreign_key_check("'.$table.'")') !== []) {
+                throw new RuntimeException('Integritas FK ledger SQLite tidak valid.');
+            }
+        });
+    }
+};

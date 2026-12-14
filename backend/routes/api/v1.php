@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\V1\MaintenanceRequestController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestReviewController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestDecisionController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestResolutionController;
+use App\Http\Controllers\Api\V1\MaintenanceRequestCancellationController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -91,6 +92,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::post('/requests/{maintenanceRequest}/cancel', MaintenanceRequestCancellationController::class)
+            ->whereNumber('maintenanceRequest')->name('requests.cancel');
         Route::post('/requests/{maintenanceRequest}/close-without-wo', MaintenanceRequestResolutionController::class)
             ->whereNumber('maintenanceRequest')->name('requests.close-without-wo');
         Route::post('/requests/{maintenanceRequest}/approve', [MaintenanceRequestDecisionController::class, 'approve'])

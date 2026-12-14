@@ -94,6 +94,18 @@ final class MaintenanceRequestPolicy
             && $user->can('maintenance.requests.resolve-without-wo');
     }
 
+    public function cancelOwn(User $user): bool
+    {
+        return $this->viewAny($user)
+            && $user->can('maintenance.requests.cancel-own');
+    }
+
+    public function cancel(User $user): bool
+    {
+        return $this->decisionScope($user)
+            && $user->can('maintenance.requests.cancel');
+    }
+
     public function view(
         User $user,
         MaintenanceRequest $maintenanceRequest,
