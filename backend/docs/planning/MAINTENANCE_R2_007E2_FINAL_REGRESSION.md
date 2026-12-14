@@ -1,6 +1,6 @@
 # MGA-R2-007E2 — Performance and final backend regression
 
-E1 hotfix passed per user: 1265 tests / 12450 assertions / 205.79s on 64731b2. Two new MySQL integration benchmark tests; target 1267 pending. R2-007 remains open until full regression is reported. No production behavior changes.
+E1 hotfix passed per user: 1265 tests / 12450 assertions / 205.79s on 64731b2. Two new MySQL integration benchmark tests passed per user: 1267 tests / 12720 assertions / 371.98s on 4335a4c. R2-007 backend development complete; production gates remain open. No production behavior changes.
 
 ## Benchmark scope
 - 120 actual signals/intent collections from synthetic profiles/companies with one common eligible GA. 60 actual database sends, 40 pristine pending, 20 initial queued. 30 of the 60 inbox rows marked read in fixture setup. Status/late page counts, sort order and relation access checked against fixture IDs. History queries measured separately from auth/controller and fixture setup; no N+1 on signal kind. Statement budgets 4 for filtered delivery page, 3 for signal page, 4 for unread inbox page plus count, 3 for full inbox page. Stable UUID tie-breaker on equal timestamps.
@@ -16,4 +16,4 @@ php artisan optimize:clear
 php artisan test --filter=PreventiveReminderPerformanceTest
 php artisan test
 ```
-Target 1267. No migration/reset/reseed. Capture Reminder benchmark lines if possible for review.
+Full regression passed per user. No migration/reset/reseed. Capture Reminder benchmark lines if possible for review.
