@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
+use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use App\Domain\Company\Models\Company;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
@@ -37,6 +38,13 @@ final class CreateLocalMaintenanceRequestTest extends TestCase
         $this->assertSame('mysql', DB::getDefaultConnection());
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
         $this->travelTo(CarbonImmutable::parse('2026-12-14 03:00:00', 'UTC'));
+        // Existing asset permissions are seeded, not guaranteed by migrations.
+        // Match MaintenanceAssetApiTest: register definitions within the
+        // rollback fixture, without granting anything to existing roles.
+        app(ModulePermissionRegistrar::class)->register([
+            'maintenance.assets.view',
+            'maintenance.assets.view-all-companies',
+        ]);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 

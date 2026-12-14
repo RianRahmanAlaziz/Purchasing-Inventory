@@ -281,3 +281,5 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-008B2A — Provisional authorized local own-intake
 - B1 lulus 1290/12922. Internal local own-intake Action, two permission definitions no grants, active eligible account, explicit global linked asset intake plus existing asset view permissions, text-only report otherwise, strict allowlist and server actor/owner/time, canonical fingerprint and authorized replay, rollback and duplicate conflict. 12 integration tests target 1302 pending. No public API, external/on-behalf intake, workflow mutation or production. See MAINTENANCE_R2_008B2A_LOCAL_INTAKE.md.
+
+- R2-008B2A fixture hotfix: user reported 8 passed/4 failed (91 assertions, 3.31s) on 54c16e6 because existing asset view permission definitions were absent in testing. Register existing asset permissions in rollback fixture only; no production behavior or grants changed. Target 1302 pending.

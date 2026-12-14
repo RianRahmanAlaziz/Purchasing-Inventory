@@ -22,3 +22,6 @@ php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
 Target 1302. Development/testing only. No reset or reseed.
+
+## Test fixture hotfix
+User reported 8 passed / 4 failed (91 assertions, 3.31s) on 54c16e6. Existing maintenance.assets.view and maintenance.assets.view-all-companies definitions are provided by RolePermissionSeeder, not guaranteed in a migration-only MySQL testing DB. Register those two existing definitions in CreateLocalMaintenanceRequestTest::setUp via ModulePermissionRegistrar inside DatabaseTransactions, following MaintenanceAssetApiTest. Do not seed roles, grant permissions to existing roles, or register the two new request permissions in fixture setup (their migration must still be tested). Production Action, policy, migrations and assertions unchanged. Target remains 12 focused tests / 1302 full; runtime pending.
