@@ -16,3 +16,6 @@ php artisan test --filter=MaintenanceRequestCancellationApiTest
 php artisan test --filter=MaintenanceRequestTransitionSqliteSchemaTest
 php artisan test
 ```
+
+## Fixture snapshot hotfix
+User reported focused Cancellation API 10 passed / 1 failed (106 assertions, 26.90s) on be3da8c. The inactive-asset cancellation returned HTTP 200, but the unchanged-master assertion compared an in-memory newly saved model with a database-hydrated row (nullable defaults, attribute order and boolean storage representation differed). Hotfix reads the before snapshot from the database too, preserving strict assertSame across all columns. No production Action, permission, schema or migration changed. Focused 11 API and full 1368 tests remain targets; SQLite result not yet reported.

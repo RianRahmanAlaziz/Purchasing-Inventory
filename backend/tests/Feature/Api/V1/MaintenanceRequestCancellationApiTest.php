@@ -251,7 +251,9 @@ final class MaintenanceRequestCancellationApiTest extends TestCase
     {
         [$row, $asset, , , , $payload] = $this->fixture();
         $asset->forceFill(['is_active' => false])->save();
-        $before = $asset->getAttributes();
+        // Compare two database-hydrated snapshots, including nullable columns,
+        // database defaults and the stored representation of the boolean.
+        $before = $asset->fresh()->getAttributes();
         Sanctum::actingAs($this->actor([...self::SCOPE, 'maintenance.requests.cancel']));
         $this->postJson($this->url($row), $payload)->assertOk();
         $this->assertSame($before, $asset->fresh()->getAttributes());
