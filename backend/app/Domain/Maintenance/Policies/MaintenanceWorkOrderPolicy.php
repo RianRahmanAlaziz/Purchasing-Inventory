@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Maintenance\Policies;
+
+use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+
+final class MaintenanceWorkOrderPolicy
+{
+    // Provisional global read only. Neither creator, requester, asset PIC
+    // nor assignment is an implicit grant of Work Order access.
+    public function viewAny(User $user): bool
+    {
+        return Gate::forUser($user)->allows('viewAllCompanies', MaintenanceRequest::class)
+            && $user->can('maintenance.assets.view')
+            && $user->can('maintenance.assets.view-all-companies')
+            && $user->can('maintenance.work-orders.view')
+            && $user->can('maintenance.work-orders.view-all-companies');
+    }
+
+    public function view(User $user, MaintenanceWorkOrder $workOrder): bool
+    {
+        return $this->viewAny($user);
+    }
+}

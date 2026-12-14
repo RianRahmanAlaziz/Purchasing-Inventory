@@ -317,4 +317,7 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - Next: provisional atomic approved-request conversion to draft WO with extended linked request ledger, shared parent locking, idempotency and explicit permissions. Replacement/cancellation, workflow, evidence, formal scope and multiprocess concurrency remain release gates.
 
 ## R2-010C — Provisional approved request conversion
-- Baseline 1393/14086. Atomic first conversion to corrective draft WO, explicit global create permission, linked request event, shared parent lock, authorized replay, orphan fail-closed, migration rollback guard. 13 new tests target 1406 pending. Replacement/cancellation, WO workflow, evidence, formal scope and concurrency remain open. See MAINTENANCE_R2_010C_REQUEST_CONVERSION.md.
+- Baseline 1393/14086. Atomic first conversion to corrective draft WO, explicit global create permission, linked request event, shared parent lock, authorized replay, orphan fail-closed, migration rollback guard. Full regression passed per user: 1406 tests / 14225 assertions (225.74s) on 73783ff. Replacement/cancellation, WO workflow, evidence, formal scope and concurrency remain open. See MAINTENANCE_R2_010C_REQUEST_CONVERSION.md.
+
+## R2-011A — Provisional Work Order read API
+- Baseline 1406/14225. Explicit global WO view permissions, list/detail, bounded pagination, safe resource and linked history validation. 11 new tests target 1417 pending. No standalone create or workflow mutation, no grants; assigned/per-PT scope, assignment and evidence remain open. See MAINTENANCE_R2_011A_WORK_ORDER_READ_API.md.

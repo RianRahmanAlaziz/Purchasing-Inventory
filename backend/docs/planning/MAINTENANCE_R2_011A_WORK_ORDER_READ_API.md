@@ -1,0 +1,11 @@
+# MGA-R2-011A — Provisional Work Order list and detail
+
+Baseline: Full regression passed per user: 1406 tests / 14225 assertions (225.74s) on 73783ff. Development only; formal D-10/D-11/D-13 and final company scope pending.
+
+GET /api/v1/maintenance/work-orders and GET /api/v1/maintenance/work-orders/{id}. Authentication and active eligible account required. Explicit maintenance.work-orders.view + maintenance.work-orders.view-all-companies, existing global request/asset read scope. No grants to roles, no creator/requester/PIC/assignment implicit access, no tenant inference. Global-only read intentionally provisional; assigned and per-PT access need separate design and tests. Missing permission 403, nonexistent detail 404 for authorized actor.
+
+Strict list filters work_order_no (exact), page 1..100000, per_page 1..100 default 15; descending creation/id, pagination metadata, no body or unknown filters. Status filtering deferred because cached status is not authoritative. Detail rejects extra input. Explicit resource, private no-store. List omits scope text; detail includes it only for validated linked corrective draft. Neither exposes correlation keys, fingerprints, actor details, raw relations or ledger. Invalid/orphan/standalone/non-draft linked headers return unknown and suppress unverified scope/asset/company/request fields. Request resolver checks conversion linkage and WO ledger; resource remains specific to this first-conversion slice. Historical reads do not revalidate asset activity or ownership as current entitlement. Transactional reads use fresh actor shared lock and consistent MySQL snapshot; not a write authorization check. Bounded per-row history queries (N+1 optimization remains future work).
+
+Creation already supported through approved-request conversion only. Standalone create deferred pending source/authorization rules, not silently activated. No workflow mutation, schema changes apart from permission definitions, finance/stock/meter effects or production activation. Next: linked draft assignment and reassignment with explicit scope/PIC and request/WO resolver compatibility. Replacement, standalone, evidence, per-PT access and multiprocess concurrency open.
+
+11 new MySQL API tests target 1417 full (runtime pending). Apply permission migration to local and purchasing_test; no reseed/reset.
