@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\MaintenanceDocumentFileController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentMonitoringController;
 use App\Http\Controllers\Api\V1\MaintenancePreventiveReminderController;
 use App\Http\Controllers\Api\V1\MaintenanceNotificationController;
+use App\Http\Controllers\Api\V1\MaintenanceRequestController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -75,8 +76,8 @@ Route::prefix('auth')->group(function (): void {
 Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function (): void {
     Route::get('/erp/apps', ApplicationController::class)->name('erp.apps.index');
     $masterAccess = RoleMiddleware::using('super_admin');
-    require __DIR__.'/inventory.php';
-    require __DIR__.'/item-import.php';
+    require __DIR__ . '/inventory.php';
+    require __DIR__ . '/item-import.php';
     Route::get('/inventory/companies', [CompanyInventoryController::class, 'companies'])
         ->middleware(PermissionMiddleware::using('inventory.view|items.view|inventory.adjust|inventory.reconcile|grn.create|grn.view|distribution.create|inventory.transfer.view|inventory.transfer.create|inventory.transfer.send|inventory.transfer.receive|assets.view|assets.manage'));
     Route::get('/inventory/overview', [CompanyInventoryController::class, 'overview'])->middleware('can:inventory.view');
@@ -306,6 +307,11 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
                 Route::post('/{reading}/corrections', [MaintenanceMeterReadingController::class, 'correct'])
                     ->whereNumber('reading')->name('correct');
             });
+
+        Route::post('/requests', [MaintenanceRequestController::class, 'store'])->name('requests.store');
+        Route::get('/requests',    [MaintenanceRequestController::class, 'index'])->name('requests.index');
+        Route::post('/requests',   [MaintenanceRequestController::class, 'store'])->name('requests.store');
+        Route::get('/requests/{maintenanceRequest}',  [MaintenanceRequestController::class, 'show'])->whereNumber('maintenanceRequest')->name('requests.show');
     });
 
     Route::prefix('notifications')->name('notifications.')->group(function (): void {
@@ -361,8 +367,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::delete('/{document}', [DocumentController::class, 'destroy'])->whereNumber('document')->middleware('can:documents.manage')->name('destroy');
         Route::get('/{document}/download', [DocumentController::class, 'download'])->whereNumber('document')->middleware('can:documents.view')->name('download');
         foreach (['send', 'receive', 'verify'] as $action) {
-            Route::post('/{document}/'.$action, [DocumentController::class, 'transition'])->whereNumber('document')->defaults('action', $action)
-                ->middleware('can:documents.'.$action)->name($action);
+            Route::post('/{document}/' . $action, [DocumentController::class, 'transition'])->whereNumber('document')->defaults('action', $action)
+                ->middleware('can:documents.' . $action)->name($action);
         }
     });
 
