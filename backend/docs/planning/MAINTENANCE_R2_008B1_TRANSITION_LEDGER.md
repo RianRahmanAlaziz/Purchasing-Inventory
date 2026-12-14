@@ -1,6 +1,6 @@
 # MGA-R2-008B1 — Provisional pre-WO transition ledger
 
-A hotfix passed per user: 1280 tests / 12837 assertions / 403.16s on 141e6dd. 10 new schema/projection tests, target 1290 pending. A–F design inputs per MAINTENANCE_R2_001_DECISION_AGENDA.md remain unchanged; D-10/D-11/D-13 formal PENDING. Development only, no approval of the remaining draft assumptions.
+A hotfix passed per user: 1280 tests / 12837 assertions / 403.16s on 141e6dd. 10 schema/projection tests passed per user: 1290 tests / 12922 assertions / 315.98s on 9bf1406. A–F design inputs per MAINTENANCE_R2_001_DECISION_AGENDA.md remain unchanged; D-10/D-11/D-13 formal PENDING. Development only, no approval of the remaining draft assumptions.
 
 ## Scope
 New maintenance_request_transitions is an append-only pre-WO ledger with sequence_no unique per request, FK to original request and actor, from/to status, optional reviewed asset/company snapshot, reason, optional resolution note, UTC created_at, globally unique transition UUID and fingerprint. Original report remains unchanged; review may identify a different asset and PT than reported. No new status column. Restrictive FKs; immutable model update/delete guards; raw SQL/bulk bypass possible. Migration down refuses existing transition history. CHECK path restricts 1 requested->reviewed, 2 reviewed->approved/rejected, 3 approved->closed_without_wo. Review requires identified asset and company; no later scope override. No-WO closure requires nonblank resolution note and reason. SQLite uses BINARY/LENGTH, MySQL keeps utf8mb4_bin/CHAR_LENGTH, same constraint logic. Future migration must extend path check for cancellation and atomic WO conversions/replacements, not rewrite applied migration. No cancellation, priority enum, WO creation or external integration yet. Sequence/UUID unique prevent duplicate row insert, not an idempotent replay implementation.
@@ -20,4 +20,4 @@ php artisan test --filter=MaintenanceRequestTransitionSqliteSchemaTest
 php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
-Target 1290. Development/testing only; no production migration/reset/reseed.
+Full regression passed per user. Development/testing only; no production migration/reset/reseed.
