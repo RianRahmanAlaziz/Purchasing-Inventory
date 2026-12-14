@@ -305,3 +305,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - User reported focused Cancellation API 10 passed / 1 failed (106 assertions, 26.90s) on be3da8c. The inactive-asset cancellation returned HTTP 200, but the unchanged-master assertion compared an in-memory newly saved model with a database-hydrated row (nullable defaults, attribute order and boolean storage representation differed). Hotfix reads the before snapshot from the database too, preserving strict assertSame across all columns. No production Action, permission, schema or migration changed. Full regression passed per user: 1368 tests / 13583 assertions (272.50s) on 8f9dc25.
 
 - Next: R2-010 provisional Work Order ERD/schema foundation; keep WO conversion/workflow, external/delegated intake, formal company/GA decisions and concurrency gates open.
+
+## R2-010A — Provisional Work Order header and event schema
+- Baseline 1368/13583. Header with generated unique non-cancelled request key (closed remains reserved, cancelled replacements retained), asset/company snapshot, guarded model and append-only event foundation with internal PIC, planned time and execution mode. 10 MySQL + 2 SQLite tests target 1380 pending. No conversion, API, status Actions, permission grants, evidence/cost, production or stock/meter effects. See MAINTENANCE_R2_010A_WORK_ORDER_SCHEMA.md.

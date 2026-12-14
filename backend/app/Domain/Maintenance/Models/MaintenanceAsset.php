@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class MaintenanceAsset extends Model
 {
@@ -64,6 +65,11 @@ final class MaintenanceAsset extends Model
             User::class,
             'registered_by'
         );
+    }
+
+    public function workOrders(): HasMany
+    {
+        return $this->hasMany(MaintenanceWorkOrder::class, 'asset_id')->orderBy('id');
     }
 
     public function vehicleProfile(): HasOne

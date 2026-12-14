@@ -59,6 +59,11 @@ final class MaintenanceRequest extends Model
         return $this->belongsTo(Company::class, 'reported_company_id');
     }
 
+    public function workOrders(): HasMany
+    {
+        return $this->hasMany(MaintenanceWorkOrder::class, 'request_id')->orderBy('id');
+    }
+
     public function transitions(): HasMany
     {
         return $this->hasMany(MaintenanceRequestTransition::class, 'request_id')->orderBy('sequence_no');
