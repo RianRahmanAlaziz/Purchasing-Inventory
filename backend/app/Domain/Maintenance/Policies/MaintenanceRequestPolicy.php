@@ -60,6 +60,15 @@ final class MaintenanceRequestPolicy
             );
     }
 
+    // Provisional global triage only; no inferred company membership.
+    public function review(User $user): bool
+    {
+        return $this->viewAllCompanies($user)
+            && $user->can('maintenance.requests.review')
+            && $user->can('maintenance.assets.view')
+            && $user->can('maintenance.assets.view-all-companies');
+    }
+
     public function view(
         User $user,
         MaintenanceRequest $maintenanceRequest,

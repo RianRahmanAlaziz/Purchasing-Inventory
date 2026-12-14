@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\V1\MaintenanceDocumentMonitoringController;
 use App\Http\Controllers\Api\V1\MaintenancePreventiveReminderController;
 use App\Http\Controllers\Api\V1\MaintenanceNotificationController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestController;
+use App\Http\Controllers\Api\V1\MaintenanceRequestReviewController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -88,6 +89,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::post('/requests/{maintenanceRequest}/review', MaintenanceRequestReviewController::class)
+            ->whereNumber('maintenanceRequest')->name('requests.review');
 
         // ---------------------------------------------
         // KLASIFIKASI CALON ASET
@@ -308,7 +311,6 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
                     ->whereNumber('reading')->name('correct');
             });
 
-        Route::post('/requests', [MaintenanceRequestController::class, 'store'])->name('requests.store');
         Route::get('/requests',    [MaintenanceRequestController::class, 'index'])->name('requests.index');
         Route::post('/requests',   [MaintenanceRequestController::class, 'store'])->name('requests.store');
         Route::get('/requests/{maintenanceRequest}',  [MaintenanceRequestController::class, 'show'])->whereNumber('maintenanceRequest')->name('requests.show');
