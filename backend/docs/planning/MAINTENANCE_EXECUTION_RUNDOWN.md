@@ -273,3 +273,5 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-008A — Provisional request intake schema
 - R2-007 backend complete, 1267/12720. R2-001 A–F design preferences preserved, D-10/D-11/D-13 formal pending. Immutable original report, optional reported asset/owner, external source identity and scoped unique reference, independent submission idempotency key, guarded relations. 11 schema tests target 1278 pending. No status mutation, workflow API, external integration, grants or WO schema. See MAINTENANCE_R2_008A_REQUEST_INTAKE_SCHEMA.md.
+
+- R2-008A hotfix: DatabaseSeederTest reported 5 failed/0 assertions (6.52s) due to SQLite-incompatible collation. Migration now uses SQLite BINARY/LENGTH while preserving original MySQL constraints. Two additional SQLite schema regression tests; target 1280 pending. No database reset or production migration required for successfully applied MySQL migration.

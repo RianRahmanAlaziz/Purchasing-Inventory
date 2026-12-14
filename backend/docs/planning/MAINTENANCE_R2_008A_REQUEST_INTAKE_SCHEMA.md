@@ -21,3 +21,6 @@ php artisan test --filter=DatabaseSeederTest
 php artisan test
 ```
 Target 1278. Local development only; no production migration, reseed, reset or activation.
+
+## Compatibility hotfix — SQLite in-memory
+User reported DatabaseSeederTest 5 failed / 0 assertions (6.52s) on 0d53826: SQLite rejects utf8mb4_bin during CREATE TABLE. Choose BINARY collation and LENGTH() only for SQLite, retaining original MySQL SQL and all four named CHECK constraints. Two dedicated SQLite schema regression tests cover case-sensitive source reference uniqueness, nullable refs and all checks. Existing MySQL installations that successfully applied the original migration have identical schema and require no rollback or new migration; rerun fresh SQLite tests normally. No production changes or permission grants. Target full regression 1280 (11 MySQL + 2 SQLite additions over 1267); runtime pending.
