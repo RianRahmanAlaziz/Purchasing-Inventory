@@ -286,3 +286,7 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-008B2B — On-behalf and Smart Salary intake decision review
 - B2A hotfix lulus 1302/13029. Decision agenda A–F prepared: explicit delegated intake, preserve original external identity, trusted namespace registry, scoped access, replay/conflict and missing reference handling, original timestamp. Await user design confirmation; formal D-07/D-10/D-11/D-13 remain pending. Documentation only; no API, permission registration, role grants or source integration. See MAINTENANCE_R2_008B2B_DECISION_AGENDA.md.
+
+## R2-009 — Provisional local request HTTP API and review
+- Local intake/read HTTP API full regression passed per user: 1328 tests / 13239 assertions (237.77s). Review API implemented on de96d28; no formal GA approval or production activation. See MAINTENANCE_LOCAL_REQUEST_REVIEW.md.
+- User reported focused review test 1 passed / 5 failed (21 assertions, 2.69s) on de96d28: maintenance.requests.review was missing in purchasing_test after the registration test rolled back. Apply the real review permission migration once inside each API test fixture before creating test actors; leave the standalone registration/no-role-grants test unchanged. No production Action, Policy, route, migration or grants changed. The actual review migration must still be applied to deployed/local databases. Six focused tests / 1334 full remain targets, not verified results.

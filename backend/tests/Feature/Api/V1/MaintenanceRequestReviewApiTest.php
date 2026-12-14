@@ -40,8 +40,21 @@ final class MaintenanceRequestReviewApiTest extends TestCase
         parent::tearDown();
     }
 
+    private bool $reviewFixtureReady = false;
+
     private function actor(array $permissions): User
     {
+        // Each test runs in its own rollback transaction. The migration
+        // exercised by the registration test cannot provision later tests.
+        // Apply the real migration inside the API fixture once per test;
+        // the separate migration test still runs independently of this helper.
+        if (! $this->reviewFixtureReady) {
+            $migration = require database_path('migrations/2026_12_14_090005_register_maintenance_request_review_permission.php');
+            $migration->up();
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
+            $this->reviewFixtureReady = true;
+        }
+
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole(Role::findOrCreate('req_review_'.Str::lower(Str::random(12)), 'web'));
         $user->givePermissionTo($permissions);
