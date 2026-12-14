@@ -73,7 +73,7 @@ final class MaintenanceRequestResolutionApiTest extends TestCase
         $owner = $this->actor(['maintenance.requests.create', ...self::SCOPE,
             'maintenance.requests.approve', 'maintenance.requests.reject', 'maintenance.requests.resolve-without-wo']);
         $reviewer = $this->actor([...self::SCOPE, 'maintenance.requests.review',
-            'maintenance.requests.approve', 'maintenance.requests.reject']);
+            'maintenance.requests.approve', 'maintenance.requests.reject', 'maintenance.requests.resolve-without-wo']);
         $row = app(CreateLocalMaintenanceRequest::class)->create([
             'reported_asset_text' => 'Synthetic asset',
             'description' => 'Synthetic report',
