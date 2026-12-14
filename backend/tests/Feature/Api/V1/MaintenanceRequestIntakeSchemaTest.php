@@ -88,7 +88,7 @@ final class MaintenanceRequestIntakeSchemaTest extends TestCase
         }
     }
 
-    public function test_schema_has_intake_fields_without_mutable_status_or_work_order(): void
+    public function test_schema_keeps_intake_immutable_and_work_order_separate(): void
     {
         $this->assertTrue(Schema::hasColumns('maintenance_requests', [
             'request_no', 'source_system', 'external_namespace', 'external_ref', 'requester_id',
@@ -97,7 +97,14 @@ final class MaintenanceRequestIntakeSchemaTest extends TestCase
         ]));
         $this->assertFalse(Schema::hasColumn('maintenance_requests', 'status'));
         $this->assertFalse(Schema::hasColumn('maintenance_requests', 'approved_by'));
-        $this->assertFalse(Schema::hasTable('maintenance_work_orders'));
+        // R2-010A adds a separate WO table; the original intake still
+        // must not carry mutable workflow state or a mutable WO pointer.
+        $this->assertFalse(Schema::hasColumn('maintenance_requests', 'work_order_id'));
+        $this->assertTrue(Schema::hasColumn('maintenance_work_orders', 'request_id'));
+
+        $request = $this->row($this->attributes());
+        $this->assertFalse($request->workOrders()->exists());
+        $this->assertFalse($request->transitions()->exists());
     }
 
     public function test_local_report_preserves_requester_recorder_and_reported_asset_snapshot(): void
