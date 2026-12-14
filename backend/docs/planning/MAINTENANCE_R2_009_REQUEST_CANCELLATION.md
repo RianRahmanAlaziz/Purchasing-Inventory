@@ -18,4 +18,7 @@ php artisan test
 ```
 
 ## Fixture snapshot hotfix
-User reported focused Cancellation API 10 passed / 1 failed (106 assertions, 26.90s) on be3da8c. The inactive-asset cancellation returned HTTP 200, but the unchanged-master assertion compared an in-memory newly saved model with a database-hydrated row (nullable defaults, attribute order and boolean storage representation differed). Hotfix reads the before snapshot from the database too, preserving strict assertSame across all columns. No production Action, permission, schema or migration changed. Focused 11 API and full 1368 tests remain targets; SQLite result not yet reported.
+User reported focused Cancellation API 10 passed / 1 failed (106 assertions, 26.90s) on be3da8c. The inactive-asset cancellation returned HTTP 200, but the unchanged-master assertion compared an in-memory newly saved model with a database-hydrated row (nullable defaults, attribute order and boolean storage representation differed). Hotfix reads the before snapshot from the database too, preserving strict assertSame across all columns. No production Action, permission, schema or migration changed. Full regression passed per user: 1368 tests / 13583 assertions (272.50s) on 8f9dc25.
+
+## Next checkpoint
+R2-010 provisional Work Order ERD and schema foundation, preserving one non-cancelled WO per request, replacement history and immutable asset/owner scope. Workflow and conversion require subsequent implementation and tests. No production approval.
