@@ -88,6 +88,12 @@ final class MaintenanceRequestPolicy
             && $user->can('maintenance.requests.reject');
     }
 
+    public function resolveWithoutWorkOrder(User $user): bool
+    {
+        return $this->decisionScope($user)
+            && $user->can('maintenance.requests.resolve-without-wo');
+    }
+
     public function view(
         User $user,
         MaintenanceRequest $maintenanceRequest,

@@ -295,3 +295,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2-009 — Provisional local request approval/rejection
 - Baseline 1334/13287. Separate approve/reject permission definitions with global scope, independent checker, reviewed asset/owner revalidation, current locking ledger projection, append-only decisions, authorized replay and rollback tests. Full regression passed per user: 1345 tests / 13380 assertions (279.45s) on 0ee9f42. No production activation or role grants. No-WO closure, external/delegated intake, formal scope and true concurrency remain open. See MAINTENANCE_R2_009_REQUEST_DECISION.md.
+
+## R2-009 — Provisional closure without Work Order
+- Baseline 1345/13380. Explicit resolution permission, approved-only terminal closure, reason and resolution note, immutable original and approval, scope revalidation, locking projection and authorized replay. Eleven new tests target 1356 pending. No auto grants or production activation; cancellation/WO conversion, formal scope and true concurrency remain open. See MAINTENANCE_R2_009_REQUEST_RESOLUTION.md.
