@@ -8,6 +8,7 @@ use App\Domain\Company\Models\Company;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
 /** Original report, not an authoritative current asset/scope or workflow state. */
@@ -56,5 +57,10 @@ final class MaintenanceRequest extends Model
     public function reportedCompany(): BelongsTo
     {
         return $this->belongsTo(Company::class, 'reported_company_id');
+    }
+
+    public function transitions(): HasMany
+    {
+        return $this->hasMany(MaintenanceRequestTransition::class, 'request_id')->orderBy('sequence_no');
     }
 }
