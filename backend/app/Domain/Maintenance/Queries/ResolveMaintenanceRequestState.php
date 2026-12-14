@@ -13,7 +13,7 @@ use Carbon\CarbonImmutable;
  */
 final class ResolveMaintenanceRequestState
 {
-    public function resolve(MaintenanceRequest $request, CarbonImmutable $at): array
+    public function resolve(MaintenanceRequest $request, CarbonImmutable $at, bool $lockForUpdate = false): array
     {
         if ($request->created_at->greaterThan($at)) {
             return $this->invalid();
@@ -26,7 +26,13 @@ final class ResolveMaintenanceRequestState
         $asset = null;
         $company = null;
         // Always query current history rather than trust a loaded relation.
-        foreach ($request->transitions()->get() as $event) {
+        // Write Actions may request a current locking read after locking the parent
+        // in their transaction, rather than a potentially stale MySQL snapshot.
+        $history = $request->transitions();
+        if ($lockForUpdate) {
+            $history->lockForUpdate();
+        }
+        foreach ($history->get() as $event) {
             if ($event->sequence_no !== $sequence + 1 || $event->from_status !== $state
                 || $event->created_at->lessThan($last) || $event->created_at->greaterThan($at)
                 || trim($event->reason) === '') {

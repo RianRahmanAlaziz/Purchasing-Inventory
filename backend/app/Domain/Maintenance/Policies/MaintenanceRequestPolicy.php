@@ -69,6 +69,25 @@ final class MaintenanceRequestPolicy
             && $user->can('maintenance.assets.view-all-companies');
     }
 
+    private function decisionScope(User $user): bool
+    {
+        return $this->viewAllCompanies($user)
+            && $user->can('maintenance.assets.view')
+            && $user->can('maintenance.assets.view-all-companies');
+    }
+
+    public function approve(User $user): bool
+    {
+        return $this->decisionScope($user)
+            && $user->can('maintenance.requests.approve');
+    }
+
+    public function reject(User $user): bool
+    {
+        return $this->decisionScope($user)
+            && $user->can('maintenance.requests.reject');
+    }
+
     public function view(
         User $user,
         MaintenanceRequest $maintenanceRequest,
