@@ -315,3 +315,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - Baseline 1380/13710. Fresh header and events, optional locking read, fail-closed chronology/path/header consistency, PIC execution identity, independent verification, rework history and terminal cancellation. Full regression passed per user: 1393 tests / 14086 assertions (286.81s) on cd0f619. No API, schema, permission grants or production activation. See MAINTENANCE_R2_010B_WORK_ORDER_STATE_RESOLVER.md.
 
 - Next: provisional atomic approved-request conversion to draft WO with extended linked request ledger, shared parent locking, idempotency and explicit permissions. Replacement/cancellation, workflow, evidence, formal scope and multiprocess concurrency remain release gates.
+
+## R2-010C — Provisional approved request conversion
+- Baseline 1393/14086. Atomic first conversion to corrective draft WO, explicit global create permission, linked request event, shared parent lock, authorized replay, orphan fail-closed, migration rollback guard. 13 new tests target 1406 pending. Replacement/cancellation, WO workflow, evidence, formal scope and concurrency remain open. See MAINTENANCE_R2_010C_REQUEST_CONVERSION.md.

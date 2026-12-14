@@ -102,8 +102,7 @@ final class ResolveMaintenanceRequestWithoutWorkOrder
                 throw new MaintenanceRequestConflict('Aset atau kepemilikan hasil review tidak lagi valid.');
             }
 
-            // No WO domain exists yet. Future conversion and cancellation must
-            // share this parent lock and extend the ledger before release.
+            // Current ledger projection excludes converted requests and orphan WO headers.
             $event = new MaintenanceRequestTransition();
             $event->forceFill([
                 'request_id' => $row->id,

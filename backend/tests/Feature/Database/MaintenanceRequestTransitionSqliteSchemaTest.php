@@ -103,6 +103,8 @@ final class MaintenanceRequestTransitionSqliteSchemaTest extends TestCase
             'created_at' => '2026-12-14 03:01:00',
             'idempotency_key' => (string) Str::uuid(), 'fingerprint' => hash('sha256', 'Synthetic cancellation'),
         ];
+        $conversion = require database_path('migrations/2026_12_14_090012_link_maintenance_request_conversion_to_work_order.php');
+        $conversion->down();
         $migration = require database_path('migrations/2026_12_14_090008_extend_maintenance_request_transition_cancellation.php');
         $migration->down();
         try {
@@ -119,6 +121,8 @@ final class MaintenanceRequestTransitionSqliteSchemaTest extends TestCase
         } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('Rollback ditolak', $exception->getMessage());
         }
+        $this->assertDatabaseHas('maintenance_request_transitions', ['id' => $id, 'to_status' => 'cancelled']);
+        $conversion->up();
         $this->assertDatabaseHas('maintenance_request_transitions', ['id' => $id, 'to_status' => 'cancelled']);
     }
 }

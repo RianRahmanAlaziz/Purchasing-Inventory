@@ -106,6 +106,13 @@ final class MaintenanceRequestPolicy
             && $user->can('maintenance.requests.cancel');
     }
 
+    public function convertToWorkOrder(User $user): bool
+    {
+        return $this->decisionScope($user)
+            && $user->can('maintenance.work-orders.create')
+            && $user->can('maintenance.work-orders.create-all-companies');
+    }
+
     public function view(
         User $user,
         MaintenanceRequest $maintenanceRequest,

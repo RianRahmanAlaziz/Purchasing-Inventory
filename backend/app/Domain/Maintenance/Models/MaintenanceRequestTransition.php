@@ -42,6 +42,11 @@ final class MaintenanceRequestTransition extends Model
         return $this->belongsTo(User::class, 'actor_id');
     }
 
+    public function workOrder(): BelongsTo
+    {
+        return $this->belongsTo(MaintenanceWorkOrder::class, 'work_order_id');
+    }
+
     public function reviewedAsset(): BelongsTo
     {
         return $this->belongsTo(MaintenanceAsset::class, 'reviewed_asset_id');

@@ -90,8 +90,7 @@ final class CancelMaintenanceRequest
             if ($isOwner && $state['status'] !== 'requested') {
                 throw new AuthorizationException();
             }
-            // Future WO conversion must share this parent lock and forbid
-            // cancellation after conversion. No WO domain exists in this slice.
+            // Converted requests must be cancelled through the future WO workflow.
             $event = new MaintenanceRequestTransition();
             $event->forceFill([
                 'request_id' => $row->id,

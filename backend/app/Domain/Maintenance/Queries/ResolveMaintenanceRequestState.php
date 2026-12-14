@@ -25,6 +25,7 @@ final class ResolveMaintenanceRequestState
         $reviewer = null;
         $asset = null;
         $company = null;
+        $linkedEvent = null;
         // Always query current history rather than trust a loaded relation.
         // Write Actions may request a current locking read after locking the parent
         // in their transaction, rather than a potentially stale MySQL snapshot.
@@ -41,7 +42,7 @@ final class ResolveMaintenanceRequestState
             $allowed = match ($state) {
                 'requested' => ['reviewed', 'cancelled'],
                 'reviewed' => ['approved', 'rejected', 'cancelled'],
-                'approved' => ['closed_without_wo', 'cancelled'],
+                'approved' => ['closed_without_wo', 'cancelled', 'converted_to_work_order'],
                 default => [],
             };
             if (! in_array($event->to_status, $allowed, true)) {
@@ -68,9 +69,47 @@ final class ResolveMaintenanceRequestState
                 : $event->resolution_note !== null) {
                 return $this->invalid();
             }
+            if ($event->to_status === 'converted_to_work_order') {
+                if ($event->work_order_id === null
+                    || in_array((int) $event->actor_id, [(int) $request->recorded_by, (int) $request->requester_id], true)) {
+                    return $this->invalid();
+                }
+                $linkedEvent = $event;
+            } elseif ($event->work_order_id !== null) {
+                return $this->invalid();
+            }
             $state = $event->to_status;
             $sequence = $event->sequence_no;
             $last = $event->created_at;
+        }
+
+        // This slice permits only the first conversion. Every attached WO
+        // must have a matching conversion event. Replacement and linked
+        // cancellation/closure require a later ledger extension.
+        $orders = $request->workOrders();
+        if ($lockForUpdate) {
+            $orders->lockForUpdate();
+        }
+        $linked = $orders->get();
+        if ($linkedEvent === null) {
+            if ($linked->isNotEmpty()) {
+                return $this->invalid();
+            }
+        } else {
+            $wo = $linked->first();
+            if ($linked->count() !== 1 || $wo === null
+                || (int) $wo->id !== (int) $linkedEvent->work_order_id
+                || (int) $wo->asset_id !== $asset || (int) $wo->company_id !== $company
+                || (int) $wo->created_by !== (int) $linkedEvent->actor_id
+                || ! $wo->created_at->equalTo($linkedEvent->created_at)
+                || $wo->idempotency_key !== $linkedEvent->idempotency_key
+                || ! hash_equals($wo->fingerprint, $linkedEvent->fingerprint)) {
+                return $this->invalid();
+            }
+            $woState = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at, $lockForUpdate);
+            if ($woState['status'] !== 'draft') {
+                return $this->invalid();
+            }
         }
 
         return [
