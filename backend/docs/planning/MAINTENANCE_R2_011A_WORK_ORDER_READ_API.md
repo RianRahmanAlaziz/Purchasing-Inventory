@@ -8,4 +8,4 @@ Strict list filters work_order_no (exact), page 1..100000, per_page 1..100 defau
 
 Creation already supported through approved-request conversion only. Standalone create deferred pending source/authorization rules, not silently activated. No workflow mutation, schema changes apart from permission definitions, finance/stock/meter effects or production activation. Next: linked draft assignment and reassignment with explicit scope/PIC and request/WO resolver compatibility. Replacement, standalone, evidence, per-PT access and multiprocess concurrency open.
 
-11 new MySQL API tests target 1417 full (runtime pending). Apply permission migration to local and purchasing_test; no reseed/reset.
+Full regression passed per user: 1417 tests / 14363 assertions (412.36s) on c0b95e5. Eleven new MySQL API tests included; runtime reported by user. Apply permission migration to local and purchasing_test; no reseed/reset.
