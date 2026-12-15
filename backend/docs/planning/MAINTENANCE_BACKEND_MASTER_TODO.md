@@ -4,7 +4,7 @@
 > **Versi:** 1.5 | **Dibuat:** 23 November 2026 | **Diperbarui:** 15 Desember 2026 | **Status:** AKTIF — R3 integrasi Inventory & ATK  
 > **Lokasi yang disarankan di repo:** `backend/docs/planning/MAINTENANCE_BACKEND_MASTER_TODO.md`  
 > **Sumber kebutuhan:** `RPD_Maintenance_GA_v1.0.md` (draft 23 Nov 2026) dan foto tabel jobdesk GA (23 Nov 2026).  
-> **Baseline awal yang dilaporkan pengguna:** 338 tests, 2.669 assertions. **Baseline terbaru terverifikasi GitHub Actions:** 346 tests, 2.722 assertions pada commit `9583abd` (24 November 2026). **Regression lokal terakhir (laporan pengguna):** 1561 tests, 16.298 assertions pada 837d04c (15 Desember 2026).  
+> **Baseline awal yang dilaporkan pengguna:** 338 tests, 2.669 assertions. **Baseline terbaru terverifikasi GitHub Actions:** 346 tests, 2.722 assertions pada commit `9583abd` (24 November 2026). **Regression lokal terakhir (laporan pengguna):** 1568 tests, 16.400 assertions pada 7eee103 (15 Desember 2026).  
 > **Status approval kebutuhan:** belum disahkan oleh GA. Seluruh nama tabel, API, permission, status Maintenance di bawah = **usulan teknis**, bukan aturan dari manual Purchasing & Inventory.
 
 ## 0. Cara menggunakan checklist ini
@@ -114,8 +114,8 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 - [x] **MGA-R3-006** `[P1]` Mapping ATK ke SKU/kategori **Item Inventory existing** (FR-13; ATK-01). **Status:** explicit current category mapping, existing CRUD/filter and shared consumable scope implemented; Full regression passed per user: 1545 tests / 16082 assertions (466.88s) on 3ee20fb. **DoD:** tidak ada saldo ATK baru; GRN/Distribution sesuai aturan lama.
 - [x] **MGA-R3-007** `[P1]` API ringkasan ATK masuk/keluar dari stock_movements existing; hak akses GA mengikuti keputusan D-10. **Deps:** R3-006. **Status:** read-only per-PT/date/SKU summary and movements, explicit provisional scope, Full regression passed per user: 1552 tests / 16186 assertions (349.06s) on bd292ff. **DoD:** data tidak dimodifikasi oleh endpoint laporan.
 - [x] **MGA-R3-008** `[P1]` Stock opname ATK memakai Stock Adjustment existing dan `StockService::adjustTo`, dengan reason, expected balance dan idempotensi (FR-14; ATK-02). **Deps:** D-08. **Status:** physical monthly/ad hoc count with immutable observation, discrepancy via existing adjustment only; Full regression passed per user: 1561 tests / 16298 assertions (407.10s) on 837d04c. **DoD:** saldo berubah hanya melalui jalur existing; jadwal mengikuti keputusan.
-- [ ] **MGA-R3-009** `[P1]` Low-stock ATK dan usulan pengadaan yang memanfaatkan PO Purchasing existing (FR-15; ATK-03). **Deps:** D-09. **Status:** low-stock report and immutable monthly/urgent procurement proposals with manual PO handoff; 7 tests target 1568 pending. **DoD:** tidak membuat approval PO atau Order paralel; tidak men-trigger PO otomatis tanpa keputusan.
-- [ ] **MGA-R3-010** `[P0]` Feature test simultan & rollback: issue dua request bersamaan, replay, kekurangan saldo, over-issue, ATK opname, PO/GRN/Distribution regression. **DoD:** hasil DB konsisten dan semua tes pass.
+- [x] **MGA-R3-009** `[P1]` Low-stock ATK dan usulan pengadaan yang memanfaatkan PO Purchasing existing (FR-15; ATK-03). **Deps:** D-09. **Status:** low-stock report and immutable monthly/urgent procurement proposals with manual PO handoff; Full regression passed per user: 1568 tests / 16400 assertions (350.37s) on 7eee103. **DoD:** tidak membuat approval PO atau Order paralel; tidak men-trigger PO otomatis tanpa keputusan.
+- [ ] **MGA-R3-010** `[P0]` Feature test simultan & rollback: issue dua request bersamaan, replay, kekurangan saldo, over-issue, ATK opname, PO/GRN/Distribution regression. **Status:** eight targeted real MySQL multiprocess races implemented; target 1576 pending. **DoD:** hasil DB konsisten dan semua tes pass.
 
 ## 7. R4 — Operasional GA lanjutan
 
