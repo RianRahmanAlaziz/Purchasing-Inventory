@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\V1\MaintenanceRequestCancellationController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestConversionController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderAssignmentController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderExecutionController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -95,6 +96,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::post('/work-orders/{maintenanceWorkOrder}/start', [MaintenanceWorkOrderExecutionController::class, 'start'])
+            ->whereNumber('maintenanceWorkOrder')->name('work-orders.start');
+        Route::post('/work-orders/{maintenanceWorkOrder}/complete', [MaintenanceWorkOrderExecutionController::class, 'complete'])
+            ->whereNumber('maintenanceWorkOrder')->name('work-orders.complete');
         Route::post('/work-orders/{maintenanceWorkOrder}/assign', [MaintenanceWorkOrderAssignmentController::class, 'assign'])
             ->whereNumber('maintenanceWorkOrder')->name('work-orders.assign');
         Route::post('/work-orders/{maintenanceWorkOrder}/reassign', [MaintenanceWorkOrderAssignmentController::class, 'reassign'])

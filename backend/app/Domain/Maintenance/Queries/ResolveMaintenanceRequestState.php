@@ -107,7 +107,8 @@ final class ResolveMaintenanceRequestState
                 return $this->invalid();
             }
             $woState = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at, $lockForUpdate);
-            if (! in_array($woState['status'], ['draft', 'assigned'], true)) {
+            if (! in_array($woState['status'], ['draft', 'assigned', 'in_progress', 'completed'], true)
+                || $woState['rework_count'] !== 0) {
                 return $this->invalid();
             }
         }

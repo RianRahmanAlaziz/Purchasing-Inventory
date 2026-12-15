@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * The current operational slice accepts only validated linked draft/assigned WOs.
+ * The current operational slice accepts only validated linked draft/assigned/in-progress/completed WOs.
  * Keep the resource explicit; never serialize the underlying model or ledger.
  */
 final class MaintenanceWorkOrderResource extends JsonResource
@@ -33,7 +33,7 @@ final class MaintenanceWorkOrderResource extends JsonResource
         $woState = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at);
         $valid = $state !== null
             && $state['status'] === 'converted_to_work_order'
-            && in_array($woState['status'], ['draft', 'assigned'], true)
+            && in_array($woState['status'], ['draft', 'assigned', 'in_progress', 'completed'], true)
             && $wo->work_type === 'corrective'
             && $parent->source_system === 'local'
             && $parent->requester_id !== null
@@ -49,6 +49,9 @@ final class MaintenanceWorkOrderResource extends JsonResource
             'planned_at' => $valid ? $woState['planned_at'] : null,
             'execution_mode' => $valid ? $woState['execution_mode'] : null,
             'assigned_at' => $valid ? $woState['assigned_at'] : null,
+            'started_at' => $valid ? $woState['started_at'] : null,
+            'last_completed_at' => $valid ? $woState['last_completed_at'] : null,
+            'completion_count' => $valid ? $woState['completion_count'] : null,
             'request_id' => $valid ? (int) $wo->request_id : null,
             'asset_id' => $valid ? (int) $wo->asset_id : null,
             'company_id' => $valid ? (int) $wo->company_id : null,
@@ -58,6 +61,8 @@ final class MaintenanceWorkOrderResource extends JsonResource
 
         if ($this->detail) {
             $data['scope_description'] = $valid ? $wo->scope_description : null;
+            $data['last_actual_work'] = $valid ? $woState['last_actual_work'] : null;
+            $data['last_work_result'] = $valid ? $woState['last_work_result'] : null;
         }
 
         return $data;

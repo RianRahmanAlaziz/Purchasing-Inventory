@@ -82,6 +82,15 @@ final class ResolveMaintenanceWorkOrderState
                 return $this->invalid();
             }
 
+            if ($event->event_type === 'complete') {
+                if ($event->actual_work === null || trim($event->actual_work) === ''
+                    || $event->work_result === null || trim($event->work_result) === '') {
+                    return $this->invalid();
+                }
+            } elseif ($event->actual_work !== null || $event->work_result !== null) {
+                return $this->invalid();
+            }
+
             switch ($event->event_type) {
                 case 'start':
                     if ($actor !== $result['assignee_id'] || $result['started_at'] !== null) {
@@ -97,6 +106,8 @@ final class ResolveMaintenanceWorkOrderState
                     $result['completion_count']++;
                     $result['last_completed_at'] = $eventAt;
                     $result['last_completed_by'] = $actor;
+                    $result['last_actual_work'] = $event->actual_work;
+                    $result['last_work_result'] = $event->work_result;
                     break;
                 case 'return_for_rework':
                 case 'close':
@@ -143,6 +154,7 @@ final class ResolveMaintenanceWorkOrderState
             'execution_mode' => null, 'assigned_by' => null, 'assigned_at' => null,
             'started_at' => null, 'started_by' => null,
             'last_completed_at' => null, 'last_completed_by' => null,
+            'last_actual_work' => null, 'last_work_result' => null,
             'completion_count' => null, 'rework_count' => null,
             'last_verified_at' => null, 'last_verified_by' => null, 'closed_at' => null,
             'cancelled_at' => null, 'cancelled_by' => null,

@@ -13,7 +13,7 @@ final class MaintenanceWorkOrderEvent extends Model
 {
     protected $table = 'maintenance_work_order_events';
     protected $guarded = ['*'];
-    protected $hidden = ['reason', 'idempotency_key', 'fingerprint'];
+    protected $hidden = ['reason', 'actual_work', 'work_result', 'idempotency_key', 'fingerprint'];
     public $timestamps = false;
 
     protected function casts(): array

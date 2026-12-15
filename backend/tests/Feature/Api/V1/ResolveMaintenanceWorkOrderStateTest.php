@@ -50,6 +50,8 @@ final class ResolveMaintenanceWorkOrderStateTest extends TestCase
             'from_status' => $from, 'to_status' => $to, 'actor_id' => $actor,
             'assignee_id' => null, 'planned_at' => null, 'execution_mode' => null,
             'created_at' => sprintf('2026-12-14 00:%02d:00', $seq),
+            'actual_work' => $type === 'complete' ? 'Synthetic work attempt '.$seq : null,
+            'work_result' => $type === 'complete' ? 'Synthetic result '.$seq : null,
         ], $changes));
         DB::table('maintenance_work_orders')->where('id', $wo->id)->update(['status' => $to]);
     }
@@ -120,6 +122,8 @@ final class ResolveMaintenanceWorkOrderStateTest extends TestCase
         $this->assertSame($pic, $completed['started_by']);
         $this->assertSame($pic, $completed['last_completed_by']);
         $this->assertSame(1, $completed['completion_count']);
+        $this->assertSame('Synthetic work attempt 3', $completed['last_actual_work']);
+        $this->assertSame('Synthetic result 3', $completed['last_work_result']);
         $this->assertNull($completed['closed_at']);
         $verifier = $this->officer();
         $this->transition($wo, 4, 'close', 'completed', 'closed', $verifier);
@@ -149,6 +153,8 @@ final class ResolveMaintenanceWorkOrderStateTest extends TestCase
         $this->assertSame($first['started_at'], $closed['started_at']);
         $this->assertNotSame($first['last_completed_at'], $closed['last_completed_at']);
         $this->assertSame(2, $closed['completion_count']);
+        $this->assertSame('Synthetic result 5', $closed['last_work_result']);
+        $this->assertSame('Synthetic result 3', $wo->events()->where('sequence_no', 3)->sole()->work_result);
         $this->assertSame(1, $closed['rework_count']);
         $this->assertSame(6, $wo->events()->count());
     }

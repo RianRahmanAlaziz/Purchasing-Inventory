@@ -37,6 +37,22 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.be-assigned');
     }
 
+    // Explicit cross-company execution authority is NOT global read access.
+    // The Action must additionally prove the actor is the current PIC.
+    public function start(User $user): bool
+    {
+        return $this->receiveAssignment($user)
+            && $user->can('maintenance.work-orders.execute-all-companies')
+            && $user->can('maintenance.work-orders.start');
+    }
+
+    public function complete(User $user): bool
+    {
+        return $this->receiveAssignment($user)
+            && $user->can('maintenance.work-orders.execute-all-companies')
+            && $user->can('maintenance.work-orders.complete');
+    }
+
     public function view(User $user, MaintenanceWorkOrder $workOrder): bool
     {
         return $this->viewAny($user);
