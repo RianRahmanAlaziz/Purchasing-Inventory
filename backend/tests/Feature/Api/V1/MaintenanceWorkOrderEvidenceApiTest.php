@@ -68,6 +68,7 @@ final class MaintenanceWorkOrderEvidenceApiTest extends TestCase
     private array $permissionsBefore = [];
 
     private bool $fixtureReady = false;
+    private bool $cleanupAllowed = false;
 
     protected function setUp(): void
     {
@@ -78,6 +79,7 @@ final class MaintenanceWorkOrderEvidenceApiTest extends TestCase
         $this->assertSame(0, DB::transactionLevel());
         Storage::fake('maintenance_private');
         $this->permissionsBefore = Permission::query()->pluck('id')->all();
+        $this->cleanupAllowed = true;
         app(ModulePermissionRegistrar::class)->register(['maintenance.assets.view', 'maintenance.assets.view-all-companies']);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
@@ -85,6 +87,9 @@ final class MaintenanceWorkOrderEvidenceApiTest extends TestCase
     protected function tearDown(): void
     {
         try {
+            if (! $this->cleanupAllowed) {
+                return;
+            }
             DB::transaction(function (): void {
                 $orders = DB::table('maintenance_work_orders')->whereIn('request_id', $this->requests)->pluck('id');
                 DB::table('maintenance_work_order_evidence')->whereIn('work_order_id', $orders)->delete();
