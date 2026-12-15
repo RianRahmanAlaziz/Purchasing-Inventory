@@ -113,6 +113,12 @@ final class MaintenanceRequestPolicy
             && $user->can('maintenance.work-orders.create-all-companies');
     }
 
+    public function viewHistory(User $user): bool
+    {
+        return $this->decisionScope($user)
+            && $user->can('maintenance.requests.view-history');
+    }
+
     public function view(
         User $user,
         MaintenanceRequest $maintenanceRequest,

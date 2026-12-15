@@ -74,6 +74,12 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.cancel-all-companies');
     }
 
+    public function viewHistory(User $user): bool
+    {
+        return $this->viewAny($user)
+            && $user->can('maintenance.work-orders.view-history');
+    }
+
     public function view(User $user, MaintenanceWorkOrder $workOrder): bool
     {
         return $this->viewAny($user);

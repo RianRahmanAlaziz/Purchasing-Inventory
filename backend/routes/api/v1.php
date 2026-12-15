@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\V1\MaintenanceRequestResolutionController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestCancellationController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestConversionController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderController;
+use App\Http\Controllers\Api\V1\MaintenanceActivityHistoryController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderAssignmentController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderExecutionController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderVerificationController;
@@ -98,6 +99,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::get('/requests/{maintenanceRequest}/history', [MaintenanceActivityHistoryController::class, 'requestHistory'])
+            ->whereNumber('maintenanceRequest')->name('requests.history');
+        Route::get('/work-orders/{maintenanceWorkOrder}/history', [MaintenanceActivityHistoryController::class, 'workOrderHistory'])
+            ->whereNumber('maintenanceWorkOrder')->name('work-orders.history');
         Route::post('/work-orders/{maintenanceWorkOrder}/cancel', MaintenanceWorkOrderCancellationController::class)
             ->whereNumber('maintenanceWorkOrder')->name('work-orders.cancel');
         Route::post('/work-orders/{maintenanceWorkOrder}/return-for-rework', [MaintenanceWorkOrderVerificationController::class, 'returnForRework'])
