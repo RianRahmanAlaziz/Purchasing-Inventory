@@ -79,7 +79,11 @@ final class MaintenancePartApiTest extends TestCase
         $this->assertSame('testing', app()->environment());
         $this->assertSame('mysql', DB::getDefaultConnection());
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
-        app(ModulePermissionRegistrar::class)->register(['maintenance.assets.view', 'maintenance.assets.view-all-companies']);
+        // The integration test also exercises the existing Inventory movement API.
+        // Register its permission inside the test transaction, not via role seeding.
+        app(ModulePermissionRegistrar::class)->register([
+            'maintenance.assets.view', 'maintenance.assets.view-all-companies', 'inventory.view',
+        ]);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
