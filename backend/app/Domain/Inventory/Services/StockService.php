@@ -5,6 +5,20 @@ declare(strict_types=1);
 namespace App\Domain\Inventory\Services;
 
 use App\Domain\Asset\Actions\AssetWorkflow;
+use App\Domain\Company\Models\Company;
+use App\Domain\Maintenance\Models\MaintenanceAsset;
+use App\Domain\Maintenance\Models\MaintenancePartIssue;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
+use App\Domain\Maintenance\Models\MaintenanceWorkOrderPart;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Inventory\Models\StockAdjustment;
 use App\Domain\Inventory\Models\StockMovement;
@@ -266,6 +280,174 @@ final class StockService
                 companyId: (int) $distribution->company_id,
             );
         }, attempts: 3);
+    }
+
+    /**
+     * Record an authorized physical handover, not a reservation or a generic
+     * stock adjustment. Part/WO identity and PT are derived on the server.
+     * No public endpoint in R3-003. The caller must supply the authenticated
+     * actor and an explicit current WO sequence. Returns are R3-005.
+     */
+    public function issueMaintenancePart(
+        int $partId,
+        string $quantity,
+        int $expectedSequence,
+        string $reason,
+        int $actorId,
+        string $idempotencyKey,
+    ): array {
+        $actor = User::query()->find($actorId);
+        if ($actor === null) {
+            throw new AuthorizationException();
+        }
+        Gate::forUser($actor)->authorize('issuePart', MaintenanceWorkOrder::class);
+        $qty = StockDecimal::parse($quantity);
+        $reason = trim($reason);
+        $key = strtolower($idempotencyKey);
+        if ($qty <= 0 || $expectedSequence < 1 || $expectedSequence > 4294967295
+            || $reason === '' || mb_strlen($reason) > 2000 || ! Str::isUuid($key)) {
+            throw new StockConflictException('Kuantitas, urutan, alasan atau identitas pengeluaran tidak valid.');
+        }
+        $fingerprint = hash('sha256', json_encode([
+            'maintenance-part:issue:v1', $partId, $qty, $expectedSequence, $reason, $actorId,
+        ], JSON_THROW_ON_ERROR));
+
+        $write = function (bool $replayOnly) use ($partId, $qty, $expectedSequence, $reason, $actorId, $key, $fingerprint): ?array {
+            // Hints establish lock order only; every link is checked again
+            // with current reads. Follow the existing WO action lock order,
+            // then acquire part and item locks before InventoryLedger.
+            $hintPart = MaintenanceWorkOrderPart::query()->find($partId);
+            $hint = $hintPart === null ? null : MaintenanceWorkOrder::query()->find($hintPart->work_order_id);
+            $asset = $hint === null ? null : MaintenanceAsset::query()->sharedLock()->find($hint->asset_id);
+            $company = $asset === null ? null : Company::query()->sharedLock()->find($asset->company_id);
+            $fresh = User::query()->lockForUpdate()->find($actorId);
+            if ($fresh === null) {
+                throw new AuthorizationException();
+            }
+            Gate::forUser($fresh)->authorize('issuePart', MaintenanceWorkOrder::class);
+            if ($hint === null || $hint->request_id === null) {
+                throw new StockConflictException('Kebutuhan spare part Work Order tidak tersedia.');
+            }
+            $request = MaintenanceRequest::query()->lockForUpdate()->findOrFail($hint->request_id);
+            $at = CarbonImmutable::now('UTC')->startOfSecond();
+            $requestState = app(ResolveMaintenanceRequestState::class)->resolve($request, $at, lockForUpdate: true);
+            $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($hint->id);
+            $state = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at, lockForUpdate: true);
+            $part = MaintenanceWorkOrderPart::query()->lockForUpdate()->findOrFail($partId);
+            if ($request->source_system !== 'local' || $request->requester_id === null
+                || (int) $request->requester_id !== (int) $request->recorded_by
+                || (int) $part->work_order_id !== (int) $wo->id
+                || (int) $wo->request_id !== (int) $request->id || $wo->work_type !== 'corrective'
+                || $requestState['status'] === 'unknown' || $state['status'] === 'unknown'
+                || (int) $wo->asset_id !== $requestState['reviewed_asset_id']
+                || (int) $wo->company_id !== $requestState['reviewed_company_id']) {
+                throw new StockConflictException('Histori Work Order atau kebutuhan spare part tidak konsisten.');
+            }
+            $item = Item::query()->lockForUpdate()->findOrFail($part->item_id);
+            $limit = StockDecimal::parse((string) $part->qty_requested);
+            if ($limit <= 0) {
+                throw new StockConflictException('Batas kebutuhan spare part tidak valid.');
+            }
+            $issued = 0;
+            // Validate all prior source/movement pairs before calculating
+            // capacity or returning a receipt. R3-005 will extend this to
+            // actual returns; unexpected return rows are not silently counted.
+            $history = $part->transactions()->lockForUpdate()->get();
+            foreach ($history as $previous) {
+                $previousQty = StockDecimal::parse((string) $previous->quantity);
+                if ($previous->transaction_type !== 'issue' || $previous->original_issue_id !== null
+                    || $previousQty <= 0 || $previous->created_at->lessThan($part->created_at)
+                    || $previous->created_at->greaterThan($at)) {
+                    throw new StockConflictException('Histori pengeluaran spare part tidak konsisten.');
+                }
+                $this->verifiedMaintenanceIssueMovement($previous, $part, $wo, $previousQty);
+                $issued = StockDecimal::add($issued, $previousQty);
+                if ($issued > $limit) {
+                    throw new StockConflictException('Histori pengeluaran melebihi kebutuhan spare part.');
+                }
+            }
+            $prior = MaintenancePartIssue::query()->where('idempotency_key', $key)->lockForUpdate()->first();
+            if ($prior !== null) {
+                if ((int) $prior->work_order_part_id !== $partId || (int) $prior->created_by !== $actorId
+                    || $prior->transaction_type !== 'issue' || $prior->original_issue_id !== null
+                    || $prior->reason !== $reason || StockDecimal::parse((string) $prior->quantity) !== $qty
+                    || ! hash_equals($prior->fingerprint, $fingerprint)
+                    || ! in_array($state['status'], ['in_progress', 'completed', 'closed'], true)) {
+                    throw new StockConflictException('Identitas pengeluaran sudah digunakan atau tidak konsisten.');
+                }
+                return ['issue' => $prior, 'movement' => $this->verifiedMaintenanceIssueMovement($prior, $part, $wo, $qty), 'replayed' => true];
+            }
+            if ($replayOnly) {
+                return null;
+            }
+            if ($requestState['status'] !== 'converted_to_work_order' || $state['status'] !== 'in_progress'
+                || $state['sequence_no'] !== $expectedSequence) {
+                throw new StockConflictException('Status atau urutan Work Order tidak memungkinkan pengeluaran.');
+            }
+            if ($asset === null || ! $asset->is_active || $company === null
+                || (int) $asset->id !== (int) $wo->asset_id
+                || (int) $asset->company_id !== (int) $wo->company_id) {
+                throw new StockConflictException('Aset atau PT Work Order tidak lagi valid.');
+            }
+            if (! $item->is_active || $item->awaiting_first_receipt || $item->item_type !== 'consumable'
+                || (string) $item->unit !== (string) $part->unit_snapshot) {
+                throw new StockConflictException('SKU atau satuan spare part tidak lagi memenuhi syarat.');
+            }
+            if ($part->created_at->greaterThan($at) || $qty > $limit - $issued) {
+                throw new StockConflictException('Kuantitas pengeluaran melebihi sisa kebutuhan spare part.');
+            }
+
+            $issue = new MaintenancePartIssue();
+            $issue->forceFill([
+                'work_order_part_id' => $part->id, 'transaction_type' => 'issue', 'original_issue_id' => null,
+                'quantity' => StockDecimal::format($qty), 'created_by' => $actorId, 'reason' => $reason,
+                'created_at' => $at, 'idempotency_key' => $key, 'fingerprint' => $fingerprint,
+            ])->save();
+
+            // Existing InventoryLedger enforces nonnegative per-PT balance,
+            // exact aggregate stock and the existing audit movement.
+            $movement = $this->writeMovement($item, -$qty, $actorId, 'maintenance_out',
+                ['maintenance_part_issue_id' => $issue->id], $reason, companyId: (int) $wo->company_id);
+
+            return ['issue' => $issue->refresh(), 'movement' => $movement->refresh(), 'replayed' => false];
+        };
+
+        try {
+            return DB::transaction(fn () => $write(false), attempts: 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            // A global key may be contested by another WO. Re-check the
+            // exact receipt under locks; never retry an unrelated mutation.
+            $result = DB::transaction(fn () => $write(true), attempts: 3);
+            if ($result !== null) {
+                return $result;
+            }
+            throw $exception;
+        }
+    }
+
+    private function verifiedMaintenanceIssueMovement(
+        MaintenancePartIssue $issue,
+        MaintenanceWorkOrderPart $part,
+        MaintenanceWorkOrder $wo,
+        int $qty,
+    ): StockMovement {
+        $movement = $issue->movement()->lockForUpdate()->first();
+        if ($movement === null || $movement->movement_type !== 'maintenance_out'
+            || (int) $movement->item_id !== (int) $part->item_id
+            || (int) $movement->company_id !== (int) $wo->company_id
+            || (int) $movement->created_by !== (int) $issue->created_by
+            || $movement->reason !== $issue->reason
+            || StockDecimal::parse((string) $movement->quantity_change, true) !== -$qty
+            || StockDecimal::parse((string) $movement->balance_before) - $qty !== StockDecimal::parse((string) $movement->balance_after)
+            || $movement->goods_receipt_item_id !== null || $movement->distribution_item_id !== null
+            || $movement->stock_adjustment_id !== null || $movement->goods_receipt_correction_item_id !== null
+            || $movement->transfer_item_id !== null || $movement->asset_id !== null
+            || $movement->from_company_id !== null || $movement->to_company_id !== null
+            || $movement->operation_key !== null) {
+            throw new StockConflictException('Mutasi stok spare part tidak konsisten.');
+        }
+
+        return $movement;
     }
 
     private function replayOrConflict(StockAdjustment $prior, string $fingerprint): StockAdjustment

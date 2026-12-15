@@ -4,7 +4,7 @@
 > **Versi:** 1.5 | **Dibuat:** 23 November 2026 | **Diperbarui:** 15 Desember 2026 | **Status:** AKTIF — R3 integrasi Inventory & ATK  
 > **Lokasi yang disarankan di repo:** `backend/docs/planning/MAINTENANCE_BACKEND_MASTER_TODO.md`  
 > **Sumber kebutuhan:** `RPD_Maintenance_GA_v1.0.md` (draft 23 Nov 2026) dan foto tabel jobdesk GA (23 Nov 2026).  
-> **Baseline awal yang dilaporkan pengguna:** 338 tests, 2.669 assertions. **Baseline terbaru terverifikasi GitHub Actions:** 346 tests, 2.722 assertions pada commit `9583abd` (24 November 2026). **Regression lokal terakhir (laporan pengguna):** 1503 tests, 15.533 assertions pada 87948e0 (15 Desember 2026).  
+> **Baseline awal yang dilaporkan pengguna:** 338 tests, 2.669 assertions. **Baseline terbaru terverifikasi GitHub Actions:** 346 tests, 2.722 assertions pada commit `9583abd` (24 November 2026). **Regression lokal terakhir (laporan pengguna):** 1510 tests, 15.623 assertions pada ad107af (15 Desember 2026).  
 > **Status approval kebutuhan:** belum disahkan oleh GA. Seluruh nama tabel, API, permission, status Maintenance di bawah = **usulan teknis**, bukan aturan dari manual Purchasing & Inventory.
 
 ## 0. Cara menggunakan checklist ini
@@ -107,8 +107,8 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 ## 6. R3 — Integrasi stok, spare part dan ATK
 
 - [x] **MGA-R3-001** `[P0]` Putuskan apakah Work Order membutuhkan spare part, jenis transaksi issue, retur, dan aktor penerbit. **Deps:** D-12. **Status:** user confirmed proposed rules 2026-12-15; final permission/PT scope and formal GA sign-off pending. **DoD:** aturan mutasi disepakati untuk development.
-- [ ] **MGA-R3-002** `[P0]` ERD/migration `maintenance_work_order_parts`, `maintenance_part_issues`, dan FK unik pada `stock_movements` **melalui migration baru**, bukan edit migration lama. **Deps:** R3-001. **Status:** additive schema/models implemented, 7 tests target 1510 pending; no stock mutation. **DoD:** relasi dan constraint tidak merusak mutasi existing.
-- [ ] **MGA-R3-003** `[P0]` Tambah operasi khusus **di Inventory StockService** untuk maintenance issue dengan lock konsisten, audit, idempotency key dan saldo nonnegatif. **Deps:** R3-002. **DoD:** replay tidak menggandakan stock movement.
+- [x] **MGA-R3-002** `[P0]` ERD/migration `maintenance_work_order_parts`, `maintenance_part_issues`, dan FK unik pada `stock_movements` **melalui migration baru**, bukan edit migration lama. **Deps:** R3-001. **Status:** additive schema/models implemented, Full regression passed per user: 1510 tests / 15623 assertions (309.99s) on ad107af.; no stock mutation. **DoD:** relasi dan constraint tidak merusak mutasi existing.
+- [ ] **MGA-R3-003** `[P0]` Tambah operasi khusus **di Inventory StockService** untuk maintenance issue dengan lock konsisten, audit, idempotency key dan saldo nonnegatif. **Deps:** R3-002. **Status:** internal authorized issue service implemented; 11 tests target 1521 pending. No endpoint/returns yet. **DoD:** replay tidak menggandakan stock movement.
 - [ ] **MGA-R3-004** `[P1]` Service & API pengeluaran spare part dari WO, parsial dan batas kuantitas (FR-07). **Deps:** R3-003. **DoD:** tidak boleh issue pada status yang tidak mengizinkan.
 - [ ] **MGA-R3-005** `[P1]` Rancang retur/reversal fisik spare part jika disetujui; jangan memakai stock adjustment tanpa alasan dan sumber bisnis. **Deps:** D-12. **DoD:** mutasi dan audit dua arah sesuai SOP.
 - [ ] **MGA-R3-006** `[P1]` Mapping ATK ke SKU/kategori **Item Inventory existing** (FR-13; ATK-01). **DoD:** tidak ada saldo ATK baru; GRN/Distribution sesuai aturan lama.
@@ -256,4 +256,4 @@ Full regression passed per user: 1503 tests / 15533 assertions (304.35s) on 8794
 
 
 ### R3 entry decision and technical increment — 15 December 2026
-User explicitly approved D-08/D-09/D-12 without changes. R3-001/R0-007 development decision recorded; not formal GA sign-off. R3-002 implemented additive spare-part schema; 7 tests target 1510 pending. Next R3-003 Inventory StockService only after regression, then authorized APIs. No automatic PO, adjustment, stock reservation, parallel inventory, or Smart Salary.
+User explicitly approved D-08/D-09/D-12 without changes. R3-001/R0-007 development decision recorded; not formal GA sign-off. R3-002 implemented additive spare-part schema; Full regression passed per user: 1510 tests / 15623 assertions (309.99s) on ad107af.. Next R3-003 Inventory StockService only after regression, then authorized APIs. No automatic PO, adjustment, stock reservation, parallel inventory, or Smart Salary.

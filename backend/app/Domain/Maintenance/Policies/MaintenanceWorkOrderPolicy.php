@@ -96,6 +96,15 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.evidence.view');
     }
 
+    // Explicit Warehouse handover authority. No implicit permission from
+    // PIC assignment, role names, or generic inventory adjustment.
+    public function issuePart(User $user): bool
+    {
+        return $this->viewAny($user)
+            && $user->can('maintenance.work-orders.parts.issue')
+            && $user->can('maintenance.work-orders.parts.issue-all-companies');
+    }
+
     public function viewHistory(User $user): bool
     {
         return $this->viewAny($user)

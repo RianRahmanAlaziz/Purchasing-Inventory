@@ -6,6 +6,7 @@ namespace App\Domain\Maintenance\Actions;
 
 use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Models\MaintenancePartIssue;
 use App\Domain\Maintenance\Models\MaintenanceRequestTransition;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrderEvent;
@@ -104,7 +105,14 @@ final class CancelMaintenanceWorkOrder
                 || ! in_array($state['status'], ['draft', 'assigned'], true) || $state['started_at'] !== null || $state['sequence_no'] !== $data['expected_sequence_no']) {
                 throw new MaintenanceRequestConflict('Status atau urutan Work Order telah berubah.');
             }
-            // R3 must add the no-issued-stock invariant before stock integration.
+            // Any physical part transaction forbids ordinary cancellation,
+            // even if a malformed history claims the work never started.
+            // The parent/WO is already locked, same as the issue service.
+            $partIds = $wo->parts()->lockForUpdate()->pluck('id');
+            if (MaintenancePartIssue::query()->whereIn('work_order_part_id', $partIds)
+                ->lockForUpdate()->first() !== null) {
+                throw new MaintenanceRequestConflict('Work Order memiliki histori transaksi spare part.');
+            }
             $event = new MaintenanceWorkOrderEvent();
             $event->forceFill([
                 'work_order_id' => $wo->id, 'sequence_no' => $state['sequence_no'] + 1,
