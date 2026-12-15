@@ -6,6 +6,7 @@ namespace App\Domain\Maintenance\Support;
 
 use App\Domain\Maintenance\Exceptions\MaintenanceDocumentFileException;
 use App\Domain\Maintenance\Models\MaintenanceDocumentFile;
+use App\Domain\Maintenance\Models\MaintenanceWorkOrderEvidence;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -56,7 +57,7 @@ final class MaintenanceDocumentFileStorage
         }
     }
 
-    public function verifiedBytes(MaintenanceDocumentFile $file): string
+    public function verifiedBytes(MaintenanceDocumentFile|MaintenanceWorkOrderEvidence $file): string
     {
         $extension = MaintenanceDocumentFile::EXTENSIONS[$file->mime_type] ?? null;
         if ($extension === null || ! str_ends_with($file->storage_key, '.'.$extension)

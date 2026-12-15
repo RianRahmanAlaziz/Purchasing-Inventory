@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\V1\MaintenanceRequestCancellationController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestConversionController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderController;
 use App\Http\Controllers\Api\V1\MaintenanceAssignedWorkOrderController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderEvidenceController;
 use App\Http\Controllers\Api\V1\MaintenanceActivityHistoryController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderAssignmentController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderExecutionController;
@@ -100,6 +101,12 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::post('/work-orders/{maintenanceWorkOrder}/evidence', [MaintenanceWorkOrderEvidenceController::class, 'store'])
+            ->whereNumber('maintenanceWorkOrder')->name('work-orders.evidence.store');
+        Route::get('/work-orders/{maintenanceWorkOrder}/evidence', [MaintenanceWorkOrderEvidenceController::class, 'index'])
+            ->whereNumber('maintenanceWorkOrder')->name('work-orders.evidence.index');
+        Route::get('/work-orders/{maintenanceWorkOrder}/evidence/{evidence}/download', [MaintenanceWorkOrderEvidenceController::class, 'download'])
+            ->whereNumber(['maintenanceWorkOrder', 'evidence'])->name('work-orders.evidence.download');
         Route::get('/my-work-orders', [MaintenanceAssignedWorkOrderController::class, 'index'])
             ->name('my-work-orders.index');
         Route::get('/my-work-orders/{maintenanceWorkOrder}', [MaintenanceAssignedWorkOrderController::class, 'show'])

@@ -84,6 +84,18 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.view-assigned');
     }
 
+    public function uploadEvidence(User $user): bool
+    {
+        return $this->viewAssigned($user)
+            && $user->can('maintenance.work-orders.evidence.upload');
+    }
+
+    public function viewEvidence(User $user): bool
+    {
+        return ($this->viewAny($user) || $this->viewAssigned($user))
+            && $user->can('maintenance.work-orders.evidence.view');
+    }
+
     public function viewHistory(User $user): bool
     {
         return $this->viewAny($user)
