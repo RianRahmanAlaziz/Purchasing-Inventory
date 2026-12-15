@@ -395,3 +395,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R3 technical closeout / R4-001
 - All R3-001..010 technical checkpoints passed per user. 1576/16580 (349.60s), eight real MySQL races included. No production sign-off implied. D-05 vehicle loan A–F agenda prepared; await user design decisions before R4-002. D-10/D-11 formal scope remains unresolved; Smart Salary deferred.
+
+## R4-001 / R4-002A — Vehicle loan foundation
+- User approved A–F on 2026-12-15; note: sesuaikan sesuai rekomendasi kamu. Development decision only; formal GA/D-10/D-11 still pending. Baseline 1576/16580. Two additive migrations and immutable models, explicit scheduled windows, unique physical custody key, append-only events and KM/condition snapshots. Nine tests target 1585 pending. No endpoint, permission grant or stock/meter changes. Employee PT entitlement unresolved; see MAINTENANCE_R4_002A_VEHICLE_LOAN_SCHEMA.md.

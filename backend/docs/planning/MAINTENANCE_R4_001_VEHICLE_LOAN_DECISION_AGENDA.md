@@ -1,6 +1,6 @@
 # MGA-R4-001 — D-05 Vehicle loan SOP decision agenda
 
-Status: PROPOSED, awaiting user decisions and formal GA validation. No schema, status constants, endpoint, permission, grant, or production change authorized by this document alone.
+Status: USER CONFIRMED for development, 2026-12-15; formal GA validation pending. User approved A–F on 2026-12-15; note: sesuaikan sesuai rekomendasi kamu. Development decision only; formal GA/D-10/D-11 still pending.
 
 Source: RPD Maintenance GA v1.0 VEH-11 records operational vehicle borrowing (Google Sheet, frequency and detailed SOP unspecified); FR-08 proposes request, approval, handover, return, history. R0-004 validation matrix asks who requests/approves/hands over/receives, how to prevent overlaps. The following are technical/business proposals, not verbatim SOP. Existing MaintenanceAsset belongs to Company and has vehicleProfile with odometer/hourmeter modes and meter history. Reuse existing identity and asset records. D-10/D-11 formal remain pending.
 
@@ -22,4 +22,7 @@ Record server time, authorized officer, borrower, KM out/in, condition notes; KM
 ## F — Exceptions and release
 Late return remains outstanding; GA manually follows up. Active loan blocks normal asset transfer/disposal until physically returned (R4-003/004/005 dependency). No forced close/lost vehicle workflow or retroactive editing until separate SOP. No automatic hard stop from due service/KIR/STNK/insurance merely because reminder is due; operational/legal fitness must be checked by GA, with explicit blocking policy if confirmed later. Audit transitions, unique idempotency keys, lock current vehicle/loan, atomic writes, forbidden and conflict tests, real MySQL competing approvals/handover regression. No automatic roles, frontend, notification or external integration. Formal GA approval and final PT scope remain release conditions.
 
-Decision request: approve or revise A-F as design input; record actual user decision/date separately. If agreed, proceed R4-002 ERD/migrations in small stages, without enabling unverified employee scope. D-06 asset movement/disposal remains separate gate after loan slice. Smart Salary deferred.
+Decision recorded: A–F agreed without specific amendments. Proceed R4-002A ERD/migrations only, without enabling unverified employee scope. D-06 asset movement/disposal remains separate gate after loan slice. Smart Salary deferred.
+
+
+Implementation note: Employee and Department models inspected at 2b1d43b have no explicit Company entitlement. No default company or broad officer access assumed. Loan KM observations are custody evidence only at foundation stage; meter validation and any paired existing meter service integration must be decided before handover/return API. No optional photos in initial slice.

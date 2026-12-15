@@ -72,6 +72,11 @@ final class MaintenanceAsset extends Model
         return $this->hasMany(MaintenanceWorkOrder::class, 'asset_id')->orderBy('id');
     }
 
+    public function vehicleLoans(): HasMany
+    {
+        return $this->hasMany(MaintenanceVehicleLoan::class, 'asset_id')->orderBy('id');
+    }
+
     public function vehicleProfile(): HasOne
     {
         return $this->hasOne(

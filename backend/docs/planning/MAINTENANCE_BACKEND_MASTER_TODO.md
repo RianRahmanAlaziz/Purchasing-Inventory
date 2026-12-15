@@ -49,7 +49,7 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 | D-02 | Definisi `Max 10.000 KM`: interval dari servis terakhir atau parameter lain | R2 service due | PENDING |
 | D-03 | Servis alat berat: setiap 2 bulan, jam operasi, atau gabungan | R1 meter / R2 plan | PENDING |
 | D-04 | Frekuensi cek KIR 6 bulan, STNK 1 tahun, asuransi 1 tahun vs tanggal kedaluwarsa nyata | R2 dokumen & scheduler | PENDING |
-| D-05 | Alur peminjaman kendaraan dan siapa menyetujui/serah-terima | R4 pinjam kendaraan | PENDING |
+| D-05 | Alur peminjaman kendaraan dan siapa menyetujui/serah-terima | R4 pinjam kendaraan | USER CONFIRMED 2026-12-15 (formal GA pending) |
 | D-06 | SOP mutasi, penjualan, dan disposal aset serta otorisasi | R4 asset movements | PENDING |
 | D-07 | Identitas sistem tertulis “Whatsup”, akses API Smart Salary & KM RIS | R5 integration | PENDING |
 | D-08 | Stock opname ATK: kolom Daily, deskripsi menyebut tiap 1 bulan | R3 scheduler/opname | USER CONFIRMED 2026-12-15 (formal GA pending) |
@@ -119,8 +119,8 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 
 ## 7. R4 — Operasional GA lanjutan
 
-- [ ] **MGA-R4-001** `[P0]` Setujui SOP dan matriks izin peminjaman kendaraan (D-05). **Status:** proposed A–F decision agenda in `MAINTENANCE_R4_001_VEHICLE_LOAN_DECISION_AGENDA.md`; pending user and formal GA decisions, no implementation yet. **DoD:** siapa request/approve/hand-over/return, overlap policy jelas.
-- [ ] **MGA-R4-002** `[P2]` ERD/migration & API vehicle loan, tanggal mulai/akhir, penerima, km out/in, audit (FR-08; VEH-11). **Deps:** R4-001. **DoD:** dua booking bentrok ditolak dengan lock/constraint yang sesuai.
+- [x] **MGA-R4-001** `[P0]` Setujui SOP dan matriks izin peminjaman kendaraan (D-05). **Status:** User approved A–F on 2026-12-15; note: sesuaikan sesuai rekomendasi kamu. Development decision only; formal GA/D-10/D-11 still pending. See `MAINTENANCE_R4_001_VEHICLE_LOAN_DECISION_AGENDA.md`. **DoD:** siapa request/approve/hand-over/return, overlap policy jelas.
+- [ ] **MGA-R4-002** `[P2]` ERD/migration & API vehicle loan, tanggal mulai/akhir, penerima, km out/in, audit (FR-08; VEH-11). **Deps:** R4-001. **Status:** R4-002A schema/models implemented; 9 tests target 1585 pending. Employee PT entitlement and authorized workflow/overlap checks not implemented. **DoD:** dua booking bentrok ditolak dengan lock/constraint yang sesuai.
 - [ ] **MGA-R4-003** `[P0]` Setujui SOP mutasi dan disposal/penjualan aset (D-06). **DoD:** approval, catatan PT, kondisi & transaksi ditetapkan.
 - [ ] **MGA-R4-004** `[P2]` ERD/migration & API asset movement: dari/ke PT atau lokasi, bukti dan histori (AST-04). **Deps:** D-11, R4-003. **DoD:** audit lengkap; bukan stock movement SKU.
 - [ ] **MGA-R4-005** `[P2]` ERD/migration & API disposal/penjualan aset dengan approval (AST-05). **Deps:** R4-003. **DoD:** tidak menyelundupkan jurnal accounting yang belum disepakati.
