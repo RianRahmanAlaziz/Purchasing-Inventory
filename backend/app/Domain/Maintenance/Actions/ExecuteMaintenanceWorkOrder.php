@@ -91,7 +91,7 @@ final class ExecuteMaintenanceWorkOrder
 
             // Execution authority does not confer global WO read access.
             // No event or state detail is disclosed without verified PIC scope.
-            if ($requestState['status'] !== 'converted_to_work_order'
+            if (! in_array($requestState['status'], ['converted_to_work_order', 'closed'], true)
                 || (int) $wo->request_id !== (int) $parent->id
                 || (int) $wo->asset_id !== $requestState['reviewed_asset_id']
                 || (int) $wo->company_id !== $requestState['reviewed_company_id']

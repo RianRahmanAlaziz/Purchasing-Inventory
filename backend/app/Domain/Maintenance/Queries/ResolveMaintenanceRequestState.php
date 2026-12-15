@@ -26,6 +26,7 @@ final class ResolveMaintenanceRequestState
         $asset = null;
         $company = null;
         $linkedEvent = null;
+        $closure = null;
         // Always query current history rather than trust a loaded relation.
         // Write Actions may request a current locking read after locking the parent
         // in their transaction, rather than a potentially stale MySQL snapshot.
@@ -43,6 +44,7 @@ final class ResolveMaintenanceRequestState
                 'requested' => ['reviewed', 'cancelled'],
                 'reviewed' => ['approved', 'rejected', 'cancelled'],
                 'approved' => ['closed_without_wo', 'cancelled', 'converted_to_work_order'],
+                'converted_to_work_order' => ['closed'],
                 default => [],
             };
             if (! in_array($event->to_status, $allowed, true)) {
@@ -75,6 +77,12 @@ final class ResolveMaintenanceRequestState
                     return $this->invalid();
                 }
                 $linkedEvent = $event;
+            } elseif ($event->to_status === 'closed') {
+                if ($linkedEvent === null || $event->work_order_id === null
+                    || (int) $event->work_order_id !== (int) $linkedEvent->work_order_id) {
+                    return $this->invalid();
+                }
+                $closure = $event;
             } elseif ($event->work_order_id !== null) {
                 return $this->invalid();
             }
@@ -107,9 +115,27 @@ final class ResolveMaintenanceRequestState
                 return $this->invalid();
             }
             $woState = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at, $lockForUpdate);
-            if (! in_array($woState['status'], ['draft', 'assigned', 'in_progress', 'completed'], true)
-                || $woState['rework_count'] !== 0) {
-                return $this->invalid();
+            if ($closure === null) {
+                if (! in_array($woState['status'], ['draft', 'assigned', 'in_progress', 'completed'], true)) {
+                    return $this->invalid();
+                }
+            } else {
+                if ($woState['status'] !== 'closed') {
+                    return $this->invalid();
+                }
+                $final = $wo->events()->where('sequence_no', $woState['sequence_no']);
+                if ($lockForUpdate) {
+                    $final->lockForUpdate();
+                }
+                $closedEvent = $final->first();
+                if ($closedEvent === null || $closedEvent->event_type !== 'close'
+                    || (int) $closedEvent->actor_id !== (int) $closure->actor_id
+                    || ! $closedEvent->created_at->equalTo($closure->created_at)
+                    || $closedEvent->idempotency_key !== $closure->idempotency_key
+                    || $closedEvent->reason !== $closure->reason
+                    || ! hash_equals($closedEvent->fingerprint, $closure->fingerprint)) {
+                    return $this->invalid();
+                }
             }
         }
 

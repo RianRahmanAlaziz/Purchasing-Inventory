@@ -53,6 +53,20 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.complete');
     }
 
+    public function returnForRework(User $user): bool
+    {
+        return $this->viewAny($user)
+            && $user->can('maintenance.work-orders.verify-all-companies')
+            && $user->can('maintenance.work-orders.return-for-rework');
+    }
+
+    public function close(User $user): bool
+    {
+        return $this->viewAny($user)
+            && $user->can('maintenance.work-orders.verify-all-companies')
+            && $user->can('maintenance.work-orders.close');
+    }
+
     public function view(User $user, MaintenanceWorkOrder $workOrder): bool
     {
         return $this->viewAny($user);

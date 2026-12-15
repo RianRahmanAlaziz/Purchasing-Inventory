@@ -91,7 +91,7 @@ final class ConvertMaintenanceRequestToWorkOrder
                     || $wo->scope_description !== $data['scope_description']
                     || ! hash_equals($event->fingerprint, $fingerprint)
                     || ! hash_equals($wo->fingerprint, $fingerprint)
-                    || $state['status'] !== 'converted_to_work_order') {
+                    || ! in_array($state['status'], ['converted_to_work_order', 'closed'], true)) {
                     throw new MaintenanceRequestConflict('Identitas konversi sudah digunakan atau tidak konsisten.');
                 }
                 return ['event' => $event, 'work_order' => $wo, 'replayed' => true];

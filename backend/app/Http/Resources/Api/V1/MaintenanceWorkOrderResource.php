@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * The current operational slice accepts only validated linked draft/assigned/in-progress/completed WOs.
+ * The current operational slice accepts only validated linked draft through closed WOs.
  * Keep the resource explicit; never serialize the underlying model or ledger.
  */
 final class MaintenanceWorkOrderResource extends JsonResource
@@ -32,8 +32,8 @@ final class MaintenanceWorkOrderResource extends JsonResource
         // A standalone WO has no authorized creation workflow in this slice.
         $woState = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at);
         $valid = $state !== null
-            && $state['status'] === 'converted_to_work_order'
-            && in_array($woState['status'], ['draft', 'assigned', 'in_progress', 'completed'], true)
+            && ($state['status'] === 'converted_to_work_order' || ($state['status'] === 'closed' && $woState['status'] === 'closed'))
+            && in_array($woState['status'], ['draft', 'assigned', 'in_progress', 'completed', 'closed'], true)
             && $wo->work_type === 'corrective'
             && $parent->source_system === 'local'
             && $parent->requester_id !== null
@@ -52,6 +52,9 @@ final class MaintenanceWorkOrderResource extends JsonResource
             'started_at' => $valid ? $woState['started_at'] : null,
             'last_completed_at' => $valid ? $woState['last_completed_at'] : null,
             'completion_count' => $valid ? $woState['completion_count'] : null,
+            'rework_count' => $valid ? $woState['rework_count'] : null,
+            'last_verified_at' => $valid ? $woState['last_verified_at'] : null,
+            'closed_at' => $valid ? $woState['closed_at'] : null,
             'request_id' => $valid ? (int) $wo->request_id : null,
             'asset_id' => $valid ? (int) $wo->asset_id : null,
             'company_id' => $valid ? (int) $wo->company_id : null,

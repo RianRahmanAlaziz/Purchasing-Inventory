@@ -103,6 +103,8 @@ final class MaintenanceRequestTransitionSqliteSchemaTest extends TestCase
             'created_at' => '2026-12-14 03:01:00',
             'idempotency_key' => (string) Str::uuid(), 'fingerprint' => hash('sha256', 'Synthetic cancellation'),
         ];
+        $closure = require database_path('migrations/2026_12_14_090018_extend_maintenance_request_linked_closure.php');
+        $closure->down();
         $conversion = require database_path('migrations/2026_12_14_090012_link_maintenance_request_conversion_to_work_order.php');
         $conversion->down();
         $migration = require database_path('migrations/2026_12_14_090008_extend_maintenance_request_transition_cancellation.php');
@@ -123,6 +125,7 @@ final class MaintenanceRequestTransitionSqliteSchemaTest extends TestCase
         }
         $this->assertDatabaseHas('maintenance_request_transitions', ['id' => $id, 'to_status' => 'cancelled']);
         $conversion->up();
+        $closure->up();
         $this->assertDatabaseHas('maintenance_request_transitions', ['id' => $id, 'to_status' => 'cancelled']);
     }
 }
