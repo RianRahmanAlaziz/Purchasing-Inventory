@@ -17,6 +17,7 @@ final class CategoryResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'is_active' => (bool) $this->is_active,
+            'is_atk' => (bool) $this->is_atk,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

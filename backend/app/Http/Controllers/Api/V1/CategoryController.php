@@ -46,6 +46,7 @@ final class CategoryController extends Controller
         $filters = $request->validate([
             'search' => ['sometimes', 'string', 'max:100'],
             'is_active' => ['sometimes', 'boolean'],
+            'is_atk' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
@@ -65,6 +66,10 @@ final class CategoryController extends Controller
                 'is_active',
                 filter_var($filters['is_active'], FILTER_VALIDATE_BOOLEAN),
             );
+        }
+
+        if (array_key_exists('is_atk', $filters)) {
+            $query->where('is_atk', filter_var($filters['is_atk'], FILTER_VALIDATE_BOOLEAN));
         }
 
         $page = $query->orderBy('name')->orderBy('id')

@@ -48,6 +48,7 @@ final class UpdateCategoryRequest extends FormRequest
             ],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'is_active' => ['sometimes', 'required', 'boolean'],
+            'is_atk' => ['sometimes', 'required', 'boolean'],
         ];
     }
 }

@@ -79,6 +79,14 @@ final class Item extends Model
         return $this->belongsTo(Category::class);
     }
 
+    // Current master classification, not a historical category snapshot.
+    // Operational active/received/location filters remain independent.
+    public function scopeAtk(Builder $query): Builder
+    {
+        return $query->where('items.item_type', 'consumable')
+            ->whereHas('category', static fn (Builder $category) => $category->where('categories.is_atk', true));
+    }
+
     public function scopeInInventory(Builder $query): Builder
     {
         return $query->where('items.awaiting_first_receipt', false);

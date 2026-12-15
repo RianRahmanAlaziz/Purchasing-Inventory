@@ -376,4 +376,7 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - Baseline 1521/15744. Immutable no-reservation plan, existing StockService issue with nested identity, global/current-PIC scoped read, inventory movement filter and unit lock. Full regression passed per user: 1530 tests / 15869 assertions (446.51s) on 563a6e8 (fixture hotfix). Permission-only migration; no return or production. See MAINTENANCE_R3_004_PART_API.md. Next R3-005 after green.
 
 ## R3-005 — Physical spare part return
-- Baseline 1530/15869 after fixture hotfix. Return linked to original issue, same PT/SKU, current status and explicit authorization, per-origin cap and net issue, positive InventoryLedger movement, historical replay. 9 tests target 1539 pending. No automatic reversal, no new schema, permission-only migration. See MAINTENANCE_R3_005_PART_RETURN_API.md. Next R3-006 ATK mapping after green.
+- Baseline 1530/15869 after fixture hotfix. Return linked to original issue, same PT/SKU, current status and explicit authorization, per-origin cap and net issue, positive InventoryLedger movement, historical replay. Full regression passed per user: 1539 tests / 16002 assertions (340.85s) on 4830cdb. No automatic reversal, no new schema, permission-only migration. See MAINTENANCE_R3_005_PART_RETURN_API.md. Next R3-006 ATK mapping after green.
+
+## R3-006 — ATK mapping to Inventory
+- Baseline 1539/16002. Explicit category flag default false, existing consumable SKU only, reuse category management and item read permissions/filters. Current master classification, no historical membership snapshot or stock changes. 6 tests target 1545 pending. See MAINTENANCE_R3_006_ATK_MAPPING.md. Next R3-007 after green.
