@@ -64,6 +64,7 @@ use App\Http\Controllers\Api\V1\ReceivingPurchaseOrderController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\StockAdjustmentController;
 use App\Http\Controllers\Api\V1\StockMovementController;
+use App\Http\Controllers\Api\V1\MaintenanceAtkReportController;
 use App\Http\Controllers\Api\V1\SupplierController;
 use App\Http\Controllers\Api\V1\TaxOptionController;
 use App\Http\Controllers\Api\V1\TaxRateController;
@@ -102,6 +103,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::get('/atk/summary', [MaintenanceAtkReportController::class, 'summary'])->name('atk.summary');
+        Route::get('/atk/movements', [MaintenanceAtkReportController::class, 'movements'])->name('atk.movements');
         Route::post('/work-orders/{maintenanceWorkOrder}/parts', [MaintenanceWorkOrderPartController::class, 'store'])
             ->whereNumber('maintenanceWorkOrder')->name('work-orders.parts.store');
         Route::get('/work-orders/{maintenanceWorkOrder}/parts', [MaintenanceWorkOrderPartController::class, 'index'])
