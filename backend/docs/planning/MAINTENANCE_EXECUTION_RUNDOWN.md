@@ -347,3 +347,9 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## Scope audit — 15 December 2026
 - See MAINTENANCE_SCOPE_AUDIT_2026-12-15.md. RPD alignment retained; execution depth/order and unresolved prerequisites require scope control. No new feature implementation in audit checkpoint. Proposed next priorities remain subject to business decisions; formal gates unchanged.
+
+## Scope decision — CR-2026-SCOPE-01, 15 December 2026
+- User directed Smart Salary aside while finishing R2. Manual Smart Salary entry, import and integration deferred from current MVP; R2-008B2B/R5-003 retained, FR-06 source gap explicit. Local on-behalf/standalone and formal GA/PT decisions still pending.
+
+## R2-011F — Assigned Work Order read
+- Baseline 1476/15148. Explicit assigned-only permission, existing provisional execution scope, active latest PIC only, no global read grant, validated linked resource, no original request ID, bounded page and no unverified total. 11 tests target 1487 pending. See MAINTENANCE_R2_011F_ASSIGNED_WORK_ORDER_READ.md. Next minimal WO evidence then targeted R2-013. No production changes.

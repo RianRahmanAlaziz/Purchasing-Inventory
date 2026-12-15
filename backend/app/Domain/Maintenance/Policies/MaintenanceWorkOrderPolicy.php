@@ -74,6 +74,16 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.cancel-all-companies');
     }
 
+    // Assigned read is a separate, narrow scope; never grant global viewAny.
+    // Existing explicit cross-company execution scope is required in this
+    // provisional slice until the final PT authorization matrix is approved.
+    public function viewAssigned(User $user): bool
+    {
+        return $this->receiveAssignment($user)
+            && $user->can('maintenance.work-orders.execute-all-companies')
+            && $user->can('maintenance.work-orders.view-assigned');
+    }
+
     public function viewHistory(User $user): bool
     {
         return $this->viewAny($user)
