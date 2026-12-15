@@ -385,4 +385,7 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - Baseline 1545/16082. Read-only daily/date-range summary per SKU and movement details, selected PT, signed decimal, WIB boundaries, current classification, explicit inventory/report/global permissions. Full regression passed per user: 1552 tests / 16186 assertions (349.06s) on bd292ff. No balance writes or scheduler. See MAINTENANCE_R3_007_ATK_REPORT.md. Next R3-008 after green.
 
 ## R3-008 — Physical ATK count
-- Baseline 1552/16186. Warehouse monthly/ad hoc count per PT/SKU, matching count audit without movement, discrepancy only via existing StockService::adjustTo, stale balance and replay guards, historical monthly read. 9 tests target 1561 pending. Two migrations, no scheduler or grants. See MAINTENANCE_R3_008_ATK_COUNT.md. Next R3-009 after green.
+- Baseline 1552/16186. Warehouse monthly/ad hoc count per PT/SKU, matching count audit without movement, discrepancy only via existing StockService::adjustTo, stale balance and replay guards, historical monthly read. Full regression passed per user: 1561 tests / 16298 assertions (407.10s) on 837d04c. Two migrations, no scheduler or grants. See MAINTENANCE_R3_008_ATK_COUNT.md. Next R3-009 after green.
+
+## R3-009 — ATK low stock and manual procurement handoff
+- Baseline 1561/16298. Explicit PT/SKU low-stock report, monthly/urgent proposal snapshot with stale stock validation and exact replay, manual Purchasing PO hint. No automatic PO, parallel approval, stock mutation or scheduler. 7 tests target 1568 pending. See MAINTENANCE_R3_009_ATK_PROCUREMENT.md. Next R3-010 after green.

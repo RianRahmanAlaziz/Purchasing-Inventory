@@ -66,6 +66,7 @@ use App\Http\Controllers\Api\V1\StockAdjustmentController;
 use App\Http\Controllers\Api\V1\StockMovementController;
 use App\Http\Controllers\Api\V1\MaintenanceAtkReportController;
 use App\Http\Controllers\Api\V1\MaintenanceAtkCountController;
+use App\Http\Controllers\Api\V1\MaintenanceAtkProcurementController;
 use App\Http\Controllers\Api\V1\SupplierController;
 use App\Http\Controllers\Api\V1\TaxOptionController;
 use App\Http\Controllers\Api\V1\TaxRateController;
@@ -104,6 +105,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::get('/atk/low-stock', [MaintenanceAtkProcurementController::class, 'lowStock'])->name('atk.low-stock');
+        Route::post('/atk/procurement-proposals', [MaintenanceAtkProcurementController::class, 'store'])->name('atk.procurement-proposals.store');
+        Route::get('/atk/procurement-proposals', [MaintenanceAtkProcurementController::class, 'index'])->name('atk.procurement-proposals.index');
         Route::post('/atk/counts', [MaintenanceAtkCountController::class, 'store'])->name('atk.counts.store');
         Route::get('/atk/counts', [MaintenanceAtkCountController::class, 'index'])->name('atk.counts.index');
         Route::get('/atk/summary', [MaintenanceAtkReportController::class, 'summary'])->name('atk.summary');
