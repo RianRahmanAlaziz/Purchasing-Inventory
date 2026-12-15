@@ -391,4 +391,7 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - Baseline 1561/16298. Explicit PT/SKU low-stock report, monthly/urgent proposal snapshot with stale stock validation and exact replay, manual Purchasing PO hint. No automatic PO, parallel approval, stock mutation or scheduler. Full regression passed per user: 1568 tests / 16400 assertions (350.37s) on 7eee103. See MAINTENANCE_R3_009_ATK_PROCUREMENT.md. Next R3-010 after green.
 
 ## R3-010 — Final targeted regression
-- Baseline 1568/16400. Eight independent-worker stock races; verify caps, replay, paired movements, physical counts, close race and current balances. Target 1576 pending. Existing rollback tests and full Purchasing/Inventory regression required. No production code or migrations. See MAINTENANCE_R3_010_FINAL_REGRESSION.md. R4-001 loan SOP decision next after green.
+- Baseline 1568/16400. Eight independent-worker stock races; verify caps, replay, paired movements, physical counts, close race and current balances. Full regression passed per user: 1576 tests / 16580 assertions (349.60s) on 740bc8a, 15 December 2026. Existing rollback tests and full Purchasing/Inventory regression required. No production code or migrations. See MAINTENANCE_R3_010_FINAL_REGRESSION.md. R4-001 loan SOP decision next after green.
+
+## R3 technical closeout / R4-001
+- All R3-001..010 technical checkpoints passed per user. 1576/16580 (349.60s), eight real MySQL races included. No production sign-off implied. D-05 vehicle loan A–F agenda prepared; await user design decisions before R4-002. D-10/D-11 formal scope remains unresolved; Smart Salary deferred.
