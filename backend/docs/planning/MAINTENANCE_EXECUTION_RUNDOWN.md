@@ -382,4 +382,7 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - Baseline 1539/16002. Explicit category flag default false, existing consumable SKU only, reuse category management and item read permissions/filters. Current master classification, no historical membership snapshot or stock changes. Full regression passed per user: 1545 tests / 16082 assertions (466.88s) on 3ee20fb. See MAINTENANCE_R3_006_ATK_MAPPING.md. Next R3-007 after green.
 
 ## R3-007 — ATK movement report
-- Baseline 1545/16082. Read-only daily/date-range summary per SKU and movement details, selected PT, signed decimal, WIB boundaries, current classification, explicit inventory/report/global permissions. 7 tests target 1552 pending. No balance writes or scheduler. See MAINTENANCE_R3_007_ATK_REPORT.md. Next R3-008 after green.
+- Baseline 1545/16082. Read-only daily/date-range summary per SKU and movement details, selected PT, signed decimal, WIB boundaries, current classification, explicit inventory/report/global permissions. Full regression passed per user: 1552 tests / 16186 assertions (349.06s) on bd292ff. No balance writes or scheduler. See MAINTENANCE_R3_007_ATK_REPORT.md. Next R3-008 after green.
+
+## R3-008 — Physical ATK count
+- Baseline 1552/16186. Warehouse monthly/ad hoc count per PT/SKU, matching count audit without movement, discrepancy only via existing StockService::adjustTo, stale balance and replay guards, historical monthly read. 9 tests target 1561 pending. Two migrations, no scheduler or grants. See MAINTENANCE_R3_008_ATK_COUNT.md. Next R3-009 after green.
