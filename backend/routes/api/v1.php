@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\V1\MaintenanceRequestResolutionController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestCancellationController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestConversionController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderPartController;
 use App\Http\Controllers\Api\V1\MaintenanceAssignedWorkOrderController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderEvidenceController;
 use App\Http\Controllers\Api\V1\MaintenanceActivityHistoryController;
@@ -101,6 +102,14 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::post('/work-orders/{maintenanceWorkOrder}/parts', [MaintenanceWorkOrderPartController::class, 'store'])
+            ->whereNumber('maintenanceWorkOrder')->name('work-orders.parts.store');
+        Route::get('/work-orders/{maintenanceWorkOrder}/parts', [MaintenanceWorkOrderPartController::class, 'index'])
+            ->whereNumber('maintenanceWorkOrder')->name('work-orders.parts.index');
+        Route::post('/work-orders/{maintenanceWorkOrder}/parts/{part}/issue', [MaintenanceWorkOrderPartController::class, 'issue'])
+            ->whereNumber(['maintenanceWorkOrder', 'part'])->name('work-orders.parts.issue');
+        Route::get('/work-orders/{maintenanceWorkOrder}/parts/{part}/transactions', [MaintenanceWorkOrderPartController::class, 'transactions'])
+            ->whereNumber(['maintenanceWorkOrder', 'part'])->name('work-orders.parts.transactions');
         Route::post('/work-orders/{maintenanceWorkOrder}/evidence', [MaintenanceWorkOrderEvidenceController::class, 'store'])
             ->whereNumber('maintenanceWorkOrder')->name('work-orders.evidence.store');
         Route::get('/work-orders/{maintenanceWorkOrder}/evidence', [MaintenanceWorkOrderEvidenceController::class, 'index'])
