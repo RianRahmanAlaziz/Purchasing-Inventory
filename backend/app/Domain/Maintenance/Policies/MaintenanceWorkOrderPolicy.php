@@ -22,6 +22,21 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.view-all-companies');
     }
 
+    public function assign(User $user): bool
+    {
+        return $this->viewAny($user)
+            && $user->can('maintenance.work-orders.assign')
+            && $user->can('maintenance.work-orders.assign-all-companies');
+    }
+
+    public function receiveAssignment(User $user): bool
+    {
+        return $user->is_active
+            && ($user->roles()->where('guard_name', 'web')->exists()
+                || $user->employee()->where('is_active', true)->exists())
+            && $user->can('maintenance.work-orders.be-assigned');
+    }
+
     public function view(User $user, MaintenanceWorkOrder $workOrder): bool
     {
         return $this->viewAny($user);

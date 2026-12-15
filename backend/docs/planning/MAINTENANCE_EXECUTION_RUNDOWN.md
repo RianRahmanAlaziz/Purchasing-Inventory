@@ -323,3 +323,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - Baseline 1406/14225. Explicit global WO view permissions, list/detail, bounded pagination, safe resource and linked history validation. Full regression passed per user: 1417 tests / 14363 assertions (412.36s) on c0b95e5. No standalone create or workflow mutation, no grants; assigned/per-PT scope, assignment and evidence remain open. See MAINTENANCE_R2_011A_WORK_ORDER_READ_API.md.
 
 - Next: provisional linked WO assignment/reassignment, explicit permission and accountable active internal PIC (including vendor work), atomic event and header update, compatible request/WO projection, authorized replay, no reassignment after start. Final per-PT/assigned access, standalone creation, remaining workflow, evidence and multiprocess concurrency remain open.
+
+## R2-011B — Provisional Work Order assignment/reassignment
+- Baseline 1417/14363. Explicit dispatcher and PIC permissions, internal/vendor mode, UTC planned date, sequence precondition, immutable event and atomic cached status, linked request projection compatibility and historical replay. 12 new tests target 1429 pending. No auto-grants, assigned access, start, completion or production. See MAINTENANCE_R2_011B_WORK_ORDER_ASSIGNMENT.md.
