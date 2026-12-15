@@ -1,7 +1,7 @@
 # MASTER TODO — Backend ERP Maintenance & General Affairs
 
 > **Dokumen patokan utama (living document)** untuk modul Maintenance & GA, Laravel 13 + MySQL.  
-> **Versi:** 1.4 | **Dibuat:** 23 November 2026 | **Diperbarui:** 15 Desember 2026 | **Status:** AKTIF — checkpoint teknis R2 lulus; persiapan keputusan R3  
+> **Versi:** 1.5 | **Dibuat:** 23 November 2026 | **Diperbarui:** 15 Desember 2026 | **Status:** AKTIF — R3 integrasi Inventory & ATK  
 > **Lokasi yang disarankan di repo:** `backend/docs/planning/MAINTENANCE_BACKEND_MASTER_TODO.md`  
 > **Sumber kebutuhan:** `RPD_Maintenance_GA_v1.0.md` (draft 23 Nov 2026) dan foto tabel jobdesk GA (23 Nov 2026).  
 > **Baseline awal yang dilaporkan pengguna:** 338 tests, 2.669 assertions. **Baseline terbaru terverifikasi GitHub Actions:** 346 tests, 2.722 assertions pada commit `9583abd` (24 November 2026). **Regression lokal terakhir (laporan pengguna):** 1503 tests, 15.533 assertions pada 87948e0 (15 Desember 2026).  
@@ -52,14 +52,14 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 | D-05 | Alur peminjaman kendaraan dan siapa menyetujui/serah-terima | R4 pinjam kendaraan | PENDING |
 | D-06 | SOP mutasi, penjualan, dan disposal aset serta otorisasi | R4 asset movements | PENDING |
 | D-07 | Identitas sistem tertulis “Whatsup”, akses API Smart Salary & KM RIS | R5 integration | PENDING |
-| D-08 | Stock opname ATK: kolom Daily, deskripsi menyebut tiap 1 bulan | R3 scheduler/opname | PENDING |
-| D-09 | Pengajuan pengadaan ATK: kolom Daily, deskripsi menyebut 1 bulan sekali | R3 pengadaan | PENDING |
+| D-08 | Stock opname ATK: kolom Daily, deskripsi menyebut tiap 1 bulan | R3 scheduler/opname | USER CONFIRMED 2026-12-15 (formal GA pending) |
+| D-09 | Pengajuan pengadaan ATK: kolom Daily, deskripsi menyebut 1 bulan sekali | R3 pengadaan | USER CONFIRMED 2026-12-15 (formal GA pending) |
 | D-10 | Peran GA Operator/Supervisor/teknisi/pemohon serta matriks approval dan PIC | R1 RBAC / R2 workflow | PENDING |
 | D-11 | Batas data per PT, relasi `Company` existing, dan mutasi lintas PT | R1 master aset | PENDING |
-| D-12 | Titik stok berkurang saat spare part dipakai & aturan retur | R3 Inventory | PENDING |
+| D-12 | Titik stok berkurang saat spare part dipakai & aturan retur | R3 Inventory | USER CONFIRMED 2026-12-15 (formal GA pending) |
 | D-13 | Request Smart Salary: wajib menjadi WO atau boleh ditutup tanpa WO | R2 request & import | PENDING |
 
-**Keputusan sementara untuk perencanaan (TIDAK FINAL):** D-12 usulan saat barang fisik keluar dari gudang, dengan retur sebagai transaksi tersendiri; D-04 simpan `expires_at` riil dan bedakan jadwal pengecekan; D-08/D-09 jangan membuat job scheduler sebelum disetujui.
+**Keputusan pengguna 2026-12-15:** D-08/D-09/D-12 disetujui sesuai agenda R3-001 (no scheduler/auto adjustment/PO; issue fisik dan retur terpisah). D-04 tetap terpisah. Persetujuan formal GA dan final scope PT belum selesai.
 
 ## 3. R0 — Validasi bisnis dan baseline
 
@@ -69,7 +69,7 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 - [ ] **MGA-R0-004** `[P0]` Review cakupan 23 kebutuhan sumber (`VEH-01..11`, `AST-01..06`, `FAC-01..03`, `ATK-01..03`) dengan GA. **IN PROGRESS — persiapan 23/23 baris siap, belum divalidasi GA.** **Artefak:** `MAINTENANCE_R0_004_GA_VALIDATION_MATRIX.md`. **DoD:** GA meninjau semua baris, bukti dan hasilnya dicatat.
 - [ ] **MGA-R0-005** `[P0]` Finalisasi D-01, D-10, D-11: kelompok aset, PIC/approval, data per PT. **BLOCKED — seluruhnya PENDING, belum sign-off GA.** **Artefak:** `MAINTENANCE_R0_005_DECISION_REGISTER.md`. **DoD:** keputusan bertanggal, nama penyetuju dan bukti disimpan.
 - [ ] **MGA-R0-006** `[P0]` Finalisasi D-02, D-03, D-04 dan D-13 sebelum jadwal servis/request. **DoD:** rumus due dan flow request ditulis dengan contoh kasus.
-- [ ] **MGA-R0-007** `[P0]` Finalisasi D-08, D-09, D-12 sebelum implementasi stok/ATK. **DoD:** titik pengeluaran, retur, jadwal ATK disahkan.
+- [x] **MGA-R0-007** `[P0]` Finalisasi D-08, D-09, D-12 sebelum implementasi stok/ATK. **Status:** user confirmed D-08/D-09/D-12 2026-12-15; formal GA sign-off pending. **DoD:** titik pengeluaran, retur, jadwal ATK disepakati untuk development.
 - [ ] **MGA-R0-008** `[P1]` Kumpulkan SOP D-05, D-06 dan informasi sistem D-07; tandai blocked bila belum ada. **DoD:** kebutuhan R4/R5 bisa diprioritaskan tanpa mengarang SOP.
 - [ ] **MGA-R0-009** `[P0]` Definisikan scope MVP final serta acceptance criteria per FR; buat matriks akses per aksi. **IN PROGRESS — proposal scope dan matriks API/permission disiapkan, belum final/sign-off.** **Artefak:** `MAINTENANCE_R0_009_MVP_RBAC_PROPOSAL.md`. **DoD:** keputusan D-01/D-10/D-11 + GA/technical lead sign-off dan tes disetujui.
 - [ ] **MGA-R0-010** `[P0]` Buat ERD per irisan kecil (R1 dulu), bukan seluruh modul sekaligus. **IN PROGRESS (DRAFT v0.8) — ERD sementara dan skenario registrasi bertahap tersedia; finalisasi tetap BLOCKED D-01/D-11 dan sign-off GA.** **Artefak:** `MAINTENANCE_R0_010_ERD_R1_REVISI_DRAFT_v0.8.md`; `MAINTENANCE_R0_R1_REKAP_DISKUSI_KEPUTUSAN_SEMENTARA_2026-11-24.md`. **DoD:** FK, indeks, unique constraints, soft-delete, dan retensi dokumen jelas.
@@ -106,8 +106,8 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 
 ## 6. R3 — Integrasi stok, spare part dan ATK
 
-- [ ] **MGA-R3-001** `[P0]` Putuskan apakah Work Order membutuhkan spare part, jenis transaksi issue, retur, dan aktor penerbit. **Deps:** D-12. **DoD:** approval/aturan mutasi disahkan.
-- [ ] **MGA-R3-002** `[P0]` ERD/migration `maintenance_work_order_parts`, `maintenance_part_issues`, dan FK unik pada `stock_movements` **melalui migration baru**, bukan edit migration lama. **Deps:** R3-001. **DoD:** relasi dan constraint tidak merusak mutasi existing.
+- [x] **MGA-R3-001** `[P0]` Putuskan apakah Work Order membutuhkan spare part, jenis transaksi issue, retur, dan aktor penerbit. **Deps:** D-12. **Status:** user confirmed proposed rules 2026-12-15; final permission/PT scope and formal GA sign-off pending. **DoD:** aturan mutasi disepakati untuk development.
+- [ ] **MGA-R3-002** `[P0]` ERD/migration `maintenance_work_order_parts`, `maintenance_part_issues`, dan FK unik pada `stock_movements` **melalui migration baru**, bukan edit migration lama. **Deps:** R3-001. **Status:** additive schema/models implemented, 7 tests target 1510 pending; no stock mutation. **DoD:** relasi dan constraint tidak merusak mutasi existing.
 - [ ] **MGA-R3-003** `[P0]` Tambah operasi khusus **di Inventory StockService** untuk maintenance issue dengan lock konsisten, audit, idempotency key dan saldo nonnegatif. **Deps:** R3-002. **DoD:** replay tidak menggandakan stock movement.
 - [ ] **MGA-R3-004** `[P1]` Service & API pengeluaran spare part dari WO, parsial dan batas kuantitas (FR-07). **Deps:** R3-003. **DoD:** tidak boleh issue pada status yang tidak mengizinkan.
 - [ ] **MGA-R3-005** `[P1]` Rancang retur/reversal fisik spare part jika disetujui; jangan memakai stock adjustment tanpa alasan dan sumber bisnis. **Deps:** D-12. **DoD:** mutasi dan audit dua arah sesuai SOP.
@@ -253,3 +253,7 @@ User scope direction CR-2026-SCOPE-01: Smart Salary deferred, not completed. Loc
 
 ### R2 technical closeout / R3 entry — 15 December 2026
 Full regression passed per user: 1503 tests / 15533 assertions (304.35s) on 87948e0. R2-013 technical scope passed; not formal GA/business or release acceptance. R3-001 and R0-007 next: MAINTENANCE_R3_001_DECISION_AGENDA.md (proposal only). D-08/D-09/D-12 pending; no inventory mutation authorized. Smart Salary deferred; no production changes.
+
+
+### R3 entry decision and technical increment — 15 December 2026
+User explicitly approved D-08/D-09/D-12 without changes. R3-001/R0-007 development decision recorded; not formal GA sign-off. R3-002 implemented additive spare-part schema; 7 tests target 1510 pending. Next R3-003 Inventory StockService only after regression, then authorized APIs. No automatic PO, adjustment, stock reservation, parallel inventory, or Smart Salary.

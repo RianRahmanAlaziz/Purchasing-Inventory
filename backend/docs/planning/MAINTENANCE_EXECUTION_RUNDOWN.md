@@ -362,3 +362,9 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R2 technical checkpoint / R3 entry
 - Full regression passed per user: 1503 tests / 15533 assertions (304.35s) on 87948e0. R2-013 technical DoD met within current local-intake MVP. Formal GA/PT/standalone/on-behalf/evidence/UAT gates remain. Smart Salary external dedupe deferred. Next R0-007/R3-001 decision review, see MAINTENANCE_R3_001_DECISION_AGENDA.md. No implementation of inventory mutation until D-08/D-09/D-12 confirmed.
+
+## R3-001 / R0-007 — User decision 15 December 2026
+- D-08/D-09/D-12 approved without amendments. Formal GA and final PT/actor gates still open. No automated adjustment/PO, stock only via existing Inventory. See MAINTENANCE_R3_001_DECISION_AGENDA.md.
+
+## R3-002 — Spare part schema foundation
+- Baseline 1503/15533. Add immutable WO/SKU need, issue/return records, composite origin FK and nullable unique movement link. No API/permissions or stock changes. 7 tests target 1510 pending. See MAINTENANCE_R3_002_PART_SCHEMA.md. Next R3-003 after green.

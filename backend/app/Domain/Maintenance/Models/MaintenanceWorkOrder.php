@@ -62,6 +62,11 @@ final class MaintenanceWorkOrder extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function parts(): HasMany
+    {
+        return $this->hasMany(MaintenanceWorkOrderPart::class, 'work_order_id')->orderBy('id');
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(MaintenanceWorkOrderEvent::class, 'work_order_id')->orderBy('sequence_no');
