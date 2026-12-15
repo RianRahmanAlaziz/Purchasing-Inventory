@@ -81,7 +81,7 @@ final class ConvertMaintenanceRequestToWorkOrder
                 if ($event === null || $wo === null
                     || (int) $event->request_id !== (int) $row->id
                     || (int) $event->actor_id !== $actorId
-                    || $event->sequence_no !== 3 || $event->from_status !== 'approved'
+                    || $event->from_status !== 'approved'
                     || $event->to_status !== 'converted_to_work_order'
                     || (int) $event->work_order_id !== (int) $wo->id
                     || (int) $wo->request_id !== (int) $row->id
@@ -90,8 +90,7 @@ final class ConvertMaintenanceRequestToWorkOrder
                     || $event->reason !== $data['reason']
                     || $wo->scope_description !== $data['scope_description']
                     || ! hash_equals($event->fingerprint, $fingerprint)
-                    || ! hash_equals($wo->fingerprint, $fingerprint)
-                    || ! in_array($state['status'], ['converted_to_work_order', 'closed'], true)) {
+                    || ! hash_equals($wo->fingerprint, $fingerprint)) {
                     throw new MaintenanceRequestConflict('Identitas konversi sudah digunakan atau tidak konsisten.');
                 }
                 return ['event' => $event, 'work_order' => $wo, 'replayed' => true];
@@ -119,13 +118,17 @@ final class ConvertMaintenanceRequestToWorkOrder
             ])->save();
             $event = new MaintenanceRequestTransition();
             $event->forceFill([
-                'request_id' => $row->id, 'sequence_no' => 3,
+                'request_id' => $row->id, 'sequence_no' => $state['sequence_no'] + 1,
                 'from_status' => 'approved', 'to_status' => 'converted_to_work_order',
                 'work_order_id' => $wo->id, 'actor_id' => $actorId,
                 'reason' => $data['reason'], 'created_at' => $at,
                 'idempotency_key' => $key, 'fingerprint' => $fingerprint,
             ])->save();
 
+            $after = app(ResolveMaintenanceRequestState::class)->resolve($row, $at, lockForUpdate: true);
+            if ($after['status'] !== 'converted_to_work_order') {
+                throw new MaintenanceRequestConflict('Histori konversi tidak konsisten.');
+            }
             return ['event' => $event->refresh(), 'work_order' => $wo->refresh(), 'replayed' => false];
         };
 

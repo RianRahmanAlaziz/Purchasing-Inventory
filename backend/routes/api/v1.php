@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\V1\MaintenanceWorkOrderController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderAssignmentController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderExecutionController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderVerificationController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderCancellationController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -97,6 +98,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::post('/work-orders/{maintenanceWorkOrder}/cancel', MaintenanceWorkOrderCancellationController::class)
+            ->whereNumber('maintenanceWorkOrder')->name('work-orders.cancel');
         Route::post('/work-orders/{maintenanceWorkOrder}/return-for-rework', [MaintenanceWorkOrderVerificationController::class, 'returnForRework'])
             ->whereNumber('maintenanceWorkOrder')->name('work-orders.return-for-rework');
         Route::post('/work-orders/{maintenanceWorkOrder}/close', [MaintenanceWorkOrderVerificationController::class, 'close'])

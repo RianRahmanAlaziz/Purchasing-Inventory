@@ -67,6 +67,13 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.close');
     }
 
+    public function cancel(User $user): bool
+    {
+        return $this->viewAny($user)
+            && $user->can('maintenance.work-orders.cancel')
+            && $user->can('maintenance.work-orders.cancel-all-companies');
+    }
+
     public function view(User $user, MaintenanceWorkOrder $workOrder): bool
     {
         return $this->viewAny($user);

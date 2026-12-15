@@ -32,8 +32,10 @@ final class MaintenanceWorkOrderResource extends JsonResource
         // A standalone WO has no authorized creation workflow in this slice.
         $woState = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at);
         $valid = $state !== null
-            && ($state['status'] === 'converted_to_work_order' || ($state['status'] === 'closed' && $woState['status'] === 'closed'))
-            && in_array($woState['status'], ['draft', 'assigned', 'in_progress', 'completed', 'closed'], true)
+            && $state['status'] !== 'unknown'
+            && ($woState['status'] === 'cancelled' || $state['status'] === 'converted_to_work_order'
+                || ($state['status'] === 'closed' && $woState['status'] === 'closed'))
+            && in_array($woState['status'], ['draft', 'assigned', 'in_progress', 'completed', 'closed', 'cancelled'], true)
             && $wo->work_type === 'corrective'
             && $parent->source_system === 'local'
             && $parent->requester_id !== null
@@ -55,6 +57,7 @@ final class MaintenanceWorkOrderResource extends JsonResource
             'rework_count' => $valid ? $woState['rework_count'] : null,
             'last_verified_at' => $valid ? $woState['last_verified_at'] : null,
             'closed_at' => $valid ? $woState['closed_at'] : null,
+            'cancelled_at' => $valid ? $woState['cancelled_at'] : null,
             'request_id' => $valid ? (int) $wo->request_id : null,
             'asset_id' => $valid ? (int) $wo->asset_id : null,
             'company_id' => $valid ? (int) $wo->company_id : null,

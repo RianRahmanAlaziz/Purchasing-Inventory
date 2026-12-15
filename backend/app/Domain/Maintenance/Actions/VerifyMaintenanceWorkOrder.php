@@ -78,7 +78,7 @@ final class VerifyMaintenanceWorkOrder
             $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($workOrderId);
             $resolver = app(ResolveMaintenanceWorkOrderState::class);
             $state = $resolver->resolve($wo, $at, lockForUpdate: true);
-            if (! in_array($requestState['status'], ['converted_to_work_order', 'closed'], true)
+            if ($requestState['status'] === 'unknown'
                 || (int) $wo->request_id !== (int) $parent->id
                 || (int) $wo->asset_id !== $requestState['reviewed_asset_id']
                 || (int) $wo->company_id !== $requestState['reviewed_company_id']
@@ -106,7 +106,7 @@ final class VerifyMaintenanceWorkOrder
                     || ($operation === 'close' && ($linked === null
                         || (int) $linked->request_id !== (int) $parent->id
                         || (int) $linked->work_order_id !== (int) $wo->id
-                        || $linked->sequence_no !== 4 || $linked->to_status !== 'closed'
+                        || $linked->to_status !== 'closed'
                         || $requestState['status'] !== 'closed'
                         || ! hash_equals($linked->fingerprint, $fingerprint)))) {
                     throw new MaintenanceRequestConflict('Identitas verifikasi sudah digunakan atau tidak konsisten.');

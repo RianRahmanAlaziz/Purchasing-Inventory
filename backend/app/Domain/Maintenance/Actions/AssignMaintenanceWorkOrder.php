@@ -87,7 +87,7 @@ final class AssignMaintenanceWorkOrder
 
             $at = CarbonImmutable::now('UTC')->startOfSecond();
             $requestState = app(ResolveMaintenanceRequestState::class)->resolve($parent, $at, lockForUpdate: true);
-            if (! in_array($requestState['status'], ['converted_to_work_order', 'closed'], true)) {
+            if ($requestState['status'] === 'unknown') {
                 throw new MaintenanceRequestConflict('Histori pengajuan atau Work Order tidak konsisten.');
             }
             $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($workOrderId);

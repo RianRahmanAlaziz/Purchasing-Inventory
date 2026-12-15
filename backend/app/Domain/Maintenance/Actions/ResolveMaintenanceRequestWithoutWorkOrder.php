@@ -81,7 +81,7 @@ final class ResolveMaintenanceRequestWithoutWorkOrder
             if ($existing !== null) {
                 if ((int) $existing->request_id !== (int) $row->id
                     || (int) $existing->actor_id !== $actorId
-                    || $existing->sequence_no !== 3 || $existing->from_status !== 'approved'
+                    || $existing->from_status !== 'approved'
                     || $existing->to_status !== 'closed_without_wo' || $existing->reason !== $data['reason']
                     || $existing->resolution_note !== $data['resolution_note']
                     || ! hash_equals($existing->fingerprint, $fingerprint)) {
@@ -106,7 +106,7 @@ final class ResolveMaintenanceRequestWithoutWorkOrder
             $event = new MaintenanceRequestTransition();
             $event->forceFill([
                 'request_id' => $row->id,
-                'sequence_no' => 3,
+                'sequence_no' => $state['sequence_no'] + 1,
                 'from_status' => 'approved',
                 'to_status' => 'closed_without_wo',
                 'actor_id' => $actorId,

@@ -42,6 +42,8 @@ final class MaintenanceRequestClosureSqliteSchemaTest extends TestCase
         ];
         $id = DB::table('maintenance_request_transitions')->insertGetId($conversion);
         $before = (array) DB::table('maintenance_request_transitions')->where('id', $id)->first();
+        $replacement = require database_path('migrations/2026_12_14_090020_extend_maintenance_request_work_order_replacement.php');
+        $replacement->down();
         $migration = require database_path('migrations/2026_12_14_090018_extend_maintenance_request_linked_closure.php');
         $migration->down();
         $migration->up();
