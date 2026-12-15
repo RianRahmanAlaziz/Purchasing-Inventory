@@ -56,6 +56,21 @@ final class MaintenanceWorkOrderPartController extends Controller
         }
     }
 
+    public function returnPart(Request $request, string $maintenanceWorkOrder, string $part, StockService $stock): JsonResponse
+    {
+        Gate::authorize('returnPart', MaintenanceWorkOrder::class);
+        $data = $this->input($request, false, true);
+        try {
+            $result = $stock->returnMaintenancePart((int) $part, $data['original_issue_id'], $data['quantity'],
+                $data['expected_sequence_no'], $data['reason'], (int) $request->user()->id, $data['idempotency_key'],
+                expectedWorkOrderId: (int) $maintenanceWorkOrder);
+            return ApiResponse::success($this->receipt($result['issue'], $result['movement']), status: $result['replayed'] ? 200 : 201,
+                meta: ['replayed' => $result['replayed']])->header('Cache-Control', 'private, no-store');
+        } catch (StockConflictException $e) {
+            return $this->conflict($e);
+        }
+    }
+
     public function index(Request $request, string $maintenanceWorkOrder, ResolveMaintenancePartHistory $history): JsonResponse
     {
         return $this->read($request, $maintenanceWorkOrder, null, $history);
@@ -106,7 +121,9 @@ final class MaintenanceWorkOrderPartController extends Controller
                         $h = $history->resolve($part, $wo, $at);
                         return $this->part($part, $global) + [
                             'qty_issued' => StockDecimal::format($h['issued']),
-                            'qty_remaining' => StockDecimal::format($h['limit'] - $h['issued']),
+                            'qty_returned' => StockDecimal::format($h['returned']),
+                            'qty_net_issued' => StockDecimal::format($h['net']),
+                            'qty_remaining' => StockDecimal::format($h['limit'] - $h['net']),
                         ];
                     })->values()->all();
                     $total = $rows->total();
@@ -127,19 +144,20 @@ final class MaintenanceWorkOrderPartController extends Controller
         }
     }
 
-    private function input(Request $request, bool $planning): array
+    private function input(Request $request, bool $planning, bool $returning = false): array
     {
         if ($request->query() !== []) {
             throw ValidationException::withMessages(['query' => ['Gunakan request body.']]);
         }
         $data = OperationalCalendarInput::validate($request->all(), [
             ...($planning ? ['item_id' => ['required', 'integer', 'min:1']] : []),
+            ...($returning ? ['original_issue_id' => ['required', 'integer', 'min:1']] : []),
             'quantity' => ['required', 'string', 'max:19'],
             'expected_sequence_no' => ['required', 'integer', 'between:'.($planning ? '0' : '1').',4294967295'],
             'reason' => ['required', 'string', 'max:2000'],
             'idempotency_key' => ['required', 'string', 'uuid'],
         ]);
-        foreach ($planning ? ['item_id', 'expected_sequence_no'] : ['expected_sequence_no'] as $field) {
+        foreach (['expected_sequence_no', ...($planning ? ['item_id'] : []), ...($returning ? ['original_issue_id'] : [])] as $field) {
             if (! is_int($data[$field])) {
                 throw ValidationException::withMessages([$field => ['Gunakan integer JSON.']]);
             }
@@ -167,6 +185,7 @@ final class MaintenanceWorkOrderPartController extends Controller
     {
         return ['id' => (int) $issue->id, 'part_id' => (int) $issue->work_order_part_id,
             'transaction_type' => $issue->transaction_type, 'quantity' => $issue->quantity,
+            'original_issue_id' => $issue->original_issue_id === null ? null : (int) $issue->original_issue_id,
             'created_at' => $issue->created_at->toISOString(),
             ...($global ? ['created_by' => (int) $issue->created_by, 'reason' => $issue->reason,
                 'stock_movement_id' => (int) $movement->id, 'company_id' => (int) $movement->company_id,

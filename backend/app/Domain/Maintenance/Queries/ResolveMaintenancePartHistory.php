@@ -24,6 +24,11 @@ final class ResolveMaintenancePartHistory
             throw new StockConflictException('Histori kebutuhan spare part tidak konsisten.');
         }
         $issued = 0;
+        $returned = 0;
+        $net = 0;
+        $availableByIssue = [];
+        $issueTimes = [];
+        $lastAt = $part->created_at;
         $query = $part->transactions();
         if ($lock) {
             $query->lockForUpdate();
@@ -31,22 +36,40 @@ final class ResolveMaintenancePartHistory
         $transactions = $query->get();
         foreach ($transactions as $previous) {
             $qty = StockDecimal::parse((string) $previous->quantity);
-            if ($previous->transaction_type !== 'issue' || $previous->original_issue_id !== null
-                || $qty <= 0 || $previous->created_at->lessThan($part->created_at)
-                || $previous->created_at->greaterThan($at)) {
-                throw new StockConflictException('Histori pengeluaran spare part tidak konsisten.');
+            if ($qty <= 0 || $previous->created_at->lessThan($lastAt)
+                || $previous->created_at->greaterThan($at) || trim($previous->reason) === '') {
+                throw new StockConflictException('Histori spare part tidak konsisten.');
+            }
+            $lastAt = $previous->created_at;
+            if ($previous->transaction_type === 'issue' && $previous->original_issue_id === null) {
+                $issued = StockDecimal::add($issued, $qty);
+                $net = StockDecimal::add($net, $qty);
+                $availableByIssue[(int) $previous->id] = $qty;
+                $issueTimes[(int) $previous->id] = $previous->created_at;
+            } elseif ($previous->transaction_type === 'return' && $previous->original_issue_id !== null) {
+                $originalId = (int) $previous->original_issue_id;
+                if (! array_key_exists($originalId, $availableByIssue)
+                    || $qty > $availableByIssue[$originalId]
+                    || $previous->created_at->lessThan($issueTimes[$originalId])) {
+                    throw new StockConflictException('Histori retur melebihi atau tidak cocok dengan pengeluaran asal.');
+                }
+                $availableByIssue[$originalId] -= $qty;
+                $returned = StockDecimal::add($returned, $qty);
+                $net = StockDecimal::add($net, -$qty);
+            } else {
+                throw new StockConflictException('Jenis transaksi spare part tidak konsisten.');
+            }
+            if ($net > $limit) {
+                throw new StockConflictException('Histori pengeluaran bersih melebihi kebutuhan spare part.');
             }
             $previous->setRelation('movement', $this->movement($previous, $part, $wo, $qty, $lock));
-            $issued = StockDecimal::add($issued, $qty);
-            if ($issued > $limit) {
-                throw new StockConflictException('Histori pengeluaran melebihi kebutuhan spare part.');
-            }
         }
         if ($transactions->isNotEmpty() && ! in_array($wo->status, ['in_progress', 'completed', 'closed'], true)) {
             throw new StockConflictException('Status Work Order dan histori spare part tidak konsisten.');
         }
 
-        return ['limit' => $limit, 'issued' => $issued, 'transactions' => $transactions];
+        return ['limit' => $limit, 'issued' => $issued, 'returned' => $returned, 'net' => $net,
+            'available_by_issue' => $availableByIssue, 'transactions' => $transactions];
     }
 
     public function movement(
@@ -61,13 +84,15 @@ final class ResolveMaintenancePartHistory
             $query->lockForUpdate();
         }
         $movement = $query->first();
-        if ($movement === null || $movement->movement_type !== 'maintenance_out'
+        $isReturn = $issue->transaction_type === 'return';
+        $delta = $isReturn ? $qty : -$qty;
+        if ($movement === null || $movement->movement_type !== ($isReturn ? 'maintenance_return' : 'maintenance_out')
             || (int) $movement->item_id !== (int) $part->item_id
             || (int) $movement->company_id !== (int) $wo->company_id
             || (int) $movement->created_by !== (int) $issue->created_by
             || $movement->reason !== $issue->reason
-            || StockDecimal::parse((string) $movement->quantity_change, true) !== -$qty
-            || StockDecimal::parse((string) $movement->balance_before) - $qty !== StockDecimal::parse((string) $movement->balance_after)
+            || StockDecimal::parse((string) $movement->quantity_change, true) !== $delta
+            || StockDecimal::parse((string) $movement->balance_before) + $delta !== StockDecimal::parse((string) $movement->balance_after)
             || $movement->goods_receipt_item_id !== null || $movement->distribution_item_id !== null
             || $movement->stock_adjustment_id !== null || $movement->goods_receipt_correction_item_id !== null
             || $movement->transfer_item_id !== null || $movement->asset_id !== null

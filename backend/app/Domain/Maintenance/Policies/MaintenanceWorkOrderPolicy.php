@@ -105,6 +105,13 @@ final class MaintenanceWorkOrderPolicy
             && $user->can('maintenance.work-orders.parts.issue-all-companies');
     }
 
+    public function returnPart(User $user): bool
+    {
+        return $this->viewAny($user)
+            && $user->can('maintenance.work-orders.parts.return')
+            && $user->can('maintenance.work-orders.parts.return-all-companies');
+    }
+
     public function planPart(User $user): bool
     {
         return $this->viewAny($user)

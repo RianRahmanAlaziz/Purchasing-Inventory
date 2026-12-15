@@ -287,7 +287,7 @@ final class StockService
      * Record an authorized physical handover, not a reservation or a generic
      * stock adjustment. Part/WO identity and PT are derived on the server.
      * The API caller supplies the authenticated
-     * actor and an explicit current WO sequence. Returns are R3-005.
+     * actor and an explicit current WO sequence.
      */
     public function issueMaintenancePart(
         int $partId,
@@ -298,11 +298,45 @@ final class StockService
         string $idempotencyKey,
         ?int $expectedWorkOrderId = null,
     ): array {
+        return $this->transactMaintenancePart($partId, $quantity, $expectedSequence, $reason,
+            $actorId, $idempotencyKey, $expectedWorkOrderId, null);
+    }
+
+    public function returnMaintenancePart(
+        int $partId,
+        int $originalIssueId,
+        string $quantity,
+        int $expectedSequence,
+        string $reason,
+        int $actorId,
+        string $idempotencyKey,
+        ?int $expectedWorkOrderId = null,
+    ): array {
+        if ($originalIssueId < 1) {
+            throw new StockConflictException('Identitas pengeluaran asal tidak valid.');
+        }
+        return $this->transactMaintenancePart($partId, $quantity, $expectedSequence, $reason,
+            $actorId, $idempotencyKey, $expectedWorkOrderId, $originalIssueId);
+    }
+
+    private function transactMaintenancePart(
+        int $partId,
+        string $quantity,
+        int $expectedSequence,
+        string $reason,
+        int $actorId,
+        string $idempotencyKey,
+        ?int $expectedWorkOrderId,
+        ?int $originalIssueId,
+    ): array {
+        $isReturn = $originalIssueId !== null;
+        $ability = $isReturn ? 'returnPart' : 'issuePart';
+        $kind = $isReturn ? 'return' : 'issue';
         $actor = User::query()->find($actorId);
         if ($actor === null) {
             throw new AuthorizationException();
         }
-        Gate::forUser($actor)->authorize('issuePart', MaintenanceWorkOrder::class);
+        Gate::forUser($actor)->authorize($ability, MaintenanceWorkOrder::class);
         $qty = StockDecimal::parse($quantity);
         $reason = trim($reason);
         $key = strtolower($idempotencyKey);
@@ -311,10 +345,11 @@ final class StockService
             throw new StockConflictException('Kuantitas, urutan, alasan atau identitas pengeluaran tidak valid.');
         }
         $fingerprint = hash('sha256', json_encode([
-            'maintenance-part:issue:v1', $partId, $qty, $expectedSequence, $reason, $actorId,
+            $isReturn ? 'maintenance-part:return:v1' : 'maintenance-part:issue:v1', $partId, $qty, $expectedSequence, $reason, $actorId,
+            ...($isReturn ? [$originalIssueId] : []),
         ], JSON_THROW_ON_ERROR));
 
-        $write = function (bool $replayOnly) use ($partId, $qty, $expectedSequence, $reason, $actorId, $key, $fingerprint, $expectedWorkOrderId): ?array {
+        $write = function (bool $replayOnly) use ($partId, $qty, $expectedSequence, $reason, $actorId, $key, $fingerprint, $expectedWorkOrderId, $originalIssueId, $isReturn, $ability, $kind): ?array {
             // Hints establish lock order only; every link is checked again
             // with current reads. Follow the existing WO action lock order,
             // then acquire part and item locks before InventoryLedger.
@@ -326,7 +361,7 @@ final class StockService
             if ($fresh === null) {
                 throw new AuthorizationException();
             }
-            Gate::forUser($fresh)->authorize('issuePart', MaintenanceWorkOrder::class);
+            Gate::forUser($fresh)->authorize($ability, MaintenanceWorkOrder::class);
             if ($expectedWorkOrderId !== null && ($hint === null || (int) $hint->id !== $expectedWorkOrderId)) {
                 abort(404);
             }
@@ -352,11 +387,12 @@ final class StockService
             $historyResolver = app(ResolveMaintenancePartHistory::class);
             $history = $historyResolver->resolve($part, $wo, $at, lock: true);
             $limit = $history['limit'];
-            $issued = $history['issued'];
+            $issued = $history['net'];
             $prior = MaintenancePartIssue::query()->where('idempotency_key', $key)->lockForUpdate()->first();
             if ($prior !== null) {
                 if ((int) $prior->work_order_part_id !== $partId || (int) $prior->created_by !== $actorId
-                    || $prior->transaction_type !== 'issue' || $prior->original_issue_id !== null
+                    || $prior->transaction_type !== $kind
+                    || ($prior->original_issue_id === null ? null : (int) $prior->original_issue_id) !== $originalIssueId
                     || $prior->reason !== $reason || StockDecimal::parse((string) $prior->quantity) !== $qty
                     || ! hash_equals($prior->fingerprint, $fingerprint)
                     || ! in_array($state['status'], ['in_progress', 'completed', 'closed'], true)) {
@@ -367,7 +403,7 @@ final class StockService
             if ($replayOnly) {
                 return null;
             }
-            if ($requestState['status'] !== 'converted_to_work_order' || $state['status'] !== 'in_progress'
+            if ($requestState['status'] !== 'converted_to_work_order' || ! in_array($state['status'], $isReturn ? ['in_progress', 'completed'] : ['in_progress'], true)
                 || $state['sequence_no'] !== $expectedSequence) {
                 throw new StockConflictException('Status atau urutan Work Order tidak memungkinkan pengeluaran.');
             }
@@ -380,20 +416,29 @@ final class StockService
                 || (string) $item->unit !== (string) $part->unit_snapshot) {
                 throw new StockConflictException('SKU atau satuan spare part tidak lagi memenuhi syarat.');
             }
-            if ($part->created_at->greaterThan($at) || $qty > $limit - $issued) {
-                throw new StockConflictException('Kuantitas pengeluaran melebihi sisa kebutuhan spare part.');
+            if ($isReturn) {
+                $available = $history['available_by_issue'][$originalIssueId] ?? null;
+                if ($available === null || $qty > $available) {
+                    throw new StockConflictException('Retur tidak cocok dengan pengeluaran asal atau melebihi sisa yang dapat diretur.');
+                }
+                StockDecimal::add($history['returned'], $qty);
+            } else {
+                if ($qty > $limit - $issued) {
+                    throw new StockConflictException('Kuantitas pengeluaran melebihi sisa kebutuhan spare part.');
+                }
+                StockDecimal::add($history['issued'], $qty);
             }
 
             $issue = new MaintenancePartIssue();
             $issue->forceFill([
-                'work_order_part_id' => $part->id, 'transaction_type' => 'issue', 'original_issue_id' => null,
+                'work_order_part_id' => $part->id, 'transaction_type' => $kind, 'original_issue_id' => $originalIssueId,
                 'quantity' => StockDecimal::format($qty), 'created_by' => $actorId, 'reason' => $reason,
                 'created_at' => $at, 'idempotency_key' => $key, 'fingerprint' => $fingerprint,
             ])->save();
 
             // Existing InventoryLedger enforces nonnegative per-PT balance,
             // exact aggregate stock and the existing audit movement.
-            $movement = $this->writeMovement($item, -$qty, $actorId, 'maintenance_out',
+            $movement = $this->writeMovement($item, $isReturn ? $qty : -$qty, $actorId, $isReturn ? 'maintenance_return' : 'maintenance_out',
                 ['maintenance_part_issue_id' => $issue->id], $reason, companyId: (int) $wo->company_id);
 
             return ['issue' => $issue->refresh(), 'movement' => $movement->refresh(), 'replayed' => false];

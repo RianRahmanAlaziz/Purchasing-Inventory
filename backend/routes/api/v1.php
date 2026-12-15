@@ -106,6 +106,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->whereNumber('maintenanceWorkOrder')->name('work-orders.parts.store');
         Route::get('/work-orders/{maintenanceWorkOrder}/parts', [MaintenanceWorkOrderPartController::class, 'index'])
             ->whereNumber('maintenanceWorkOrder')->name('work-orders.parts.index');
+        Route::post('/work-orders/{maintenanceWorkOrder}/parts/{part}/return', [MaintenanceWorkOrderPartController::class, 'returnPart'])
+            ->whereNumber(['maintenanceWorkOrder', 'part'])->name('work-orders.parts.return');
         Route::post('/work-orders/{maintenanceWorkOrder}/parts/{part}/issue', [MaintenanceWorkOrderPartController::class, 'issue'])
             ->whereNumber(['maintenanceWorkOrder', 'part'])->name('work-orders.parts.issue');
         Route::get('/work-orders/{maintenanceWorkOrder}/parts/{part}/transactions', [MaintenanceWorkOrderPartController::class, 'transactions'])
