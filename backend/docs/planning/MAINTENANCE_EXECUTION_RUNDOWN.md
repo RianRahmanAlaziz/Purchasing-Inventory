@@ -343,4 +343,7 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 - Baseline 1453/14840. Pre-start cancellation, paired request return, repeated replacement ledger, history-preserving replay, unique live WO, dynamic closure and prior terminal actions. Full regression passed per user: 1465 tests / 14995 assertions (426.59s) on 3d1533b. No auto grants, stock issues, production, standalone or final scope. See MAINTENANCE_R2_011E_WORK_ORDER_CANCELLATION_REPLACEMENT.md.
 
 ## R2-012A — Provisional request/WO activity history API
-- Baseline 1465/14995. Explicit audit permissions, safe paginated history, complete linked validation and immutable prior attempts. 11 new tests target 1476 pending. Standalone creation deliberately deferred because R2-001 confirmed preferences exclude standalone authorization. Evidence and final scope still open. See MAINTENANCE_R2_012A_ACTIVITY_HISTORY_API.md.
+- Baseline 1465/14995. Explicit audit permissions, safe paginated history, complete linked validation and immutable prior attempts. Full regression passed per user: 1476 tests / 15148 assertions (313.69s) on 2691326. Standalone creation deliberately deferred because R2-001 confirmed preferences exclude standalone authorization. Evidence and final scope still open. See MAINTENANCE_R2_012A_ACTIVITY_HISTORY_API.md.
+
+## Scope audit — 15 December 2026
+- See MAINTENANCE_SCOPE_AUDIT_2026-12-15.md. RPD alignment retained; execution depth/order and unresolved prerequisites require scope control. No new feature implementation in audit checkpoint. Proposed next priorities remain subject to business decisions; formal gates unchanged.
