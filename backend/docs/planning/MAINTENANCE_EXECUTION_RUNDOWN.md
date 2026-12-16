@@ -401,3 +401,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R4-002B — Vehicle loan state resolver
 - Baseline 1585/16682. Fresh header/ledger projection, strict sequence, independent actor, handover window, KM/condition, derived custody/late/expired flags and fail-closed invalid history. 12 tests target 1597 pending. No API or schema changes. Next explicit PT entitlement design before booking. See MAINTENANCE_R4_002B_VEHICLE_LOAN_STATE.md.
+
+## R4-002C — Company scope foundation
+Full regression passed per user: 1597 tests / 17099 assertions (687.44s) on e0fb35e. Append-only grant/revoke history, explicit independent scope administrator, loan policy, six tests target 1603. No API or automatic grants. See MAINTENANCE_R4_002C_COMPANY_SCOPE.md.

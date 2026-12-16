@@ -26,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(\App\Domain\Maintenance\Models\MaintenanceVehicleLoan::class, \App\Domain\Maintenance\Policies\MaintenanceVehicleLoanPolicy::class);
         Gate::policy(MaintenanceRequest::class, MaintenanceRequestPolicy::class);
         Gate::policy(MaintenanceWorkOrder::class, MaintenanceWorkOrderPolicy::class);
 

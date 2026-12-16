@@ -4,7 +4,7 @@
 > **Versi:** 1.5 | **Dibuat:** 23 November 2026 | **Diperbarui:** 15 Desember 2026 | **Status:** AKTIF — R3 integrasi Inventory & ATK  
 > **Lokasi yang disarankan di repo:** `backend/docs/planning/MAINTENANCE_BACKEND_MASTER_TODO.md`  
 > **Sumber kebutuhan:** `RPD_Maintenance_GA_v1.0.md` (draft 23 Nov 2026) dan foto tabel jobdesk GA (23 Nov 2026).  
-> **Baseline awal yang dilaporkan pengguna:** 338 tests, 2.669 assertions. **Baseline terbaru terverifikasi GitHub Actions:** 346 tests, 2.722 assertions pada commit `9583abd` (24 November 2026). **Regression lokal terakhir (laporan pengguna):** 1585 tests, 16.682 assertions pada 191e19d (15 Desember 2026).  
+> **Baseline awal yang dilaporkan pengguna:** 338 tests, 2.669 assertions. **Baseline terbaru terverifikasi GitHub Actions:** 346 tests, 2.722 assertions pada commit `9583abd` (24 November 2026). **Regression lokal terakhir (laporan pengguna):** 1597 tests, 17.099 assertions pada e0fb35e (16 Desember 2026).  
 > **Status approval kebutuhan:** belum disahkan oleh GA. Seluruh nama tabel, API, permission, status Maintenance di bawah = **usulan teknis**, bukan aturan dari manual Purchasing & Inventory.
 
 ## 0. Cara menggunakan checklist ini
@@ -120,7 +120,7 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 ## 7. R4 — Operasional GA lanjutan
 
 - [x] **MGA-R4-001** `[P0]` Setujui SOP dan matriks izin peminjaman kendaraan (D-05). **Status:** User approved A–F on 2026-12-15; note: sesuaikan sesuai rekomendasi kamu. Development decision only; formal GA/D-10/D-11 still pending. See `MAINTENANCE_R4_001_VEHICLE_LOAN_DECISION_AGENDA.md`. **DoD:** siapa request/approve/hand-over/return, overlap policy jelas.
-- [ ] **MGA-R4-002** `[P2]` ERD/migration & API vehicle loan, tanggal mulai/akhir, penerima, km out/in, audit (FR-08; VEH-11). **Deps:** R4-001. **Status:** R4-002A schema/models passed: Full regression passed per user: 1585 tests / 16682 assertions (349.76s) on 191e19d. R4-002B current-history resolver implemented; 12 tests target 1597 pending. Employee PT entitlement and authorized workflow/overlap checks not implemented. **DoD:** dua booking bentrok ditolak dengan lock/constraint yang sesuai.
+- [ ] **MGA-R4-002** `[P2]` ERD/migration & API vehicle loan, tanggal mulai/akhir, penerima, km out/in, audit (FR-08; VEH-11). **Deps:** R4-001. **Status:** R4-002A schema/models passed: Full regression passed per user: 1585 tests / 16682 assertions (349.76s) on 191e19d. R4-002B current-history resolver implemented; Full regression passed per user: 1597 tests / 17099 assertions (687.44s) on e0fb35e. R4-002C scoped entitlement foundation and policy implemented; six tests target 1603 pending. No API or automatic grants; workflow/overlap checks pending. **DoD:** dua booking bentrok ditolak dengan lock/constraint yang sesuai.
 - [ ] **MGA-R4-003** `[P0]` Setujui SOP mutasi dan disposal/penjualan aset (D-06). **DoD:** approval, catatan PT, kondisi & transaksi ditetapkan.
 - [ ] **MGA-R4-004** `[P2]` ERD/migration & API asset movement: dari/ke PT atau lokasi, bukti dan histori (AST-04). **Deps:** D-11, R4-003. **DoD:** audit lengkap; bukan stock movement SKU.
 - [ ] **MGA-R4-005** `[P2]` ERD/migration & API disposal/penjualan aset dengan approval (AST-05). **Deps:** R4-003. **DoD:** tidak menyelundupkan jurnal accounting yang belum disepakati.
