@@ -13,6 +13,7 @@ final class DeleteCompany
     public function execute(Company $company): bool
     {
         return DB::transaction(function () use ($company): bool {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             // Ledger writers acquire a shared Company lock before changing stock.
             // No item locks here: deleting a location must not invert item lock order.
             $locked = Company::query()->whereKey($company->id)->lockForUpdate()->firstOrFail();

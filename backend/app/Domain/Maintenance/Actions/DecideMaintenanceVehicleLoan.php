@@ -28,6 +28,7 @@ final class DecideMaintenanceVehicleLoan
         }
         $hash = hash('sha256', json_encode(['vehicle-loan-decision:v1', $id, $command, $sequence, $reason, (int) $actor->id], JSON_THROW_ON_ERROR));
         $write = function (bool $replayOnly = false) use ($id, $command, $sequence, $reason, $key, $actor, $hash): array {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $hint = MaintenanceVehicleLoan::query()->findOrFail($id);
             $asset = MaintenanceAsset::query()->lockForUpdate()->findOrFail($hint->asset_id);
             $company = Company::withTrashed()->whereKey($hint->company_id)->sharedLock()->firstOrFail();
@@ -52,6 +53,10 @@ final class DecideMaintenanceVehicleLoan
             $from = $state['status'];
             abort_unless($from === 'requested' || ($command === 'cancel' && $from === 'approved'), 409);
             if ($command === 'approve') {
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                try { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertLoanInventoryAllowed((int) $asset->id); }
+                catch (\App\Domain\Inventory\Exceptions\StockConflictException $e) { abort(409, $e->getMessage()); }
+            }
                 $borrower = $users->get($loan->borrower_id);
                 $profile = $asset->vehicleProfile()->lockForUpdate()->first();
                 abort_unless(! $company->trashed() && $asset->is_active && $asset->asset_type === 'vehicle'

@@ -82,7 +82,9 @@ final class AssetWorkflow
                 if ((int) $asset->company_id !== $companyId || $asset->status !== 'available' || $asset->condition === 'damaged') {
                     throw new StockConflictException('Aset yang dipilih tidak tersedia di PT asal.');
                 }
+                if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $asset->id); }
                 $asset->update(['status' => 'in_use', 'holder_name' => trim($holder)]);
+
                 $this->event($asset, $actorId, 'distributed', 'available', $companyId, null, $key, null,
                     ['distribution_item_id' => $distributionItemId]);
             }
@@ -94,7 +96,9 @@ final class AssetWorkflow
     {
         $assets = $this->selected($item, $assetIds);
         foreach ($assets as $asset) {
+            if (! $receiving && config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $asset->id); }
             if ((int) $asset->company_id !== $fromCompany
+
                 || $asset->status !== ($receiving ? 'in_transit' : 'available')
                 || $asset->condition === 'damaged') {
                 throw new StockConflictException('Identitas atau lokasi aset tidak sesuai transfer.');
@@ -124,6 +128,7 @@ final class AssetWorkflow
 
         try {
             return DB::transaction(function () use ($asset, $actor, $action, $data, $key, $holder, $condition, $fingerprint): OfficeAsset {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
                 $item = Item::query()->whereKey($asset->item_id)->lockForUpdate()->firstOrFail();
                 $locked = OfficeAsset::query()->whereKey($asset->id)->lockForUpdate()->firstOrFail();
                 $prior = AssetEvent::query()->where('operation_key', $key)->first();
@@ -141,6 +146,7 @@ final class AssetWorkflow
                 $fromSerial = $locked->serial_number;
                 $delta = 0;
                 if ($action === 'assign') {
+                    if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $locked->id); }
                     if ($locked->status !== 'available' || $locked->condition === 'damaged' || $holder === null || $holder === '') {
                         throw new StockConflictException('Hanya aset tersedia yang dapat ditugaskan kepada pemegang.');
                     }

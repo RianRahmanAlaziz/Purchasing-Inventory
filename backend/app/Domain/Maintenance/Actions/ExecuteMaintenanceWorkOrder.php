@@ -59,6 +59,7 @@ final class ExecuteMaintenanceWorkOrder
         $workResult = $data['work_result'] ?? null;
 
         $write = function (bool $replayOnly) use ($workOrderId, $operation, $from, $to, $data, $key, $actorId, $actualWork, $workResult): ?array {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             // Preliminary hint only, never proof of assignment or scope.
             $hint = MaintenanceWorkOrder::query()->find($workOrderId);
             $asset = $hint === null ? null : MaintenanceAsset::query()->sharedLock()->find($hint->asset_id);
@@ -128,6 +129,12 @@ final class ExecuteMaintenanceWorkOrder
                 throw new MaintenanceRequestConflict('Aset atau kepemilikan Work Order tidak lagi valid.');
             }
 
+            if ($operation === 'start') {
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                try { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertWorkOrderInventoryAllowed((int) $asset->id); }
+                catch (\App\Domain\Inventory\Exceptions\StockConflictException $e) { throw new MaintenanceRequestConflict($e->getMessage()); }
+            }
+            }
             $event = new MaintenanceWorkOrderEvent();
             $event->forceFill([
                 'work_order_id' => $wo->id, 'sequence_no' => $state['sequence_no'] + 1,

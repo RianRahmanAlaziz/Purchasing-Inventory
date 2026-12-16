@@ -43,6 +43,7 @@ final class ConvertMaintenanceRequestToWorkOrder
         $actorId = (int) $fresh->id;
 
         $write = function (bool $replayOnly) use ($requestId, $data, $key, $actorId): ?array {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             // Immutable review is only a lock-order hint.
             $hint = MaintenanceRequestTransition::query()->where('request_id', $requestId)
                 ->where('sequence_no', 1)->first();
@@ -107,6 +108,10 @@ final class ConvertMaintenanceRequestToWorkOrder
                 throw new MaintenanceRequestConflict('Aset atau kepemilikan hasil review tidak lagi valid.');
             }
 
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                try { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertWorkOrderInventoryAllowed((int) $asset->id); }
+                catch (\App\Domain\Inventory\Exceptions\StockConflictException $e) { throw new MaintenanceRequestConflict($e->getMessage()); }
+            }
             $wo = new MaintenanceWorkOrder();
             $wo->forceFill([
                 'work_order_no' => 'WO-'.Str::ulid(),

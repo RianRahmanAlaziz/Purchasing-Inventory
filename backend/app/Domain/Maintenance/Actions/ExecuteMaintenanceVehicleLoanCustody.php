@@ -37,6 +37,7 @@ final class ExecuteMaintenanceVehicleLoanCustody
         }
         $hash = hash('sha256', json_encode(['vehicle-loan-custody:v1', $id, $command, $sequence, $reason, (int) $actor->id, $km, $condition], JSON_THROW_ON_ERROR));
         $write = function (bool $replayOnly = false) use ($id, $command, $sequence, $reason, $key, $actor, $hash, $km, $condition): array {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $hint = MaintenanceVehicleLoan::query()->findOrFail($id);
             $asset = MaintenanceAsset::query()->lockForUpdate()->findOrFail($hint->asset_id);
             $company = Company::withTrashed()->whereKey($hint->company_id)->sharedLock()->firstOrFail();
@@ -68,6 +69,10 @@ final class ExecuteMaintenanceVehicleLoanCustody
             abort_if(($before && $decimal < \App\Domain\Inventory\Support\StockDecimal::parse($before->reading_value))
                 || ($after && $decimal > \App\Domain\Inventory\Support\StockDecimal::parse($after->reading_value)), 409, 'KM bertentangan dengan histori meter.');
             if ($command === 'handover') {
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                try { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertLoanInventoryAllowed((int) $asset->id); }
+                catch (\App\Domain\Inventory\Exceptions\StockConflictException $e) { abort(409, $e->getMessage()); }
+            }
                 $borrower = $users->get($loan->borrower_id);
                 abort_unless(! $company->trashed() && $asset->is_active && $asset->asset_type === 'vehicle'
                     && (int) $asset->company_id === (int) $loan->company_id
