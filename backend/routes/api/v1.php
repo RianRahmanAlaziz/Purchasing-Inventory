@@ -105,6 +105,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::post('/vehicle-loans/{loan}/approve', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'approve'])->whereNumber('loan')->name('vehicle-loans.approve');
+        Route::post('/vehicle-loans/{loan}/reject', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'reject'])->whereNumber('loan')->name('vehicle-loans.reject');
+        Route::post('/vehicle-loans/{loan}/cancel', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'cancel'])->whereNumber('loan')->name('vehicle-loans.cancel');
         Route::get('/vehicle-loans/vehicles', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'vehicles'])->name('vehicle-loans.vehicles');
         Route::post('/vehicle-loans', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'store'])->name('vehicle-loans.store');
         Route::get('/vehicle-loans', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'index'])->name('vehicle-loans.index');

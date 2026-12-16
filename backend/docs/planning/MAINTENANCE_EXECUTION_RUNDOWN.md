@@ -407,3 +407,6 @@ Full regression passed per user: 1597 tests / 17099 assertions (687.44s) on e0fb
 
 ## R4-002D — Vehicle loan request/read API
 Full regression passed per user: 1603 tests / 17149 assertions (582.71s) on de1610b. Five endpoints, six tests target 1609; no reservation or meter mutation. See MAINTENANCE_R4_002D_VEHICLE_LOAN_API.md.
+
+## R4-002E — Vehicle loan decisions
+Full regression passed per user: 1609 tests / 17192 assertions (552.02s) on fee282ee. Approval/rejection/cancellation, asset serialized half-open overlap checks, six tests target 1615. See MAINTENANCE_R4_002E_VEHICLE_LOAN_DECISIONS.md.
