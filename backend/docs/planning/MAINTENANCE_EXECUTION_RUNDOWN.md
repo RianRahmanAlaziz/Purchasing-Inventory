@@ -454,3 +454,5 @@ R4-004B1 verified by user: 1629 passed / 17419 assertions / 436.01s. R4-004B2 in
 R4-004B2a: four focused guard tests for legacy/requested, approved, cancelled and inconsistent loan history. No workflow activation. Linked OfficeAsset and WO tests, outer transaction coverage and reciprocal integration still pending. User runtime checkpoint required.
 
 R4-004B2A user verified 4 passed / 13 assertions / 2.98s. Added two focused WO guard tests; synthetic standalone inspection fixture, no standalone creation API. Runtime verification pending. Linked asset tests and reciprocal integration remain pending.
+
+R4-004B2B verified: 6 passed / 19 assertions / 2.27s. B2C adds five linked OfficeAsset guard tests, using existing ledger/registerUnits fixture and synthetic status/location projections for isolation. Runtime pending; no activation. Real transfer and concurrency remain C/D.

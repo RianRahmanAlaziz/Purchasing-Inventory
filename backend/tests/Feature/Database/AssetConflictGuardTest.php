@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature\Database;
 
 use App\Domain\Asset\Services\AssetConflictGuard;
+use App\Domain\Asset\Actions\AssetWorkflow;
+use App\Domain\Asset\Models\OfficeAsset;
+use App\Domain\Category\Models\Category;
+use App\Domain\Company\Models\Company;
+use App\Domain\Item\Models\Item;
+use App\Domain\Inventory\Services\InventoryLedger;
 use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -103,5 +109,72 @@ final class AssetConflictGuardTest extends TestCase
         DB::table('maintenance_work_orders')->where('id', $wo->id)->update(['status' => 'closed']);
         $this->expectException(StockConflictException::class);
         app(AssetConflictGuard::class)->assertNoOpenActivity($f[0]->id);
+    }
+    private function linkedFixture(): array
+    {
+        $f = $this->fixture();
+        $category = Category::query()->create(['code' => 'G-'.Str::random(8), 'name' => 'Guard fixture', 'is_active' => true]);
+        $item = Item::query()->create([
+            'category_id' => $category->id, 'sku' => 'G-'.Str::random(12), 'name' => 'Guard asset',
+            'unit' => 'pcs', 'item_type' => 'office_asset', 'minimum_stock' => '0.000', 'is_active' => true,
+        ]);
+        app(InventoryLedger::class)->change($item, $f[1]->id, 1000, $f[3]->id, 'adjustment',
+            ['operation_key' => 'test:'.Str::uuid()], 'Synthetic balance');
+        app(AssetWorkflow::class)->registerUnits($item, $f[1]->id, 1, $f[3]->id,
+            ['source_type' => 'test_stock', 'source_id' => $item->id]);
+        $unit = OfficeAsset::query()->where('item_id', $item->id)->sole();
+        $f[0]->forceFill(['office_asset_id' => $unit->id, 'item_id' => $item->id, 'asset_code' => $unit->asset_code])->save();
+        return [$f, $unit];
+    }
+
+    public function test_linked_available_asset_allows_loan_and_work_order(): void
+    {
+        [$f, $unit] = $this->linkedFixture();
+        $guard = app(AssetConflictGuard::class);
+        $guard->assertOutboundAllowed($unit->id);
+        $guard->assertLoanInventoryAllowed($f[0]->id);
+        $guard->assertWorkOrderInventoryAllowed($f[0]->id);
+        $this->assertSame('available', $unit->fresh()->status);
+    }
+
+    public function test_linked_asset_with_open_work_order_blocks_outbound(): void
+    {
+        [$f, $unit] = $this->linkedFixture();
+        $this->draftWorkOrder($f);
+        $this->expectException(StockConflictException::class);
+        app(AssetConflictGuard::class)->assertOutboundAllowed($unit->id);
+    }
+
+    public function test_cross_company_location_blocks_loan_without_changing_owner(): void
+    {
+        [$f, $unit] = $this->linkedFixture();
+        $other = Company::query()->create(['name' => 'PT Guard Destination '.Str::random(8)]);
+        // Synthetic projection for guard isolation; not a real transfer.
+        $unit->update(['company_id' => $other->id]);
+        try {
+            app(AssetConflictGuard::class)->assertLoanInventoryAllowed($f[0]->id);
+            $this->fail('Expected location conflict.');
+        } catch (StockConflictException $e) {
+            $this->assertSame((int) $f[1]->id, (int) $f[0]->fresh()->company_id);
+            $this->assertSame((int) $other->id, (int) $unit->fresh()->company_id);
+        }
+    }
+
+    public function test_transit_blocks_work_order(): void
+    {
+        [$f, $unit] = $this->linkedFixture();
+        $unit->update(['status' => 'in_transit']);
+        $this->expectException(StockConflictException::class);
+        app(AssetConflictGuard::class)->assertWorkOrderInventoryAllowed($f[0]->id);
+    }
+
+    public function test_damaged_asset_allows_work_order_but_not_loan(): void
+    {
+        [$f, $unit] = $this->linkedFixture();
+        $unit->update(['status' => 'damaged', 'condition' => 'damaged']);
+        $guard = app(AssetConflictGuard::class);
+        $guard->assertWorkOrderInventoryAllowed($f[0]->id);
+        $this->expectException(StockConflictException::class);
+        $guard->assertLoanInventoryAllowed($f[0]->id);
     }
 }
