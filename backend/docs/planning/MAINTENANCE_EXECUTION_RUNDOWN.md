@@ -420,3 +420,5 @@ Full regression passed per user: 1618 tests / 17280 assertions (464.74s) on 30b1
 Full regression passed per user: 1621 tests / 17331 assertions (374.16s) on fe8378a. Added overdue custody, competing returns and revoked borrower scope regression. Target 1624 pending.
 
 Full regression passed per user: 1624 tests / 17369 assertions (361.51s) on 26ea00f. Added master odometer lower-bound and post-insert rollback tests. Target 1626 pending.
+
+Full regression passed per user: 1626 tests / 17406 assertions (454.34s) on 5242943. Technical Vehicle Loan checkpoint closed; formal GA/PT release gates and scope administration interface remain open.
