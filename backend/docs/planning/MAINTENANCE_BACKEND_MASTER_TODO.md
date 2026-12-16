@@ -121,7 +121,7 @@ Semua `PENDING` sampai ada jawaban dari pemilik proses GA. Kelompok di bawah buk
 
 - [x] **MGA-R4-001** `[P0]` Setujui SOP dan matriks izin peminjaman kendaraan (D-05). **Status:** User approved A–F on 2026-12-15; note: sesuaikan sesuai rekomendasi kamu. Development decision only; formal GA/D-10/D-11 still pending. See `MAINTENANCE_R4_001_VEHICLE_LOAN_DECISION_AGENDA.md`. **DoD:** siapa request/approve/hand-over/return, overlap policy jelas.
 - [x] **MGA-R4-002** `[P2]` ERD/migration & API vehicle loan, tanggal mulai/akhir, penerima, km out/in, audit (FR-08; VEH-11). **Deps:** R4-001. **Status:** R4-002A schema/models passed: Full regression passed per user: 1585 tests / 16682 assertions (349.76s) on 191e19d. R4-002B current-history resolver implemented; Full regression passed per user: 1597 tests / 17099 assertions (687.44s) on e0fb35e. R4-002C scoped entitlement foundation and policy implemented; Full regression passed per user: 1603 tests / 17149 assertions (582.71s) on de1610b. R4-002D request/read API implemented; Full regression passed per user: 1609 tests / 17192 assertions (552.02s) on fee282ee. R4-002E decision API and overlap locking implemented; Full regression passed per user: 1615 tests / 17246 assertions (478.58s) on 7504703. Full regression passed per user: 1618 tests / 17280 assertions (464.74s) on 30b13d7. R4-002G Full regression passed per user: 1621 tests / 17331 assertions (374.16s) on fe8378a. Full regression passed per user: 1624 tests / 17369 assertions (361.51s) on 26ea00f. Full regression passed per user: 1626 tests / 17406 assertions (454.34s) on 5242943. Technical Vehicle Loan checkpoint closed; formal GA/PT release gates and scope administration interface remain open. **DoD:** dua booking bentrok ditolak dengan lock/constraint yang sesuai.
-- [ ] **MGA-R4-003** `[P0]` Setujui SOP mutasi dan disposal/penjualan aset (D-06). **DoD:** approval, catatan PT, kondisi & transaksi ditetapkan.
+- [ ] **MGA-R4-003** `[P0]` Setujui SOP mutasi dan disposal/penjualan aset (D-06). **BLOCKED pending production compatibility audit R4-003A–C; D-06 revised agenda R4-003D.** **DoD:** approval, catatan PT, kondisi & transaksi ditetapkan.
 - [ ] **MGA-R4-004** `[P2]` ERD/migration & API asset movement: dari/ke PT atau lokasi, bukti dan histori (AST-04). **Deps:** D-11, R4-003. **DoD:** audit lengkap; bukan stock movement SKU.
 - [ ] **MGA-R4-005** `[P2]` ERD/migration & API disposal/penjualan aset dengan approval (AST-05). **Deps:** R4-003. **DoD:** tidak menyelundupkan jurnal accounting yang belum disepakati.
 - [ ] **MGA-R4-006** `[P2]` ERD/migration & API inspeksi kebersihan, jadwal mingguan, checklist office boy (FR-10; FAC-01). **DoD:** hasil dan petugas terlacak.
@@ -260,3 +260,17 @@ User explicitly approved D-08/D-09/D-12 without changes. R3-001/R0-007 developme
 
 
 R4-002F checkpoint: Full regression passed per user: 1615 tests / 17246 assertions (478.58s) on 7504703. Full regression passed per user: 1618 tests / 17280 assertions (464.74s) on 30b13d7.
+
+## Production compatibility gate — user approved 2026-12-16
+
+Production is the primary ERP reference. Development must extend existing workflows, not duplicate or replace them without explicit approval. Production HEAD inspected: a0e8a9ea2ba431e4c6682dc5721d44be9e034664; development baseline ab20565a9c87f79e21d637ea70b020491575d038; reported regression 1626 tests / 17406 assertions. No production writes.
+
+R4-003 is paused pending compatibility audit:
+- R4-003A: inspect existing AssetWorkflow, inventory transfer, distribution, reconciliation, schema and UI/API contracts.
+- R4-003B: inspect OfficeAsset/MaintenanceAsset linkage, ownership/location consistency and historical snapshots.
+- R4-003C: inspect cross-workflow guards, transaction/lock ordering, existing permissions and regression coverage.
+- R4-003D: revise D-06 decision agenda based on evidence; obtain business approval before implementation.
+
+Confirmed from source: OfficeAsset is existing individual asset identity; AssetWorkflow transferUnits changes company on receipt and does not synchronize linked MaintenanceAsset; existing AssetWorkflow is identical across branches. InventoryLedger is unchanged and tracks available office asset units. Assign subtracts one, good return adds one, damaged return adds none. Disposal must not leave a linked OfficeAsset available. No duplicate ledger or independent stock transfer. For linked assets, proposed canonical authority is OfficeAsset and existing inventory workflows; exact synchronization, ownership versus custody, disposal lifecycle and cross-PT authorization require design and approval. Existing paths must not bypass agreed guards. Unlinked legacy assets remain a separate case. Do not silently alter production business rules.
+
+Before each implementation checkpoint verify production HEAD and branch divergence; review affected existing source and migrations; add cross-module tests. Do not merge/deploy without user authorization. Formal GA/PT scope and scope administration release gates remain open. Smart Salary deferred. This is an audit gate, not D-06 approval or a completed compatibility audit.
