@@ -33,7 +33,7 @@ final class MaintenanceVehicleLoanDecisionTest extends TestCase
     {
         $f = $this->fixture();
         $user = $f[2];
-        $department = Department::query()->create(['code' => 'VL-'.Str::random(8), 'name' => 'Loan test', 'is_active' => true]);
+        $department = Department::query()->create(['code' => 'VL-'.Str::random(8), 'name' => 'Loan test '.Str::uuid(), 'is_active' => true]);
         Employee::query()->create(['department_id' => $department->id, 'user_id' => $user->id,
             'employee_number' => 'VL-'.Str::random(12), 'name' => $user->name, 'email' => $user->email, 'is_active' => true]);
         $user->givePermissionTo(['maintenance.vehicle-loans.create', 'maintenance.vehicle-loans.view-own', 'maintenance.vehicle-loans.cancel-own']);
