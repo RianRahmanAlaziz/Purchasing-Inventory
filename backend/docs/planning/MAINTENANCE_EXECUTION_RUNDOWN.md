@@ -413,3 +413,6 @@ Full regression passed per user: 1609 tests / 17192 assertions (552.02s) on fee2
 
 ## R4-002F — Physical custody
 Full regression passed per user: 1615 tests / 17246 assertions (478.58s) on 7504703. Handover/return API, immutable KM evidence, three tests target 1618 pending.
+
+## R4-002G — Vehicle loan concurrency regression
+Full regression passed per user: 1618 tests / 17280 assertions (464.74s) on 30b13d7. Three real MySQL worker races, target 1621 pending. Additional meter edge cases and release gates remain open.
