@@ -418,3 +418,5 @@ Full regression passed per user: 1615 tests / 17246 assertions (478.58s) on 7504
 Full regression passed per user: 1618 tests / 17280 assertions (464.74s) on 30b13d7. Three real MySQL worker races, target 1621 pending. Additional meter edge cases and release gates remain open.
 
 Full regression passed per user: 1621 tests / 17331 assertions (374.16s) on fe8378a. Added overdue custody, competing returns and revoked borrower scope regression. Target 1624 pending.
+
+Full regression passed per user: 1624 tests / 17369 assertions (361.51s) on 26ea00f. Added master odometer lower-bound and post-insert rollback tests. Target 1626 pending.

@@ -133,4 +133,61 @@ final class MaintenanceVehicleLoanCustodyTest extends TestCase
         $this->postJson($url.'/return', $this->physical(2, '101'))->assertCreated();
         $this->getJson($url)->assertOk()->assertJsonPath('data.returned_late', true);
     }
+
+    public function test_master_odometer_bounds_and_no_automatic_meter_write(): void
+    {
+        $f = $this->ready();
+        $id = $this->approved($f);
+        $url = self::URL.'/'.$id;
+        $reading = new \App\Domain\Maintenance\Models\MaintenanceMeterReading();
+        $reading->forceFill([
+            'vehicle_profile_id' => $f[4]->id, 'meter_type' => 'odometer_km',
+            'reading_value' => '100.125', 'measured_at' => now('UTC')->subMinute(),
+            'source' => 'manual', 'recorded_by' => $f[3]->id,
+        ])->save();
+        $this->postJson($url.'/handover', $this->physical(1, '100.124'))->assertConflict();
+        $this->assertSame(1, MaintenanceVehicleLoan::query()->findOrFail($id)->events()->count());
+        $this->postJson($url.'/handover', $this->physical(1, '100.125'))->assertCreated();
+        $this->travel(2)->minutes();
+        $later = new \App\Domain\Maintenance\Models\MaintenanceMeterReading();
+        $later->forceFill([
+            'vehicle_profile_id' => $f[4]->id, 'meter_type' => 'odometer_km',
+            'reading_value' => '105.250', 'measured_at' => now('UTC')->subMinute(),
+            'source' => 'manual', 'recorded_by' => $f[3]->id,
+        ])->save();
+        $this->postJson($url.'/return', $this->physical(2, '105.249'))->assertConflict();
+        $this->postJson($url.'/return', $this->physical(2, '105.250'))->assertCreated();
+        $this->assertSame(2, $f[4]->meterReadings()->count());
+        $this->assertSame('100.125', $reading->fresh()->reading_value);
+        $this->assertSame('105.250', $later->fresh()->reading_value);
+    }
+
+    public function test_failure_after_event_insert_rolls_back_and_allows_retry(): void
+    {
+        $f = $this->ready();
+        $id = $this->approved($f);
+        $actor = auth()->user();
+        $payload = $this->physical(1, '100');
+        $action = app(\App\Domain\Maintenance\Actions\ExecuteMaintenanceVehicleLoanCustody::class);
+        $dispatcher = \App\Domain\Maintenance\Models\MaintenanceVehicleLoanEvent::getEventDispatcher();
+        $isolated = clone $dispatcher;
+        $isolated->listen('eloquent.created: '.\App\Domain\Maintenance\Models\MaintenanceVehicleLoanEvent::class,
+            static function (): void { throw new \RuntimeException('Synthetic failure after event insert'); });
+        \App\Domain\Maintenance\Models\MaintenanceVehicleLoanEvent::setEventDispatcher($isolated);
+        try {
+            $action->execute($id, 'handover', 1, $payload['reason'], $payload['idempotency_key'], $actor, '100', $payload['condition_note']);
+            $this->fail('Expected synthetic failure');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Synthetic failure after event insert', $exception->getMessage());
+        } finally {
+            \App\Domain\Maintenance\Models\MaintenanceVehicleLoanEvent::setEventDispatcher($dispatcher);
+        }
+        $loan = MaintenanceVehicleLoan::query()->findOrFail($id);
+        $this->assertSame('approved', $loan->status);
+        $this->assertNull($loan->outstanding_asset_id);
+        $this->assertSame(1, $loan->events()->count());
+        $this->assertDatabaseMissing('maintenance_vehicle_loan_events', ['idempotency_key' => $payload['idempotency_key']]);
+        $this->postJson(self::URL.'/'.$id.'/handover', $payload)->assertCreated();
+        $this->assertSame(2, $loan->events()->count());
+    }
 }
