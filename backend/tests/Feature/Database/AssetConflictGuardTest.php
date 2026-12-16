@@ -9,7 +9,8 @@ use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
-use LogicException;
+use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
+use Illuminate\Support\Str;
 use Tests\Support\MaintenanceVehicleLoanSchemaFixtures;
 use Tests\TestCase;
 
@@ -65,6 +66,41 @@ final class AssetConflictGuardTest extends TestCase
         $f = $this->fixture();
         $loan = $this->loan($f);
         DB::table('maintenance_vehicle_loans')->where('id', $loan->id)->update(['status' => 'cancelled']);
+        $this->expectException(StockConflictException::class);
+        app(AssetConflictGuard::class)->assertNoOpenActivity($f[0]->id);
+    }
+    private function draftWorkOrder(array $f): MaintenanceWorkOrder
+    {
+        $row = new MaintenanceWorkOrder();
+        $row->forceFill([
+            'work_order_no' => 'WO-'.Str::ulid(),
+            'request_id' => null,
+            'asset_id' => $f[0]->id,
+            'company_id' => $f[1]->id,
+            'work_type' => 'inspection',
+            'status' => 'draft',
+            'scope_description' => 'Synthetic inspection',
+            'created_by' => $f[3]->id,
+            'created_at' => now(),
+            'idempotency_key' => (string) Str::uuid(),
+            'fingerprint' => hash('sha256', (string) Str::uuid()),
+        ])->save();
+        return $row;
+    }
+
+    public function test_draft_work_order_blocks_outbound_activity(): void
+    {
+        $f = $this->fixture();
+        $this->draftWorkOrder($f);
+        $this->expectException(StockConflictException::class);
+        app(AssetConflictGuard::class)->assertNoOpenActivity($f[0]->id);
+    }
+
+    public function test_inconsistent_closed_work_order_fails_closed(): void
+    {
+        $f = $this->fixture();
+        $wo = $this->draftWorkOrder($f);
+        DB::table('maintenance_work_orders')->where('id', $wo->id)->update(['status' => 'closed']);
         $this->expectException(StockConflictException::class);
         app(AssetConflictGuard::class)->assertNoOpenActivity($f[0]->id);
     }

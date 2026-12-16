@@ -452,3 +452,5 @@ R4-004B1: coordination row migration and transaction-only coordinator foundation
 R4-004B1 verified by user: 1629 passed / 17419 assertions / 436.01s. R4-004B2 internal guard foundation added; no workflow activation, disposal integration deferred to R4-005. Guard assumes coordinator already held, requires transaction, resolves loan/WO history and linked inventory status. Tests and reciprocal entrypoint coverage pending.
 
 R4-004B2a: four focused guard tests for legacy/requested, approved, cancelled and inconsistent loan history. No workflow activation. Linked OfficeAsset and WO tests, outer transaction coverage and reciprocal integration still pending. User runtime checkpoint required.
+
+R4-004B2A user verified 4 passed / 13 assertions / 2.98s. Added two focused WO guard tests; synthetic standalone inspection fixture, no standalone creation API. Runtime verification pending. Linked asset tests and reciprocal integration remain pending.
