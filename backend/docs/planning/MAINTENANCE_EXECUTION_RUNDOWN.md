@@ -450,3 +450,5 @@ R4-004A design checkpoint recorded: conflict matrix and conservative transaction
 R4-004B1: coordination row migration and transaction-only coordinator foundation plus three MySQL tests committed; not wired into workflows. User migration/test checkpoint pending. B2 guard and C reciprocal activation remain open; no partial activation.
 
 R4-004B1 verified by user: 1629 passed / 17419 assertions / 436.01s. R4-004B2 internal guard foundation added; no workflow activation, disposal integration deferred to R4-005. Guard assumes coordinator already held, requires transaction, resolves loan/WO history and linked inventory status. Tests and reciprocal entrypoint coverage pending.
+
+R4-004B2a: four focused guard tests for legacy/requested, approved, cancelled and inconsistent loan history. No workflow activation. Linked OfficeAsset and WO tests, outer transaction coverage and reciprocal integration still pending. User runtime checkpoint required.
