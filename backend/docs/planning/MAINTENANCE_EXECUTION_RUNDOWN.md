@@ -404,3 +404,6 @@ Checkpoint teknis R1: 650 passed / 6044 assertions, 97.15s, pada f6410d3 (lapora
 
 ## R4-002C — Company scope foundation
 Full regression passed per user: 1597 tests / 17099 assertions (687.44s) on e0fb35e. Append-only grant/revoke history, explicit independent scope administrator, loan policy, six tests target 1603. No API or automatic grants. See MAINTENANCE_R4_002C_COMPANY_SCOPE.md.
+
+## R4-002D — Vehicle loan request/read API
+Full regression passed per user: 1603 tests / 17149 assertions (582.71s) on de1610b. Five endpoints, six tests target 1609; no reservation or meter mutation. See MAINTENANCE_R4_002D_VEHICLE_LOAN_API.md.

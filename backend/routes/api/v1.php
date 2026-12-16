@@ -105,6 +105,11 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::get('/vehicle-loans/vehicles', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'vehicles'])->name('vehicle-loans.vehicles');
+        Route::post('/vehicle-loans', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'store'])->name('vehicle-loans.store');
+        Route::get('/vehicle-loans', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'index'])->name('vehicle-loans.index');
+        Route::get('/my-vehicle-loans', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'mine'])->name('vehicle-loans.mine');
+        Route::get('/vehicle-loans/{loan}', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'show'])->whereNumber('loan')->name('vehicle-loans.show');
         Route::get('/atk/low-stock', [MaintenanceAtkProcurementController::class, 'lowStock'])->name('atk.low-stock');
         Route::post('/atk/procurement-proposals', [MaintenanceAtkProcurementController::class, 'store'])->name('atk.procurement-proposals.store');
         Route::get('/atk/procurement-proposals', [MaintenanceAtkProcurementController::class, 'index'])->name('atk.procurement-proposals.index');
