@@ -254,4 +254,65 @@ final class MaintenanceVehicleLoanFinalRegressionTest extends TestCase
         $this->assertSame($results[0]['status'] === 201 ? 'handed_over' : 'cancelled', $loan->status);
         $this->assertSame(2, $loan->events()->count());
     }
+
+    private function physical(int $seq, string $km): array
+    {
+        return $this->decision($seq) + ['odometer_km' => $km, 'condition_note' => 'Good condition'];
+    }
+
+    public function test_overdue_custody_blocks_next_booking_until_physical_return(): void
+    {
+        $f = $this->ready();
+        $first = $this->requestLoan($f);
+        $next = $this->payload($f);
+        $next['planned_start_at'] = now('UTC')->addHours(3)->format('Y-m-d\TH:i:sP');
+        $next['planned_end_at'] = now('UTC')->addHours(5)->format('Y-m-d\TH:i:sP');
+        $second = $this->requestLoan($f, $next);
+        Sanctum::actingAs($this->officer($f));
+        foreach ([$first, $second] as $id) {
+            $this->postJson(self::URL.'/'.$id.'/approve', $this->decision())->assertCreated();
+        }
+        $this->travel(70)->minutes();
+        $this->postJson(self::URL.'/'.$first.'/handover', $this->physical(1, '100'))->assertCreated();
+        $this->travel(3)->hours();
+        $this->postJson(self::URL.'/'.$second.'/handover', $this->physical(1, '101'))->assertConflict();
+        $this->assertSame(1, MaintenanceVehicleLoan::query()->findOrFail($second)->events()->count());
+        $this->postJson(self::URL.'/'.$first.'/return', $this->physical(2, '105'))->assertCreated();
+        $this->postJson(self::URL.'/'.$second.'/handover', $this->physical(1, '104'))->assertConflict();
+        $this->postJson(self::URL.'/'.$second.'/handover', $this->physical(1, '105'))->assertCreated();
+        $this->assertSame(1, MaintenanceVehicleLoan::query()->where('asset_id', $f[0]->id)->where('status', 'handed_over')->count());
+    }
+
+    public function test_competing_returns_create_only_one_final_event(): void
+    {
+        $f = $this->ready();
+        $id = $this->requestLoan($f);
+        $officer = $this->officer($f);
+        Sanctum::actingAs($officer);
+        $this->postJson(self::URL.'/'.$id.'/approve', $this->decision())->assertCreated();
+        $this->travel(70)->minutes();
+        $this->postJson(self::URL.'/'.$id.'/handover', $this->physical(1, '100'))->assertCreated();
+        $results = $this->race([$this->job('return', $id, $officer, $this->physical(2, '101')),
+            $this->job('return', $id, $officer, $this->physical(2, '102'))]);
+        $this->statuses($results, [201, 409]);
+        $loan = MaintenanceVehicleLoan::query()->findOrFail($id);
+        $this->assertSame('returned', $loan->status);
+        $this->assertNull($loan->outstanding_asset_id);
+        $this->assertSame(3, $loan->events()->count());
+        $this->assertSame($results[0]['status'] === 201 ? '101.000' : '102.000', $loan->events()->where('event_type', 'return')->sole()->odometer_km);
+    }
+
+    public function test_return_remains_possible_after_borrower_scope_revoked(): void
+    {
+        $f = $this->ready();
+        $id = $this->requestLoan($f);
+        $officer = $this->officer($f);
+        Sanctum::actingAs($officer);
+        $this->postJson(self::URL.'/'.$id.'/approve', $this->decision())->assertCreated();
+        $this->travel(70)->minutes();
+        $this->postJson(self::URL.'/'.$id.'/handover', $this->physical(1, '100'))->assertCreated();
+        $this->scope($f[2], $f, false);
+        $this->postJson(self::URL.'/'.$id.'/return', $this->physical(2, '101'))->assertCreated();
+        $this->assertSame('returned', MaintenanceVehicleLoan::query()->findOrFail($id)->status);
+    }
 }

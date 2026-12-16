@@ -416,3 +416,5 @@ Full regression passed per user: 1615 tests / 17246 assertions (478.58s) on 7504
 
 ## R4-002G — Vehicle loan concurrency regression
 Full regression passed per user: 1618 tests / 17280 assertions (464.74s) on 30b13d7. Three real MySQL worker races, target 1621 pending. Additional meter edge cases and release gates remain open.
+
+Full regression passed per user: 1621 tests / 17331 assertions (374.16s) on fe8378a. Added overdue custody, competing returns and revoked borrower scope regression. Target 1624 pending.
