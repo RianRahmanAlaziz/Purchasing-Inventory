@@ -105,6 +105,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::post('/vehicle-loans/{loan}/handover', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanCustodyController::class, 'handover'])->whereNumber('loan')->name('vehicle-loans.handover');
+        Route::post('/vehicle-loans/{loan}/return', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanCustodyController::class, 'receiveReturn'])->whereNumber('loan')->name('vehicle-loans.return');
         Route::post('/vehicle-loans/{loan}/approve', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'approve'])->whereNumber('loan')->name('vehicle-loans.approve');
         Route::post('/vehicle-loans/{loan}/reject', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'reject'])->whereNumber('loan')->name('vehicle-loans.reject');
         Route::post('/vehicle-loans/{loan}/cancel', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'cancel'])->whereNumber('loan')->name('vehicle-loans.cancel');

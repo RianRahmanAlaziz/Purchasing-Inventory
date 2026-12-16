@@ -257,3 +257,6 @@ Full regression passed per user: 1503 tests / 15533 assertions (304.35s) on 8794
 
 ### R3 entry decision and technical increment — 15 December 2026
 User explicitly approved D-08/D-09/D-12 without changes. R3-001/R0-007 development decision recorded; not formal GA sign-off. R3-002 implemented additive spare-part schema; Full regression passed per user: 1510 tests / 15623 assertions (309.99s) on ad107af.. Next R3-003 Inventory StockService only after regression, then authorized APIs. No automatic PO, adjustment, stock reservation, parallel inventory, or Smart Salary.
+
+
+R4-002F checkpoint: Full regression passed per user: 1615 tests / 17246 assertions (478.58s) on 7504703. Custody API implemented, runtime pending (target 1618).

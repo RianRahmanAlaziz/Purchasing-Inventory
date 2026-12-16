@@ -410,3 +410,6 @@ Full regression passed per user: 1603 tests / 17149 assertions (582.71s) on de16
 
 ## R4-002E — Vehicle loan decisions
 Full regression passed per user: 1609 tests / 17192 assertions (552.02s) on fee282ee. Approval/rejection/cancellation, asset serialized half-open overlap checks, six tests target 1615. See MAINTENANCE_R4_002E_VEHICLE_LOAN_DECISIONS.md.
+
+## R4-002F — Physical custody
+Full regression passed per user: 1615 tests / 17246 assertions (478.58s) on 7504703. Handover/return API, immutable KM evidence, three tests target 1618 pending.
