@@ -282,3 +282,5 @@ R4-003B/C focused static audit complete; earlier auto owner synchronization reco
 ## D-06 approval checkpoint — 2026-12-16
 
 User explicitly approved all revised A–H decisions without additional notes. This supersedes the earlier tentative D-06 agenda and automatic owner synchronization proposal. R4-003 decision checkpoint closed; formal GA/PT release gates remain. R4-004A next: cross-module conflict matrix, lock protocol and exact source review before guard implementation. Ordinary transfer remains existing location movement, ownership transfer deferred; room metadata uses existing audited action; disposal integrated in R4-005. No mandatory GA approval on existing transfer/distribution. No production writes. Baseline 1626/17406 unchanged.
+
+R4-004A design checkpoint recorded: conflict matrix and conservative transaction coordination strategy selected; 004B foundation next, activation only after reciprocal coverage in 004C. Runtime validation pending. See MAINTENANCE_R4_004A_INTEGRATION_DESIGN.md.
