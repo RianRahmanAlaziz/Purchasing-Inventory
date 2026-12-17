@@ -47,6 +47,19 @@ final class UpdateMaintenanceAssetMetadata
                 self::EDITABLE
             );
 
+            // Linked serial identity belongs to Inventory. Keep the legacy
+            // metadata contract unchanged until the integration gate is enabled.
+            if (config('asset_integration.conflict_guard_enabled', false)
+                && $asset->office_asset_id !== null
+                && array_key_exists('serial_number', $changes)) {
+                $office = $asset->officeAsset()->lockForUpdate()->first();
+                if ($office === null || $changes['serial_number'] !== $office->serial_number) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'serial_number' => ['Nomor seri aset tertaut harus mengikuti identitas Inventory.'],
+                    ]);
+                }
+            }
+
             $before = [];
             $after = [];
 
