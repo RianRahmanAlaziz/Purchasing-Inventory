@@ -62,16 +62,16 @@ return new class extends Migration
         // Row-local checks only. Cross-row chronology, correct meter/profile/type,
         // independent verification, authorization and actual qualifying service
         // must be enforced by the subsequent dedicated Actions.
-        DB::statement("ALTER TABLE maintenance_service_records ADD CONSTRAINT maint_srv_source_chk CHECK (source IN ('historical_service', 'commissioning', 'verified_service'))");
-        DB::statement('ALTER TABLE maintenance_service_records ADD CONSTRAINT maint_srv_evidence_chk CHECK (LENGTH(TRIM(evidence_reference)) > 0 AND LENGTH(TRIM(notes)) > 0)');
-        DB::statement('ALTER TABLE maintenance_service_records ADD CONSTRAINT maint_srv_meter_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_service_records ADD CONSTRAINT maint_srv_source_chk CHECK (source IN ('historical_service', 'commissioning', 'verified_service'))");
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_service_records ADD CONSTRAINT maint_srv_evidence_chk CHECK (LENGTH(TRIM(evidence_reference)) > 0 AND LENGTH(TRIM(notes)) > 0)');
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_service_records ADD CONSTRAINT maint_srv_meter_chk CHECK (
             (odometer_km IS NULL OR odometer_km >= 0)
             AND (hourmeter_hours IS NULL OR hourmeter_hours >= 0)
             AND (odometer_reading_id IS NULL OR odometer_km IS NOT NULL)
             AND (hourmeter_reading_id IS NULL OR hourmeter_hours IS NOT NULL)
         )');
-        DB::statement('ALTER TABLE maintenance_service_records ADD CONSTRAINT maint_srv_verify_time_chk CHECK (verified_at <= created_at)');
-        DB::statement('ALTER TABLE maintenance_service_cycles ADD CONSTRAINT maint_cycle_state_chk CHECK (
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_service_records ADD CONSTRAINT maint_srv_verify_time_chk CHECK (verified_at <= created_at)');
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_service_cycles ADD CONSTRAINT maint_cycle_state_chk CHECK (
             (open_slot IS NOT NULL AND open_slot = 1 AND closing_service_id IS NULL AND closed_at IS NULL)
             OR (open_slot IS NULL AND closing_service_id IS NOT NULL AND closed_at IS NOT NULL
                 AND closing_service_id <> baseline_service_id AND closed_at >= opened_at)
