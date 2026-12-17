@@ -49,4 +49,27 @@ final class AssetTransactionCoordinatorTest extends TestCase
         }
         $this->assertTrue(DB::table('asset_transaction_coordination')->where('id', 1)->exists());
     }
+
+    public function test_nested_transaction_rollback_preserves_outer_coordination_row(): void
+    {
+        DB::transaction(function (): void {
+            app(AssetTransactionCoordinator::class)->acquire();
+
+            try {
+                DB::transaction(function (): void {
+                    app(AssetTransactionCoordinator::class)->acquire();
+                    DB::table('asset_transaction_coordination')->where('id', 1)->delete();
+                    throw new RuntimeException('Rollback nested transaction.');
+                });
+            } catch (RuntimeException $e) {
+                $this->assertSame('Rollback nested transaction.', $e->getMessage());
+            }
+
+            $this->assertSame(1, DB::transactionLevel());
+            $this->assertTrue(DB::table('asset_transaction_coordination')->where('id', 1)->exists());
+            app(AssetTransactionCoordinator::class)->acquire();
+        });
+
+        $this->assertSame(0, DB::transactionLevel());
+    }
 }
