@@ -72,4 +72,42 @@ final class AssetTransactionCoordinatorTest extends TestCase
 
         $this->assertSame(0, DB::transactionLevel());
     }
+
+    public function test_second_mysql_connection_cannot_enter_until_first_releases_coordination_row(): void
+    {
+        $primary = DB::connection();
+        $name = 'asset_coordination_contender';
+        config(['database.connections.'.$name => config('database.connections.mysql')]);
+        $contender = DB::connection($name);
+
+        try {
+            $contender->statement('SET SESSION innodb_lock_wait_timeout = 1');
+            $primary->beginTransaction();
+            app(AssetTransactionCoordinator::class)->acquire();
+            $contender->beginTransaction();
+
+            try {
+                $contender->table('asset_transaction_coordination')->where('id', 1)->lockForUpdate()->first();
+                $this->fail('Independent transaction acquired a locked coordination row.');
+            } catch (\Illuminate\Database\QueryException $e) {
+                $this->assertSame(1205, (int) ($e->errorInfo[1] ?? 0));
+            } finally {
+                $contender->rollBack();
+            }
+
+            $primary->rollBack();
+            $contender->beginTransaction();
+            $this->assertNotNull($contender->table('asset_transaction_coordination')->where('id', 1)->lockForUpdate()->first());
+            $contender->rollBack();
+        } finally {
+            if ($contender->transactionLevel() > 0) {
+                $contender->rollBack();
+            }
+            if ($primary->transactionLevel() > 0) {
+                $primary->rollBack();
+            }
+            DB::purge($name);
+            config(['database.connections.'.$name => null]);
+        }
+    }
 }
