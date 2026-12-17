@@ -50,12 +50,12 @@ return new class extends Migration
             $table->index(['requirement_id', 'decision', 'id'], 'md_check_dec_history_idx');
         });
 
-        DB::statement("ALTER TABLE maintenance_document_checks ADD CONSTRAINT md_check_result_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_checks ADD CONSTRAINT md_check_result_chk CHECK (
             result IN ('satisfactory', 'issues_found', 'unable_to_verify')
             AND (result <> 'satisfactory' OR document_version_id IS NOT NULL)
             AND LENGTH(TRIM(evidence_reference)) > 0 AND LENGTH(TRIM(notes)) > 0
         )");
-        DB::statement("ALTER TABLE maintenance_document_check_decisions ADD CONSTRAINT md_check_dec_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_check_decisions ADD CONSTRAINT md_check_dec_chk CHECK (
             decision IN ('approved', 'rejected') AND decided_by <> checked_by AND LENGTH(TRIM(reason)) > 0
         )");
     }
