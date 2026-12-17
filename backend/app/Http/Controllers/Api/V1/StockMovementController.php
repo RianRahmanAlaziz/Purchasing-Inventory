@@ -21,7 +21,7 @@ final class StockMovementController extends Controller
             'company_id' => ['sometimes', 'integer', Rule::exists('companies', 'id')],
             'movement_type' => ['sometimes', Rule::in([
                 'adjustment', 'grn_in', 'distribution_out',
-                'transfer_out', 'transfer_in', 'asset_assign', 'asset_return', 'asset_condition',
+                'transfer_out', 'transfer_in', 'asset_assign', 'asset_return', 'asset_condition', 'asset_disposal',
                 'allocation_out', 'allocation_in', 'maintenance_out', 'maintenance_return',
             ])],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],

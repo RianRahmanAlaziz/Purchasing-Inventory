@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
+use App\Domain\Asset\Actions\AssetWorkflow;
+use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Authorization\Services\ModulePermissionRegistrar;
+use App\Domain\Category\Models\Category;
+use App\Domain\Inventory\Services\InventoryLedger;
+use App\Domain\Item\Models\Item;
+use App\Domain\Transfer\Actions\TransferWorkflow;
 use App\Domain\Company\Models\Company;
 use App\Domain\Maintenance\Actions\CreateLocalMaintenanceRequest;
 use App\Domain\Maintenance\Actions\AssignMaintenanceWorkOrder;
@@ -418,5 +424,75 @@ final class MaintenanceWorkOrderExecutionApiTest extends TestCase
         }
         $this->assertSame('completed', $wo->fresh()->status);
         $this->assertSame(3, $wo->events()->count());
+    }
+
+    private function sentLinkedTransfer(MaintenanceAsset $asset, User $actor): array
+    {
+        $actor->givePermissionTo(['inventory.transfer.create', 'inventory.transfer.send', 'inventory.transfer.receive']);
+        $destination = Company::query()->create(['name' => 'PT WO Transfer '.Str::random(12)]);
+        $category = Category::query()->create(['code' => 'WT-'.Str::random(8), 'name' => 'WO transfer', 'is_active' => true]);
+        $item = Item::query()->create([
+            'category_id' => $category->id, 'sku' => 'WT-'.Str::random(12), 'name' => 'WO transfer asset',
+            'unit' => 'pcs', 'item_type' => 'office_asset', 'minimum_stock' => '0.000', 'is_active' => true,
+        ]);
+        app(InventoryLedger::class)->change($item, (int) $asset->company_id, 1000, $actor->id, 'adjustment',
+            ['operation_key' => 'test:'.Str::uuid()], 'WO transfer balance');
+        app(AssetWorkflow::class)->registerUnits($item, (int) $asset->company_id, 1, $actor->id,
+            ['source_type' => 'test_stock', 'source_id' => $item->id]);
+        $unit = OfficeAsset::query()->where('item_id', $item->id)->sole();
+        $asset->forceFill(['office_asset_id' => $unit->id, 'item_id' => $item->id, 'asset_code' => $unit->asset_code])->save();
+        $work = app(TransferWorkflow::class);
+        $transfer = $work->save([
+            'from_company_id' => $asset->company_id, 'to_company_id' => $destination->id,
+            'items' => [['item_id' => $item->id, 'quantity' => '1.000', 'asset_ids' => [$unit->id]]],
+        ], $actor);
+        $work->send($transfer, $actor);
+
+        return [$transfer->refresh(), $unit, $destination];
+    }
+
+    public function test_enabled_guard_blocks_work_order_conversion_until_transfer_received(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        [$row, $asset, , , , $payload] = $this->fixture();
+        $creator = $this->actor(self::CONVERT);
+        [$transfer, $unit, $destination] = $this->sentLinkedTransfer($asset, $creator);
+        $before = $row->transitions()->count();
+        Sanctum::actingAs($creator);
+
+        $this->postJson($this->url($row), $payload)->assertConflict();
+        $this->assertDatabaseMissing('maintenance_work_orders', ['request_id' => $row->id]);
+        $this->assertSame($before, $row->transitions()->count());
+        $this->assertSame('in_transit', $unit->fresh()->status);
+
+        app(TransferWorkflow::class)->receive($transfer, $creator);
+        $this->postJson($this->url($row), $payload)->assertCreated();
+        $this->postJson($this->url($row), $payload)->assertOk()->assertJsonPath('meta.replayed', true);
+        $this->assertSame(1, MaintenanceWorkOrder::query()->where('request_id', $row->id)->count());
+        $this->assertSame((int) $asset->company_id, (int) $asset->fresh()->company_id);
+        $this->assertSame((int) $destination->id, (int) $unit->fresh()->company_id);
+    }
+
+    public function test_enabled_guard_blocks_work_order_start_during_legacy_transfer_but_allows_recovery(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => false]);
+        [$wo, , $asset, $pic, $dispatcher] = $this->assigned();
+        // Simulate an existing transfer created before reciprocal protection is enabled.
+        [$transfer, $unit] = $this->sentLinkedTransfer($asset, $dispatcher);
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        Sanctum::actingAs($pic);
+        $payload = $this->executionPayload();
+
+        $this->postJson($this->endpoint($wo), $payload)->assertConflict();
+        $this->assertSame('assigned', $wo->fresh()->status);
+        $this->assertSame(1, $wo->events()->count());
+        $this->assertSame('in_transit', $unit->fresh()->status);
+
+        app(TransferWorkflow::class)->receive($transfer, $dispatcher);
+        $this->postJson($this->endpoint($wo), $payload)->assertOk()->assertJsonPath('data.to_status', 'in_progress');
+        $this->postJson($this->endpoint($wo), $payload)->assertOk()->assertJsonPath('meta.replayed', true);
+        $this->assertSame('in_progress', $wo->fresh()->status);
+        $this->assertSame(2, $wo->events()->count());
+        $this->assertSame('available', $unit->fresh()->status);
     }
 }

@@ -167,6 +167,12 @@ final class AssetWorkflow
                     $locked->fill(['holder_name' => null, 'condition' => $condition, 'status' => $condition === 'damaged' ? 'damaged' : 'available']);
                     $delta = $condition === 'damaged' ? 0 : 1000;
                 } elseif ($action === 'condition') {
+                    if (config('asset_integration.conflict_guard_enabled', false)) {
+                        $profile = $locked->maintenanceAsset()->lockForUpdate()->first();
+                        if ($profile !== null) {
+                            app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertNoDisposal((int) $profile->id);
+                        }
+                    }
                     if (! in_array($locked->status, ['available', 'damaged'], true) || ! in_array($condition, ['good', 'fair', 'damaged'], true)) {
                         throw new StockConflictException('Periksa kondisi setelah aset dikembalikan atau saat aset tersedia.');
                     }

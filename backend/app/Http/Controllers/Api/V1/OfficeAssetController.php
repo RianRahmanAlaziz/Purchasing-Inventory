@@ -21,7 +21,7 @@ final class OfficeAssetController extends Controller
         $filters = $request->validate([
             'company_id' => ['sometimes', 'integer', Rule::exists('companies', 'id')],
             'item_id' => ['sometimes', 'integer', Rule::exists('items', 'id')],
-            'status' => ['sometimes', Rule::in(['available', 'in_transit', 'in_use', 'damaged'])],
+            'status' => ['sometimes', Rule::in(['available', 'in_transit', 'in_use', 'damaged', 'disposed'])],
             'search' => ['sometimes', 'string', 'max:200'],
             'per_page' => ['sometimes', 'integer', 'between:1,100'], 'page' => ['sometimes', 'integer', 'min:1'],
         ]);

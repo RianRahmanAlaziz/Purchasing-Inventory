@@ -67,12 +67,29 @@ final class AuditInventory extends Command
             FROM office_assets a JOIN items i ON i.id = a.item_id
             JOIN companies c ON c.id = a.company_id
             WHERE i.item_type <> 'office_asset' OR c.deleted_at IS NOT NULL
-                OR a.status NOT IN ('available', 'in_transit', 'in_use', 'damaged')
+                OR a.status NOT IN ('available', 'in_transit', 'in_use', 'damaged', 'disposed')
                 OR a.`condition` NOT IN ('good', 'fair', 'damaged')
                 OR (a.status = 'damaged' AND a.`condition` <> 'damaged')
-                OR (a.status <> 'damaged' AND a.`condition` = 'damaged')
+                OR (a.status NOT IN ('damaged', 'disposed') AND a.`condition` = 'damaged')
                 OR (a.status = 'in_use' AND TRIM(COALESCE(a.holder_name, '')) = '')
                 OR (a.status <> 'in_use' AND a.holder_name IS NOT NULL)
+            UNION ALL
+            SELECT 'asset_disposal_missing_history', a.item_id, a.company_id, a.id, NULL, NULL
+            FROM office_assets a
+            WHERE a.status = 'disposed' AND NOT EXISTS (
+                SELECT 1 FROM maintenance_asset_disposals d
+                JOIN maintenance_assets m ON m.id = d.asset_id
+                JOIN maintenance_asset_disposal_events e ON e.disposal_id = d.id AND e.event_type = 'complete'
+                JOIN asset_events ae ON ae.office_asset_id = a.id AND ae.action = 'disposed'
+                WHERE d.office_asset_id = a.id AND d.status = 'completed' AND m.is_active = 0
+                    AND ((ae.from_status = 'available' AND EXISTS (
+                        SELECT 1 FROM stock_movements sm WHERE sm.asset_id = a.id
+                            AND sm.movement_type = 'asset_disposal' AND sm.quantity_change = -1
+                            AND sm.operation_key = CONCAT('asset-disposal:', d.id)
+                    )) OR (ae.from_status = 'damaged' AND NOT EXISTS (
+                        SELECT 1 FROM stock_movements sm WHERE sm.operation_key = CONCAT('asset-disposal:', d.id)
+                    )))
+            )
             UNION ALL
             SELECT 'asset_missing_history', a.item_id, a.company_id, a.id, NULL, NULL
             FROM office_assets a

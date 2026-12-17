@@ -7,6 +7,8 @@ namespace App\Domain\Asset\Services;
 use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
+use App\Domain\Maintenance\Models\MaintenanceAssetDisposal;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceAssetDisposalState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceVehicleLoanState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
 use Carbon\CarbonImmutable;
@@ -29,6 +31,7 @@ final class AssetConflictGuard
             if ((int) $office->item_id !== (int) $asset->item_id || $office->asset_code !== $asset->asset_code) {
                 throw new StockConflictException('Identitas aset Inventory tidak konsisten.');
             }
+            $this->assertNoDisposal((int) $asset->id);
             $this->assertNoOpenActivity((int) $asset->id);
         }
     }
@@ -54,6 +57,7 @@ final class AssetConflictGuard
 
     public function assertLoanInventoryAllowed(int $assetId): void
     {
+        $this->assertNoDisposal($assetId);
         $office = $this->linkedOffice($assetId);
         if ($office === null) {
             return;
@@ -67,9 +71,21 @@ final class AssetConflictGuard
 
     public function assertWorkOrderInventoryAllowed(int $assetId): void
     {
+        $this->assertNoDisposal($assetId);
         $office = $this->linkedOffice($assetId);
         if ($office !== null && ! in_array($office[1]->status, ['available', 'damaged', 'in_use'], true)) {
             throw new StockConflictException('Status Inventory tidak mendukung Work Order.');
+        }
+    }
+
+    public function assertNoDisposal(int $assetId): void
+    {
+        $this->requireTransaction();
+        foreach (MaintenanceAssetDisposal::query()->where('asset_id', $assetId)->orderBy('id')->lockForUpdate()->get() as $row) {
+            $status = app(ResolveMaintenanceAssetDisposalState::class)->resolve($row, true)['status'];
+            if (! in_array($status, ['requested', 'rejected', 'cancelled'], true)) {
+                throw new StockConflictException('Aset memiliki konflik disposal atau histori disposal tidak valid.');
+            }
         }
     }
 

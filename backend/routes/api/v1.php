@@ -105,6 +105,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
+        Route::get('/asset-disposals', [\App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController::class, 'index'])->middleware('can:maintenance.asset-disposals.view')->name('asset-disposals.index');
+        Route::post('/asset-disposals', [\App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController::class, 'store'])->middleware('can:maintenance.asset-disposals.create')->name('asset-disposals.store');
+        Route::get('/asset-disposals/{disposal}', [\App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController::class, 'show'])->whereNumber('disposal')->middleware('can:maintenance.asset-disposals.view')->name('asset-disposals.show');
+        Route::post('/asset-disposals/{disposal}/{operation}', [\App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController::class, 'transition'])->whereNumber('disposal')->whereIn('operation', ['approve', 'reject', 'cancel', 'complete'])->name('asset-disposals.transition');
         Route::post('/vehicle-loans/{loan}/handover', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanCustodyController::class, 'handover'])->whereNumber('loan')->name('vehicle-loans.handover');
         Route::post('/vehicle-loans/{loan}/return', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanCustodyController::class, 'receiveReturn'])->whereNumber('loan')->name('vehicle-loans.return');
         Route::post('/vehicle-loans/{loan}/approve', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'approve'])->whereNumber('loan')->name('vehicle-loans.approve');
