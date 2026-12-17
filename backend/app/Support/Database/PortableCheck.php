@@ -44,16 +44,21 @@ final class PortableCheck
         }
 
         $columns = array_map(
-            static fn (string $column): string => 'NEW."' . str_replace('"', '""', $column) . '" AS "' . str_replace('"', '""', $column) . '"',
+            static fn(string $column): string => 'NEW."' . str_replace('"', '""', $column) . '" AS "' . str_replace('"', '""', $column) . '"',
             Schema::getColumnListing($table)
         );
         $projection = implode(', ', $columns);
 
         foreach (['INSERT', 'UPDATE'] as $operation) {
             $trigger = $name . '_' . strtolower($operation);
-            DB::unprepared("CREATE TRIGGER {$trigger} BEFORE {$operation} ON {$table}
-                FOR EACH ROW WHEN (SELECT NOT ({$expression}) FROM (SELECT {$projection}))
-                BEGIN SELECT RAISE(ABORT, '{$name}'); END");
+
+            DB::unprepared("CREATE TRIGGER {$trigger}
+        BEFORE {$operation} ON {$table}
+        FOR EACH ROW
+        WHEN (SELECT NOT ({$expression}) FROM (SELECT {$projection}))
+        BEGIN
+            SELECT RAISE(ABORT, 'CHECK constraint failed: {$name}');
+        END");
         }
     }
 }
