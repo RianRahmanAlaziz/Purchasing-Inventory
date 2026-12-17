@@ -38,11 +38,11 @@ return new class extends Migration
             $table->index(['plan_id', 'id'], 'maint_dec_history_idx');
         });
 
-        DB::statement("ALTER TABLE maintenance_service_decisions ADD CONSTRAINT maint_dec_state_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_service_decisions ADD CONSTRAINT maint_dec_state_chk CHECK (
             (decision = 'approved' AND service_record_id IS NOT NULL AND successor_cycle_id IS NOT NULL)
             OR (decision = 'rejected' AND service_record_id IS NULL AND successor_cycle_id IS NULL AND previous_due IS NULL)
         )");
-        DB::statement('ALTER TABLE maintenance_service_decisions ADD CONSTRAINT maint_dec_reason_chk CHECK (LENGTH(TRIM(reason)) > 0)');
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_service_decisions ADD CONSTRAINT maint_dec_reason_chk CHECK (LENGTH(TRIM(reason)) > 0)');
     }
 
     public function down(): void
