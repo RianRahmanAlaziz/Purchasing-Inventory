@@ -181,6 +181,23 @@ final class AssetWorkflow
                         ['asset_id' => $locked->id, 'operation_key' => 'asset:'.$key], 'Perubahan ketersediaan aset '.$locked->asset_code);
                 }
                 $locked->save();
+                if (config('asset_integration.conflict_guard_enabled', false)
+                    && $fromSerial !== $locked->serial_number) {
+                    $profile = $locked->maintenanceAsset()->lockForUpdate()->first();
+                    if ($profile !== null && $profile->serial_number !== $locked->serial_number) {
+                        $previousSerial = $profile->serial_number;
+                        $profile->serial_number = $locked->serial_number;
+                        $profile->save();
+                        DB::table('maintenance_asset_change_events')->insert([
+                            'asset_id' => $profile->id,
+                            'changed_by' => $actor->id,
+                            'before_data' => json_encode(['serial_number' => $previousSerial], JSON_THROW_ON_ERROR),
+                            'after_data' => json_encode(['serial_number' => $locked->serial_number], JSON_THROW_ON_ERROR),
+                            'reason' => 'Sinkronisasi nomor seri dari Inventory: '.$locked->asset_code,
+                            'created_at' => now(),
+                        ]);
+                    }
+                }
                 $this->event($locked, (int) $actor->id, $action, $fromStatus, (int) $locked->company_id, $fromHolder, $key, $fingerprint,
                     ['reason' => $data['reason'] ?? null, 'from_condition' => $fromCondition, 'to_condition' => $locked->condition,
                         'from_serial_number' => $fromSerial, 'to_serial_number' => $locked->serial_number]);
