@@ -47,13 +47,13 @@ return new class extends Migration
             ? "LENGTH(sha256) = 64 AND LENGTH(HEX(sha256)) = 128 AND sha256 NOT GLOB '*[^0-9a-fA-F]*'"
             : 'CHAR_LENGTH(sha256) = 64 AND UNHEX(sha256) IS NOT NULL';
 
-        DB::statement("ALTER TABLE maintenance_document_files ADD CONSTRAINT md_file_meta_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_files ADD CONSTRAINT md_file_meta_chk CHECK (
             mime_type IN ('application/pdf', 'image/jpeg', 'image/png')
             AND size_bytes BETWEEN 1 AND 10485760
             AND LENGTH(TRIM(storage_key)) > 0
             AND ({$checksumCheck})
         )");
-        DB::statement("ALTER TABLE maintenance_document_file_events ADD CONSTRAINT md_file_event_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_file_events ADD CONSTRAINT md_file_event_chk CHECK (
             ((event = 'uploaded' AND upload_slot IS NOT NULL AND upload_slot = 1)
                 OR (event IN ('download_authorized', 'download_failed') AND upload_slot IS NULL))
             AND LENGTH(TRIM(reason_code)) > 0
