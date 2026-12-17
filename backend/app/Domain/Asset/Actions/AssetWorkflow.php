@@ -153,6 +153,9 @@ final class AssetWorkflow
                     $locked->fill(['status' => 'in_use', 'holder_name' => $holder]);
                     $delta = -1000;
                 } elseif ($action === 'reassign') {
+                    if (config('asset_integration.conflict_guard_enabled', false)) {
+                        app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $locked->id);
+                    }
                     if ($locked->status !== 'in_use' || $holder === null || $holder === '' || $holder === $locked->holder_name) {
                         throw new StockConflictException('Pemindahan pemegang memerlukan aset digunakan dan nama pemegang baru.');
                     }
