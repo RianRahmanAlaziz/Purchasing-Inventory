@@ -58,6 +58,9 @@ final class AssignMaintenanceWorkOrder
         $picId = $data['assignee_id'];
 
         $write = function (bool $replayOnly) use ($workOrderId, $operation, $from, $data, $planned, $key, $actorId, $picId): ?array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             // Hint only; the locked rows below are authoritative.
             $hint = MaintenanceWorkOrder::query()->find($workOrderId);
             $asset = $hint === null ? null : MaintenanceAsset::query()->sharedLock()->find($hint->asset_id);
