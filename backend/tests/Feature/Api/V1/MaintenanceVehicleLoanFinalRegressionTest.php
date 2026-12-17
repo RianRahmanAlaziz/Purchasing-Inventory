@@ -3,6 +3,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
+use App\Domain\Asset\Actions\AssetWorkflow;
+use App\Domain\Asset\Models\OfficeAsset;
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
+use App\Domain\Category\Models\Category;
+use App\Domain\Company\Models\Company;
+use App\Domain\Inventory\Services\InventoryLedger;
+use App\Domain\Item\Models\Item;
+use App\Domain\Transfer\Actions\TransferWorkflow;
 use App\Domain\Employee\Models\Department;
 use App\Domain\Employee\Models\Employee;
 use App\Domain\Maintenance\Actions\ChangeMaintenanceCompanyScope;
@@ -24,6 +32,7 @@ final class MaintenanceVehicleLoanFinalRegressionTest extends TestCase
     private array $fixtures = [];
     private array $officers = [];
     private array $departments = [];
+    private array $linkedTransfers = [];
     private ?string $raceRoot = null;
     private const URL = '/api/v1/maintenance/vehicle-loans';
 
@@ -97,6 +106,19 @@ final class MaintenanceVehicleLoanFinalRegressionTest extends TestCase
         try {
             if ($this->raceRoot !== null) {
                 DB::transaction(function (): void {
+                    foreach ($this->linkedTransfers as [$maintenanceId, $unitId, $itemId, $categoryId, $destinationId, $transferId]) {
+                        DB::table('maintenance_assets')->where('id', $maintenanceId)->update(['office_asset_id' => null, 'item_id' => null]);
+                        DB::table('stock_movements')->where('item_id', $itemId)->delete();
+                        DB::table('inventory_transfer_events')->where('inventory_transfer_id', $transferId)->delete();
+                        DB::table('inventory_transfer_items')->where('inventory_transfer_id', $transferId)->delete();
+                        DB::table('inventory_transfers')->where('id', $transferId)->delete();
+                        DB::table('asset_events')->where('office_asset_id', $unitId)->delete();
+                        DB::table('office_assets')->where('id', $unitId)->delete();
+                        DB::table('inventory_balances')->where('item_id', $itemId)->delete();
+                        DB::table('items')->where('id', $itemId)->delete();
+                        DB::table('categories')->where('id', $categoryId)->delete();
+                        DB::table('companies')->where('id', $destinationId)->delete();
+                    }
                     $users = $this->officers;
                     foreach ($this->fixtures as [$asset, $company, $borrower, $admin, $profile]) {
                         $users[] = $borrower->id;
@@ -314,5 +336,54 @@ final class MaintenanceVehicleLoanFinalRegressionTest extends TestCase
         $this->scope($f[2], $f, false);
         $this->postJson(self::URL.'/'.$id.'/return', $this->physical(2, '101'))->assertCreated();
         $this->assertSame('returned', MaintenanceVehicleLoan::query()->findOrFail($id)->status);
+    }
+
+    public function test_parallel_transfer_send_and_loan_approval_allow_only_one_winner(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        $f = $this->ready();
+        $officer = $this->officer($f);
+        $officer->givePermissionTo(['inventory.transfer.create', 'inventory.transfer.send']);
+        [$unit, $item, $category, $destination, $transfer] = DB::transaction(function () use ($f, $officer): array {
+            app(AssetTransactionCoordinator::class)->acquire();
+            $destination = Company::query()->create(['name' => 'PT Guard Race '.Str::random(12)]);
+            $category = Category::query()->create(['code' => 'GR-'.Str::random(8), 'name' => 'Guard race', 'is_active' => true]);
+            $item = Item::query()->create([
+                'category_id' => $category->id, 'sku' => 'GR-'.Str::random(12), 'name' => 'Race vehicle',
+                'unit' => 'pcs', 'item_type' => 'office_asset', 'minimum_stock' => '0.000', 'is_active' => true,
+            ]);
+            app(InventoryLedger::class)->change($item, $f[1]->id, 1000, $officer->id, 'adjustment',
+                ['operation_key' => 'test:'.Str::uuid()], 'Guard race balance');
+            app(AssetWorkflow::class)->registerUnits($item, $f[1]->id, 1, $officer->id,
+                ['source_type' => 'test_stock', 'source_id' => $item->id]);
+            $unit = OfficeAsset::query()->where('item_id', $item->id)->sole();
+            $f[0]->forceFill(['office_asset_id' => $unit->id, 'item_id' => $item->id, 'asset_code' => $unit->asset_code])->save();
+            $transfer = app(TransferWorkflow::class)->save([
+                'from_company_id' => $f[1]->id, 'to_company_id' => $destination->id,
+                'items' => [['item_id' => $item->id, 'quantity' => '1.000', 'asset_ids' => [$unit->id]]],
+            ], $officer);
+
+            return [$unit, $item, $category, $destination, $transfer];
+        });
+        $this->linkedTransfers[] = [$f[0]->id, $unit->id, $item->id, $category->id, $destination->id, $transfer->id];
+        $loanId = $this->requestLoan($f);
+        $results = $this->race([
+            $this->job('transfer_send', $transfer->id, $officer, []) + ['asset_guard_enabled' => true],
+            $this->job('approve', $loanId, $officer, $this->decision()) + ['asset_guard_enabled' => true],
+        ]);
+        $this->statuses($results, [201, 409]);
+        $transferWon = $results[0]['status'] === 201;
+        $loan = MaintenanceVehicleLoan::query()->findOrFail($loanId);
+        $this->assertSame($transferWon ? 'requested' : 'approved', $loan->status);
+        $this->assertSame($transferWon ? 0 : 1, $loan->events()->count());
+        $this->assertSame($transferWon ? 'sent' : 'draft', $transfer->fresh()->status);
+        $this->assertSame($transferWon ? 'in_transit' : 'available', $unit->fresh()->status);
+        DB::transaction(function () use ($transferWon, $item, $f, $destination): void {
+            $this->assertSame($transferWon ? 0 : 1000, app(InventoryLedger::class)->balance($item, $f[1]->id));
+            $this->assertSame(0, app(InventoryLedger::class)->balance($item, $destination->id));
+        });
+        $this->assertSame($transferWon ? 1 : 0, DB::table('stock_movements')
+            ->where('item_id', $item->id)->where('movement_type', 'transfer_out')->count());
+        $this->assertSame((int) $f[1]->id, (int) $f[0]->fresh()->company_id);
     }
 }

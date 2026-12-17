@@ -13,6 +13,8 @@ use App\Domain\Maintenance\Models\MaintenanceDocumentFile;
 use App\Models\User;
 use App\Domain\Inventory\Services\StockService;
 use App\Domain\Inventory\Exceptions\StockConflictException;
+use App\Domain\Transfer\Actions\TransferWorkflow;
+use App\Domain\Transfer\Models\InventoryTransfer;
 use App\Domain\Maintenance\Actions\RecordMaintenanceAtkCount;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
@@ -43,6 +45,9 @@ if (is_link($root) || realpath($root) === false
 config(['filesystems.disks.maintenance_private.root' => $root]);
 Storage::forgetDisk(MaintenanceDocumentFile::DISK);
 $payload = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+if (($payload['asset_guard_enabled'] ?? false) === true) {
+    config(['asset_integration.conflict_guard_enabled' => true]);
+}
 Illuminate\Support\Carbon::setTestNow(CarbonImmutable::parse($clock, 'UTC'));
 CarbonImmutable::setTestNow(CarbonImmutable::parse($clock, 'UTC'));
 $actor = User::query()->findOrFail((int) $actorId);
@@ -71,6 +76,17 @@ try {
     }
     $id = (string) $payload['id'];
     $data = $payload['data'];
+    if ($payload['operation'] === 'transfer_send') {
+        if (! config('asset_integration.conflict_guard_enabled', false)) {
+            throw new RuntimeException('Asset transfer race requires enabled conflict guard.');
+        }
+        $transfer = app(TransferWorkflow::class)->send(
+            InventoryTransfer::query()->findOrFail((int) $id), $actor,
+        );
+        echo json_encode(['status' => 201, 'id' => (int) $transfer->id], JSON_THROW_ON_ERROR);
+
+        return;
+    }
     $result = match ($payload['operation']) {
         'approve', 'reject', 'cancel' => app(\App\Domain\Maintenance\Actions\DecideMaintenanceVehicleLoan::class)->execute((int) $id, $payload['operation'], $data['expected_sequence_no'], $data['reason'], $data['idempotency_key'], $actor),
         'handover', 'return' => app(\App\Domain\Maintenance\Actions\ExecuteMaintenanceVehicleLoanCustody::class)->execute((int) $id, $payload['operation'], $data['expected_sequence_no'], $data['reason'], $data['idempotency_key'], $actor, $data['odometer_km'], $data['condition_note']),
