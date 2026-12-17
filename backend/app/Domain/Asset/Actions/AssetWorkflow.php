@@ -182,7 +182,7 @@ final class AssetWorkflow
                 }
                 $locked->save();
                 if (config('asset_integration.conflict_guard_enabled', false)
-                    && $fromSerial !== $locked->serial_number) {
+                    && $action === 'condition' && array_key_exists('serial_number', $data)) {
                     $profile = $locked->maintenanceAsset()->lockForUpdate()->first();
                     if ($profile !== null && $profile->serial_number !== $locked->serial_number) {
                         $previousSerial = $profile->serial_number;
