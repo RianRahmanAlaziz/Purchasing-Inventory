@@ -40,7 +40,7 @@ return new class extends Migration
 
         // Keep the same checks on SQLite used by the in-memory seeder tests.
         $check = static function (string $sql) use ($sqlite): void {
-            DB::statement($sqlite ? str_replace('CHAR_LENGTH(', 'LENGTH(', $sql) : $sql);
+            \App\Support\Database\PortableCheck::add($sql);
         };
 
         $check("ALTER TABLE maintenance_requests ADD CONSTRAINT maint_req_source_chk CHECK (
