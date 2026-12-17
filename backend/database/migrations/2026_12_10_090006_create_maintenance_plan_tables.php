@@ -41,19 +41,19 @@ return new class extends Migration
 
         // Row-local invariants. Profile/type, date, authorization and publication
         // chronology belong to the future Action. No default creates a live plan.
-        DB::statement('ALTER TABLE maintenance_plans ADD CONSTRAINT maint_plan_code_chk CHECK (LENGTH(TRIM(service_code)) > 0)');
-        DB::statement('ALTER TABLE maintenance_plan_versions ADD CONSTRAINT maint_plan_trigger_chk CHECK (
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_plans ADD CONSTRAINT maint_plan_code_chk CHECK (LENGTH(TRIM(service_code)) > 0)');
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_plan_versions ADD CONSTRAINT maint_plan_trigger_chk CHECK (
             (interval_km IS NOT NULL OR interval_months IS NOT NULL OR interval_hours IS NOT NULL)
             AND (interval_km IS NULL OR (interval_km > 0 AND interval_km <= 10000))
             AND (interval_months IS NULL OR interval_months > 0)
             AND (interval_hours IS NULL OR interval_hours > 0)
         )');
-        DB::statement('ALTER TABLE maintenance_plan_versions ADD CONSTRAINT maint_plan_warning_chk CHECK (
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_plan_versions ADD CONSTRAINT maint_plan_warning_chk CHECK (
             (warning_km IS NULL OR (interval_km IS NOT NULL AND warning_km >= 0 AND warning_km < interval_km))
             AND (warning_days IS NULL OR (interval_months IS NOT NULL AND warning_days >= 0))
             AND (warning_hours IS NULL OR (interval_hours IS NOT NULL AND warning_hours >= 0 AND warning_hours < interval_hours))
         )');
-        DB::statement('ALTER TABLE maintenance_plan_versions ADD CONSTRAINT maint_plan_text_chk CHECK (LENGTH(TRIM(service_name)) > 0 AND LENGTH(TRIM(reason)) > 0)');
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_plan_versions ADD CONSTRAINT maint_plan_text_chk CHECK (LENGTH(TRIM(service_name)) > 0 AND LENGTH(TRIM(reason)) > 0)');
     }
 
     public function down(): void
