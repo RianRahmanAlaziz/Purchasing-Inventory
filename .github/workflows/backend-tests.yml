@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      - feat/maintenance-backend
+      - audit/**
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"
