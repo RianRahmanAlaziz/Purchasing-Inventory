@@ -31,7 +31,7 @@ return new class extends Migration
         });
 
         $check = static function (string $sql) use ($sqlite): void {
-            DB::statement($sqlite ? str_replace('CHAR_LENGTH(', 'LENGTH(', $sql) : $sql);
+            \App\Support\Database\PortableCheck::add($sql);
         };
         $check("ALTER TABLE maintenance_request_transitions ADD CONSTRAINT maint_rt_path_chk CHECK (
             (sequence_no = 1 AND from_status = 'requested' AND to_status = 'reviewed')
