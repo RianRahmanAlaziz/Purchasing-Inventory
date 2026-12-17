@@ -40,15 +40,15 @@ return new class extends Migration
             $table->index(['plan_id', 'id'], 'maint_sub_history_idx');
         });
 
-        DB::statement("ALTER TABLE maintenance_service_submissions ADD CONSTRAINT maint_sub_source_chk CHECK (source IN ('historical_service', 'commissioning', 'verified_service'))");
-        DB::statement('ALTER TABLE maintenance_service_submissions ADD CONSTRAINT maint_sub_evidence_chk CHECK (LENGTH(TRIM(evidence_reference)) > 0 AND LENGTH(TRIM(notes)) > 0)');
-        DB::statement('ALTER TABLE maintenance_service_submissions ADD CONSTRAINT maint_sub_meter_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_service_submissions ADD CONSTRAINT maint_sub_source_chk CHECK (source IN ('historical_service', 'commissioning', 'verified_service'))");
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_service_submissions ADD CONSTRAINT maint_sub_evidence_chk CHECK (LENGTH(TRIM(evidence_reference)) > 0 AND LENGTH(TRIM(notes)) > 0)');
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_service_submissions ADD CONSTRAINT maint_sub_meter_chk CHECK (
             (odometer_km IS NULL OR odometer_km >= 0)
             AND (hourmeter_hours IS NULL OR hourmeter_hours >= 0)
             AND (odometer_reading_id IS NULL OR odometer_km IS NOT NULL)
             AND (hourmeter_reading_id IS NULL OR hourmeter_hours IS NOT NULL)
         )');
-        DB::statement("ALTER TABLE maintenance_service_submissions ADD CONSTRAINT maint_sub_initial_chk CHECK (expected_cycle_id IS NULL OR source = 'verified_service')");
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_service_submissions ADD CONSTRAINT maint_sub_initial_chk CHECK (expected_cycle_id IS NULL OR source = 'verified_service')");
     }
 
     public function down(): void
