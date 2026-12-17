@@ -33,6 +33,9 @@ final class UpdateItemAssetClassification
             $reason,
             $actorId,
         ): Item {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $actor = User::query()->findOrFail($actorId);
 
             $allowedRole = $actor->hasRole('super_admin', 'web')
