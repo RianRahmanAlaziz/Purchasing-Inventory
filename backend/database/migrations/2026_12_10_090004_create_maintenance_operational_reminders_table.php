@@ -31,9 +31,9 @@ return new class extends Migration
 
         // Row-local constraints; actor/recipient, effective assignment/calendar,
         // overdue state, UUID/fingerprint format and server time require E2 Actions.
-        DB::statement('ALTER TABLE maintenance_operational_reminders ADD CONSTRAINT maint_rem_time_chk CHECK (reminded_at <= created_at)');
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_operational_reminders ADD CONSTRAINT maint_rem_time_chk CHECK (reminded_at <= created_at)');
         // LENGTH works on MySQL and SQLite; only non-emptiness is tested.
-        DB::statement('ALTER TABLE maintenance_operational_reminders ADD CONSTRAINT maint_rem_text_chk CHECK (LENGTH(TRIM(channel)) > 0 AND LENGTH(TRIM(note)) > 0)');
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_operational_reminders ADD CONSTRAINT maint_rem_text_chk CHECK (LENGTH(TRIM(channel)) > 0 AND LENGTH(TRIM(note)) > 0)');
     }
 
     public function down(): void
