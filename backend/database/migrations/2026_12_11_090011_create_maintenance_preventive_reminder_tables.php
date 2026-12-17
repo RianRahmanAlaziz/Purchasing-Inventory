@@ -124,11 +124,11 @@ return new class extends Migration
         // Portable row-local CHECKs. Cross-row chronology, authorization,
         // fresh signals, active config, repeat cadence and worker state
         // transitions belong to the Actions/queue stages.
-        DB::statement("ALTER TABLE maintenance_reminder_config_versions ADD CONSTRAINT mpr_cfg_policy_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_reminder_config_versions ADD CONSTRAINT mpr_cfg_policy_chk CHECK (
             enabled IN (0,1) AND channel = 'in_app' AND timezone = 'Asia/Jakarta' AND scan_time = '08:00'
             AND repeat_days = 7 AND max_attempts BETWEEN 1 AND 10 AND LENGTH(TRIM(reason)) > 0
         )");
-        DB::statement("ALTER TABLE maintenance_reminder_signals ADD CONSTRAINT mpr_sig_kind_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_reminder_signals ADD CONSTRAINT mpr_sig_kind_chk CHECK (
             LENGTH(signal_key) = 64 AND (
                 (kind = 'service' AND stage IN ('due_soon','due','overdue')
                     AND plan_id IS NOT NULL AND cycle_id IS NOT NULL AND requirement_id IS NULL AND document_version_id IS NULL AND check_id IS NULL)
@@ -138,12 +138,12 @@ return new class extends Migration
                     AND plan_id IS NULL AND cycle_id IS NULL AND requirement_id IS NOT NULL AND document_version_id IS NULL AND check_id IS NOT NULL)
             )
         )");
-        DB::statement("ALTER TABLE maintenance_reminder_deliveries ADD CONSTRAINT mpr_del_policy_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_reminder_deliveries ADD CONSTRAINT mpr_del_policy_chk CHECK (
             channel = 'in_app' AND (repeat_slot = 0 OR stage IN ('overdue','expired'))
             AND (ga_user_id IS NOT NULL OR pic_assignment_id IS NOT NULL)
             AND (ga_user_id IS NULL OR ga_user_id = recipient_user_id)
         )");
-        DB::statement("ALTER TABLE maintenance_reminder_events ADD CONSTRAINT mpr_evt_shape_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_reminder_events ADD CONSTRAINT mpr_evt_shape_chk CHECK (
             LENGTH(TRIM(reason_code)) > 0 AND (
                 (event = 'blocked_no_recipient' AND delivery_id IS NULL AND blocked_day IS NOT NULL AND attempt_no = 0
                     AND terminal_slot IS NULL AND outcome_slot IS NULL AND notification_id IS NULL)
