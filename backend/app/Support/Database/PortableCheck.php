@@ -23,6 +23,26 @@ final class PortableCheck
 
         [, $table, $name, $expression] = $matches;
         $expression = str_ireplace('CHAR_LENGTH(', 'LENGTH(', $expression);
+        // The transition ledger has later migrations that replace named
+        // native CHECK constraints. Install these on the empty initial table.
+        if ($table === 'maintenance_request_transitions') {
+            DB::transaction(function () use ($table, $name, $expression): void {
+                if (DB::table($table)->exists()) {
+                    throw new InvalidArgumentException('Expected empty transition ledger.');
+                }
+                $definition = DB::selectOne("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [$table])->sql;
+                $indexes = DB::select("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL", [$table]);
+                $end = strrpos($definition, ')');
+                $definition = substr($definition, 0, $end) . ", CONSTRAINT {$name} CHECK ({$expression})" . substr($definition, $end);
+                DB::statement("DROP TABLE {$table}");
+                DB::statement($definition);
+                foreach ($indexes as $index) {
+                    DB::statement($index->sql);
+                }
+            });
+            return;
+        }
+
         $columns = array_map(
             static fn (string $column): string => 'NEW."' . str_replace('"', '""', $column) . '" AS "' . str_replace('"', '""', $column) . '"',
             Schema::getColumnListing($table)
