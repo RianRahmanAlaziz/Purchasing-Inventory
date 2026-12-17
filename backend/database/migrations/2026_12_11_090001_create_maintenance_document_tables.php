@@ -101,26 +101,26 @@ return new class extends Migration
             $table->index(['requirement_id', 'decision', 'id'], 'md_dec_history_idx');
         });
 
-        DB::statement("ALTER TABLE maintenance_document_requirements ADD CONSTRAINT md_req_type_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_requirements ADD CONSTRAINT md_req_type_chk CHECK (
             document_type IN ('kir', 'stnk_registration', 'stnk_annual', 'insurance')
         )");
-        DB::statement("ALTER TABLE maintenance_document_rule_versions ADD CONSTRAINT md_rule_config_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_rule_versions ADD CONSTRAINT md_rule_config_chk CHECK (
             applicability IN ('required', 'not_required', 'unknown')
             AND check_interval_months > 0 AND check_warning_days < check_interval_months * 28
             AND LENGTH(TRIM(reason)) > 0
             AND (evidence_reference IS NULL OR LENGTH(TRIM(evidence_reference)) > 0)
             AND (applicability <> 'not_required' OR evidence_reference IS NOT NULL)
         )");
-        DB::statement("ALTER TABLE maintenance_document_rule_decisions ADD CONSTRAINT md_rule_dec_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_rule_decisions ADD CONSTRAINT md_rule_dec_chk CHECK (
             decided_by <> proposed_by AND LENGTH(TRIM(reason)) > 0
             AND ((decision = 'approved' AND approved_slot IS NOT NULL AND approved_slot = 1)
                 OR (decision = 'rejected' AND approved_slot IS NULL))
         )");
-        DB::statement("ALTER TABLE maintenance_document_versions ADD CONSTRAINT md_ver_kind_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_versions ADD CONSTRAINT md_ver_kind_chk CHECK (
             (change_kind = 'initial' AND previous_version_id IS NULL)
             OR (change_kind IN ('renewal', 'correction') AND previous_version_id IS NOT NULL)
         )");
-        DB::statement('ALTER TABLE maintenance_document_versions ADD CONSTRAINT md_ver_date_chk CHECK (
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_document_versions ADD CONSTRAINT md_ver_date_chk CHECK (
             (valid_from IS NULL OR expires_on IS NULL OR valid_from <= expires_on)
             AND ((valid_from_at_utc IS NULL AND valid_from_timezone IS NULL)
                 OR (valid_from IS NOT NULL AND valid_from_at_utc IS NOT NULL AND valid_from_timezone IS NOT NULL
@@ -130,12 +130,12 @@ return new class extends Migration
                     AND LENGTH(TRIM(expiry_timezone)) > 0))
             AND (valid_from_at_utc IS NULL OR expires_at_utc IS NULL OR valid_from_at_utc < expires_at_utc)
         )');
-        DB::statement('ALTER TABLE maintenance_document_versions ADD CONSTRAINT md_ver_text_chk CHECK (
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_document_versions ADD CONSTRAINT md_ver_text_chk CHECK (
             LENGTH(TRIM(evidence_reference)) > 0 AND LENGTH(TRIM(notes)) > 0
             AND (document_number IS NULL OR LENGTH(TRIM(document_number)) > 0)
             AND (document_holder_name IS NULL OR LENGTH(TRIM(document_holder_name)) > 0)
         )');
-        DB::statement("ALTER TABLE maintenance_document_decisions ADD CONSTRAINT md_dec_chk CHECK (
+        \App\Support\Database\PortableCheck::add("ALTER TABLE maintenance_document_decisions ADD CONSTRAINT md_dec_chk CHECK (
             decision IN ('approved', 'rejected') AND decided_by <> submitted_by AND LENGTH(TRIM(reason)) > 0
         )");
     }
