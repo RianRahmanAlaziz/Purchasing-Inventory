@@ -209,4 +209,39 @@ final class MaintenanceAssetDisposalApiTest extends TestCase
         config(['asset_integration.conflict_guard_enabled' => false]);
         $this->postJson(self::URL, $this->payload($f))->assertConflict();
     }
+
+    public function test_second_approval_conflicts_and_in_use_asset_cannot_be_disposed(): void
+    {
+        [$f, $unit, $staff, $approver] = $this->setupAsset();
+        $first = $this->requested($f, $staff);
+        $second = $this->requested($f, $staff);
+        Sanctum::actingAs($approver);
+        $this->postJson(self::URL.'/'.$first.'/approve', $this->step())->assertCreated();
+        $this->postJson(self::URL.'/'.$second.'/approve', $this->step())->assertConflict();
+        $this->postJson(self::URL.'/'.$first.'/cancel', $this->step(1))->assertCreated();
+        app(AssetWorkflow::class)->transition($unit, $staff, 'assign', [
+            'operation_key' => (string) Str::uuid(), 'holder_name' => 'Disposal race owner',
+        ]);
+        $this->postJson(self::URL.'/'.$second.'/approve', $this->step())->assertConflict();
+        $this->assertDatabaseHas('maintenance_asset_disposals', ['id' => $second, 'status' => 'requested']);
+        $this->assertDatabaseMissing('maintenance_asset_disposal_events', ['disposal_id' => $second]);
+        $this->assertSame('in_use', $unit->fresh()->status);
+    }
+
+    public function test_release_reference_cannot_be_spoofed_or_overwrite_completed_event(): void
+    {
+        [$f, $unit, $staff, $approver] = $this->setupAsset();
+        $id = $this->requested($f, $staff);
+        Sanctum::actingAs($approver);
+        $this->postJson(self::URL.'/'.$id.'/approve', $this->step() + ['actor_id' => $staff->id])->assertUnprocessable();
+        $this->postJson(self::URL.'/'.$id.'/approve', $this->step())->assertCreated();
+        $payload = $this->step(1) + ['release_reference' => 'BAST-VERIFIED-001'];
+        $this->postJson(self::URL.'/'.$id.'/complete', $payload)->assertCreated();
+        $this->postJson(self::URL.'/'.$id.'/complete', array_replace($payload, ['release_reference' => 'OTHER']))->assertConflict();
+        $this->postJson(self::URL.'/'.$id.'/cancel', $this->step(1))->assertConflict();
+        $this->assertDatabaseHas('maintenance_asset_disposal_events', [
+            'disposal_id' => $id, 'event_type' => 'complete', 'release_reference' => 'BAST-VERIFIED-001',
+        ]);
+        $this->assertSame(1, DB::table('stock_movements')->where('asset_id', $unit->id)->where('movement_type', 'asset_disposal')->count());
+    }
 }

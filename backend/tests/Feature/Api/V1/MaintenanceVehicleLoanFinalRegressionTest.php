@@ -14,6 +14,8 @@ use App\Domain\Transfer\Actions\TransferWorkflow;
 use App\Domain\Employee\Models\Department;
 use App\Domain\Employee\Models\Employee;
 use App\Domain\Maintenance\Actions\ChangeMaintenanceCompanyScope;
+use App\Domain\Maintenance\Actions\ManageMaintenanceAssetDisposal;
+use App\Domain\Maintenance\Models\MaintenanceAssetDisposal;
 use App\Domain\Maintenance\Models\MaintenanceVehicleLoan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -33,6 +35,7 @@ final class MaintenanceVehicleLoanFinalRegressionTest extends TestCase
     private array $officers = [];
     private array $departments = [];
     private array $linkedTransfers = [];
+    private array $linkedDisposals = [];
     private ?string $raceRoot = null;
     private const URL = '/api/v1/maintenance/vehicle-loans';
 
@@ -118,6 +121,21 @@ final class MaintenanceVehicleLoanFinalRegressionTest extends TestCase
                         DB::table('items')->where('id', $itemId)->delete();
                         DB::table('categories')->where('id', $categoryId)->delete();
                         DB::table('companies')->where('id', $destinationId)->delete();
+                    }
+                    foreach ($this->linkedDisposals as [$maintenanceId, $unitId, $itemId, $categoryId, $disposalId, $distributionKey]) {
+                        DB::table('maintenance_asset_disposal_events')->where('disposal_id', $disposalId)->delete();
+                        DB::table('maintenance_asset_disposals')->where('id', $disposalId)->delete();
+                        DB::table('maintenance_assets')->where('id', $maintenanceId)->update(['office_asset_id' => null, 'item_id' => null]);
+                        DB::table('stock_movements')->where('item_id', $itemId)->delete();
+                        $distributionIds = DB::table('distributions')->where('creation_key', $distributionKey)->pluck('id');
+                        DB::table('distribution_events')->whereIn('distribution_id', $distributionIds)->delete();
+                        DB::table('distribution_items')->whereIn('distribution_id', $distributionIds)->delete();
+                        DB::table('distributions')->whereIn('id', $distributionIds)->delete();
+                        DB::table('asset_events')->where('office_asset_id', $unitId)->delete();
+                        DB::table('office_assets')->where('id', $unitId)->delete();
+                        DB::table('inventory_balances')->where('item_id', $itemId)->delete();
+                        DB::table('items')->where('id', $itemId)->delete();
+                        DB::table('categories')->where('id', $categoryId)->delete();
                     }
                     $users = $this->officers;
                     foreach ($this->fixtures as [$asset, $company, $borrower, $admin, $profile]) {
@@ -385,5 +403,59 @@ final class MaintenanceVehicleLoanFinalRegressionTest extends TestCase
         $this->assertSame($transferWon ? 1 : 0, DB::table('stock_movements')
             ->where('item_id', $item->id)->where('movement_type', 'transfer_out')->count());
         $this->assertSame((int) $f[1]->id, (int) $f[0]->fresh()->company_id);
+    }
+
+    public function test_parallel_distribution_and_disposal_approval_allow_only_one_winner(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        $f = $this->ready();
+        $requester = $this->officer($f);
+        $requester->givePermissionTo(['maintenance.asset-disposals.view', 'maintenance.asset-disposals.create', 'distribution.create']);
+        $approver = $this->officer($f);
+        $approver->givePermissionTo(['maintenance.asset-disposals.view', 'maintenance.asset-disposals.approve']);
+        $key = (string) Str::uuid();
+        [$unit, $item, $category, $disposal] = DB::transaction(function () use ($f, $requester): array {
+            app(AssetTransactionCoordinator::class)->acquire();
+            $category = Category::query()->create(['code' => 'DR-'.Str::random(8), 'name' => 'Disposal race', 'is_active' => true]);
+            $item = Item::query()->create([
+                'category_id' => $category->id, 'sku' => 'DR-'.Str::random(12), 'name' => 'Disposal race vehicle',
+                'unit' => 'pcs', 'item_type' => 'office_asset', 'minimum_stock' => '0.000', 'is_active' => true,
+            ]);
+            app(InventoryLedger::class)->change($item, $f[1]->id, 1000, $requester->id, 'adjustment',
+                ['operation_key' => 'test:'.Str::uuid()], 'Disposal race balance');
+            app(AssetWorkflow::class)->registerUnits($item, $f[1]->id, 1, $requester->id,
+                ['source_type' => 'test_stock', 'source_id' => $item->id]);
+            $unit = OfficeAsset::query()->where('item_id', $item->id)->sole();
+            $f[0]->forceFill(['office_asset_id' => $unit->id, 'item_id' => $item->id, 'asset_code' => $unit->asset_code])->save();
+            $disposal = app(ManageMaintenanceAssetDisposal::class)->create([
+                'asset_id' => (int) $f[0]->id, 'disposal_type' => 'sale',
+                'reason' => 'Disposal race fixture', 'idempotency_key' => (string) Str::uuid(),
+            ], $requester)['row'];
+
+            return [$unit, $item, $category, $disposal];
+        });
+        $this->linkedDisposals[] = [$f[0]->id, $unit->id, $item->id, $category->id, $disposal->id, $key];
+        $payload = [
+            'company_id' => $f[1]->id, 'recipient_name' => 'Race recipient', 'purpose' => 'Disposal race',
+            'items' => [['item_id' => $item->id, 'quantity' => '1.000', 'asset_ids' => [$unit->id]]],
+            'idempotency_key' => $key,
+        ];
+        $results = $this->race([
+            $this->job('distribution_create', $unit->id, $requester, $payload) + ['asset_guard_enabled' => true],
+            $this->job('disposal_approve', $disposal->id, $approver, $this->decision()) + ['asset_guard_enabled' => true],
+        ]);
+        $this->statuses($results, [201, 409]);
+        $distributionWon = $results[0]['status'] === 201;
+        $row = MaintenanceAssetDisposal::query()->findOrFail($disposal->id);
+        $this->assertSame($distributionWon ? 'requested' : 'approved', $row->status);
+        $this->assertSame($distributionWon ? 0 : 1, $row->events()->count());
+        $this->assertSame($distributionWon ? 1 : 0, DB::table('distributions')->where('creation_key', $key)->count());
+        $this->assertSame($distributionWon ? 'in_use' : 'available', $unit->fresh()->status);
+        DB::transaction(function () use ($distributionWon, $item, $f): void {
+            $this->assertSame($distributionWon ? 0 : 1000, app(InventoryLedger::class)->balance($item, $f[1]->id));
+        });
+        $this->assertSame($distributionWon ? 1 : 0, DB::table('stock_movements')->where('item_id', $item->id)
+            ->where('movement_type', 'distribution_out')->count());
+        $this->assertDatabaseMissing('stock_movements', ['item_id' => $item->id, 'movement_type' => 'asset_disposal']);
     }
 }

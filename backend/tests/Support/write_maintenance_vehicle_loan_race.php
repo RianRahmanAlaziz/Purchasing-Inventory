@@ -13,6 +13,9 @@ use App\Domain\Maintenance\Models\MaintenanceDocumentFile;
 use App\Models\User;
 use App\Domain\Inventory\Services\StockService;
 use App\Domain\Inventory\Exceptions\StockConflictException;
+use App\Domain\Distribution\Actions\RecordDistribution;
+use App\Domain\Distribution\Exceptions\DistributionConflict;
+use App\Domain\Maintenance\Actions\ManageMaintenanceAssetDisposal;
 use App\Domain\Transfer\Actions\TransferWorkflow;
 use App\Domain\Transfer\Models\InventoryTransfer;
 use App\Domain\Maintenance\Actions\RecordMaintenanceAtkCount;
@@ -87,6 +90,19 @@ try {
 
         return;
     }
+    if (in_array($payload['operation'], ['distribution_create', 'disposal_approve'], true)) {
+        if (! config('asset_integration.conflict_guard_enabled', false)) {
+            throw new RuntimeException('Disposal race requires enabled conflict guard.');
+        }
+        if ($payload['operation'] === 'distribution_create') {
+            $row = app(RecordDistribution::class)->execute($data, $actor);
+        } else {
+            $row = app(ManageMaintenanceAssetDisposal::class)->transition((int) $id, 'approve', $data, $actor)['event'];
+        }
+        echo json_encode(['status' => 201, 'id' => (int) $row->id], JSON_THROW_ON_ERROR);
+
+        return;
+    }
     $result = match ($payload['operation']) {
         'approve', 'reject', 'cancel' => app(\App\Domain\Maintenance\Actions\DecideMaintenanceVehicleLoan::class)->execute((int) $id, $payload['operation'], $data['expected_sequence_no'], $data['reason'], $data['idempotency_key'], $actor),
         'handover', 'return' => app(\App\Domain\Maintenance\Actions\ExecuteMaintenanceVehicleLoanCustody::class)->execute((int) $id, $payload['operation'], $data['expected_sequence_no'], $data['reason'], $data['idempotency_key'], $actor, $data['odometer_km'], $data['condition_note']),
@@ -96,7 +112,7 @@ try {
     // Internal worker convention: 201 means newly recorded, 200 replay.
     // This is not an HTTP endpoint contract.
     echo json_encode(['status' => $result['replayed'] ? 200 : 201, 'id' => (int) $row->id], JSON_THROW_ON_ERROR);
-} catch (MaintenanceRequestConflict|StockConflictException $exception) {
+} catch (MaintenanceRequestConflict|StockConflictException|DistributionConflict $exception) {
     echo json_encode(['status' => 409, 'conflict' => $exception->getMessage()], JSON_THROW_ON_ERROR);
 } catch (MaintenanceDocumentFileException $exception) {
     echo json_encode(['status' => $exception->httpStatus, 'reason_code' => $exception->reasonCode], JSON_THROW_ON_ERROR);
