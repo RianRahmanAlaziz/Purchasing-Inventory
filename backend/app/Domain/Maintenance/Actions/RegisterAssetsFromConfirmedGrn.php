@@ -280,6 +280,11 @@ final class RegisterAssetsFromConfirmedGrn
                         || (int) $office->source_unit > $usableUnits) {
                         throw new AssetRegistrationConflict('Unit Inventory bukan berasal dari baris GRN yang dipilih.');
                     }
+                    if (config('asset_integration.conflict_guard_enabled', false)
+                        && $unit['serial_number'] !== null
+                        && $office->serial_number !== $unit['serial_number']) {
+                        throw new AssetRegistrationConflict('Nomor seri harus ditetapkan pada identitas Inventory terlebih dahulu.');
+                    }
                     if ($office->serial_number !== null && $unit['serial_number'] !== null
                         && $office->serial_number !== $unit['serial_number']) {
                         throw new AssetRegistrationConflict('Nomor seri berbeda dari identitas aset Inventory.');
