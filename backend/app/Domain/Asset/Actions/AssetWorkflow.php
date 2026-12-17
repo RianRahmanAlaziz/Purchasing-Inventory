@@ -156,6 +156,9 @@ final class AssetWorkflow
                     if (config('asset_integration.conflict_guard_enabled', false)) {
                         app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $locked->id);
                     }
+                    if (config('asset_integration.conflict_guard_enabled', false)) {
+                        app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $locked->id);
+                    }
                     if ($locked->status !== 'in_use' || $holder === null || $holder === '' || $holder === $locked->holder_name) {
                         throw new StockConflictException('Pemindahan pemegang memerlukan aset digunakan dan nama pemegang baru.');
                     }
