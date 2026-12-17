@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
+use App\Domain\Asset\Actions\AssetWorkflow;
+use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
@@ -43,6 +45,7 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         );
 
         app(ModulePermissionRegistrar::class)->register([
+            'assets.manage',
             'maintenance.assets.register-from-receipt',
             'maintenance.assets.manage-all-companies',
             'maintenance.assets.candidates.view',
@@ -254,9 +257,7 @@ final class MaintenanceAssetRegistrationTest extends TestCase
                     'office_asset_id' => (int) ($ids[$index] ?? (PHP_INT_MAX - $index)),
                     'asset_name' => 'Laptop ' . ($index + 1),
                     'asset_type' => 'office_equipment',
-                    'serial_number' => 'SN-MGA-' . Str::upper(
-                        Str::random(12)
-                    ),
+                    'serial_number' => null,
                 ],
                 range(0, $count - 1)
             ),
@@ -923,6 +924,75 @@ final class MaintenanceAssetRegistrationTest extends TestCase
         $this->assertDatabaseHas('maintenance_asset_sequences', [
             'company_id' => $r['company_id'], 'last_sequence' => 2,
         ]);
+    }
+
+
+    public function test_guard_requires_inventory_authoritative_serial_and_rejects_mismatch(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        $actor = $this->signIn('hr', [
+            'maintenance.assets.register-from-receipt', 'maintenance.assets.manage-all-companies', 'assets.manage',
+        ]);
+        $receipt = $this->receipt();
+        $payload = $this->payload($receipt['grn_item_id'], 1);
+        $officeId = $payload['units'][0]['office_asset_id'];
+        $serial = 'SN-MGA-'.Str::upper(Str::random(12));
+
+        $payload['units'][0]['serial_number'] = $serial;
+        $this->postJson(self::REGISTER, $payload)->assertStatus(409);
+        $this->assertDatabaseCount('maintenance_assets', 0);
+        $this->assertDatabaseCount('maintenance_asset_registrations', 0);
+
+        app(AssetWorkflow::class)->transition(
+            OfficeAsset::query()->findOrFail($officeId),
+            $actor,
+            'condition',
+            [
+                'operation_key' => (string) Str::uuid(),
+                'condition' => 'good',
+                'serial_number' => $serial,
+                'reason' => 'Verified serial on physical inventory unit',
+            ],
+        );
+        $this->assertDatabaseHas('office_assets', ['id' => $officeId, 'serial_number' => $serial]);
+
+        $different = $payload;
+        $different['units'][0]['serial_number'] = 'WRONG-'.$serial;
+        $this->postJson(self::REGISTER, $different)->assertStatus(409);
+        $this->assertDatabaseCount('maintenance_assets', 0);
+
+        $this->postJson(self::REGISTER, $payload)->assertCreated();
+        $this->postJson(self::REGISTER, $payload)->assertOk();
+        $this->assertDatabaseHas('maintenance_assets', ['office_asset_id' => $officeId, 'serial_number' => $serial]);
+        $this->assertDatabaseCount('maintenance_assets', 1);
+        $this->assertDatabaseCount('maintenance_asset_registrations', 1);
+    }
+
+    public function test_registration_copies_inventory_serial_even_when_omitted(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        $actor = $this->signIn('hr', [
+            'maintenance.assets.register-from-receipt', 'maintenance.assets.manage-all-companies', 'assets.manage',
+        ]);
+        $receipt = $this->receipt();
+        $payload = $this->payload($receipt['grn_item_id'], 1);
+        $officeId = $payload['units'][0]['office_asset_id'];
+        $serial = 'SN-MGA-'.Str::upper(Str::random(12));
+
+        app(AssetWorkflow::class)->transition(
+            OfficeAsset::query()->findOrFail($officeId),
+            $actor,
+            'condition',
+            [
+                'operation_key' => (string) Str::uuid(),
+                'condition' => 'good',
+                'serial_number' => $serial,
+                'reason' => 'Verified serial on physical inventory unit',
+            ],
+        );
+        unset($payload['units'][0]['serial_number']);
+        $this->postJson(self::REGISTER, $payload)->assertCreated();
+        $this->assertDatabaseHas('maintenance_assets', ['office_asset_id' => $officeId, 'serial_number' => $serial]);
     }
 
     public function test_cannot_set_company_or_asset_code_from_request(): void

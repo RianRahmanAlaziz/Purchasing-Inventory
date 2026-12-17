@@ -7,6 +7,7 @@ namespace Tests\Feature\Api\V1;
 use App\Domain\Asset\Actions\AssetWorkflow;
 use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Asset\Services\AssetTransactionCoordinator;
+use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Services\InventoryLedger;
@@ -35,6 +36,7 @@ final class MaintenanceAssetDisposalApiTest extends TestCase
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
         config(['asset_integration.conflict_guard_enabled' => true]);
         app(AssetTransactionCoordinator::class)->acquire();
+        app(ModulePermissionRegistrar::class)->register(['inventory.view']);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
