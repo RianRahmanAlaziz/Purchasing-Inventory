@@ -177,4 +177,68 @@ final class AssetConflictGuardTest extends TestCase
         $this->expectException(StockConflictException::class);
         $guard->assertLoanInventoryAllowed($f[0]->id);
     }
+
+    public function test_outbound_rejects_inconsistent_linked_identity(): void
+    {
+        [$f, $unit] = $this->linkedFixture();
+        $f[0]->forceFill(['asset_code' => 'MISMATCH-'.Str::random(12)])->save();
+        $this->expectException(StockConflictException::class);
+        app(AssetConflictGuard::class)->assertOutboundAllowed($unit->id);
+    }
+
+    public function test_enabled_assignment_rejects_approved_loan_without_mutation(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        [$f, $unit] = $this->linkedFixture();
+        $actor = $f[3];
+        $actor->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('assets.manage', 'web'));
+        $loan = $this->loan($f);
+        $this->event($loan, $actor);
+        DB::table('maintenance_vehicle_loans')->where('id', $loan->id)->update(['status' => 'approved']);
+        $key = (string) Str::uuid();
+        $before = $unit->events()->count();
+
+        try {
+            app(AssetWorkflow::class)->transition($unit, $actor, 'assign', [
+                'operation_key' => $key, 'holder_name' => 'Test holder',
+            ]);
+            $this->fail('Expected approved loan conflict.');
+        } catch (StockConflictException $e) {
+            $this->assertStringContainsString('peminjaman', $e->getMessage());
+        }
+
+        $this->assertSame('available', $unit->fresh()->status);
+        $this->assertNull($unit->fresh()->holder_name);
+        $this->assertSame($before, $unit->events()->count());
+        $this->assertSame(1000, app(InventoryLedger::class)->balance($unit->item, $f[1]->id));
+        $this->assertDatabaseMissing('stock_movements', ['operation_key' => 'asset:'.$key]);
+    }
+
+    public function test_enabled_reassignment_blocks_open_work_order_but_original_assignment_replays(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        [$f, $unit] = $this->linkedFixture();
+        $actor = $f[3];
+        $actor->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('assets.manage', 'web'));
+        $workflow = app(AssetWorkflow::class);
+        $assignment = ['operation_key' => (string) Str::uuid(), 'holder_name' => 'Original holder'];
+        $workflow->transition($unit, $actor, 'assign', $assignment);
+        $this->draftWorkOrder($f);
+        $before = $unit->events()->count();
+        $workflow->transition($unit->fresh(), $actor, 'assign', $assignment);
+
+        try {
+            $workflow->transition($unit->fresh(), $actor, 'reassign', [
+                'operation_key' => (string) Str::uuid(), 'holder_name' => 'New holder',
+            ]);
+            $this->fail('Expected open work order conflict.');
+        } catch (StockConflictException $e) {
+            $this->assertStringContainsString('Work Order', $e->getMessage());
+        }
+
+        $this->assertSame('in_use', $unit->fresh()->status);
+        $this->assertSame('Original holder', $unit->fresh()->holder_name);
+        $this->assertSame($before, $unit->events()->count());
+        $this->assertSame(0, app(InventoryLedger::class)->balance($unit->item, $f[1]->id));
+    }
 }
