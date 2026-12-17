@@ -49,6 +49,9 @@ final class VerifyMaintenanceWorkOrder
         $actorId = (int) $fresh->id;
 
         $write = function (bool $replayOnly) use ($workOrderId, $operation, $ability, $to, $data, $key, $actorId): ?array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $hint = MaintenanceWorkOrder::query()->find($workOrderId);
             $asset = $hint === null ? null : MaintenanceAsset::query()->sharedLock()->find($hint->asset_id);
             if ($asset !== null) {
