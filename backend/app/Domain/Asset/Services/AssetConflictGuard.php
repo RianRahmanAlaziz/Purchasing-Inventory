@@ -26,6 +26,9 @@ final class AssetConflictGuard
         $office = OfficeAsset::query()->lockForUpdate()->findOrFail($officeAssetId);
         $asset = MaintenanceAsset::query()->where('office_asset_id', $office->id)->lockForUpdate()->first();
         if ($asset !== null) {
+            if ((int) $office->item_id !== (int) $asset->item_id || $office->asset_code !== $asset->asset_code) {
+                throw new StockConflictException('Identitas aset Inventory tidak konsisten.');
+            }
             $this->assertNoOpenActivity((int) $asset->id);
         }
     }
