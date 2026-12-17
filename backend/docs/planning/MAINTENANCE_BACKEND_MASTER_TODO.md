@@ -298,3 +298,16 @@ R4-004B2B verified: 6 passed / 19 assertions / 2.27s. B2C adds five linked Offic
 R4-004B2C verified 11 passed / 35 assertions / 3.19s. R4-004C staged reciprocal hooks in transfer/distribution/asset assignment/loan approval-handover/WO conversion-start and company/item deletion. Config hardcoded false; do not enable yet. Outer caller coverage (registration, stock, nested calls, metadata), API and real MySQL races pending. Batch testing requested by user; no intermediate test request.
 
 R4-004C additional staged coordination: GRN confirmation outer transaction, StockService adjustment/receipt/distribution/parts, ATK count outer transaction, linked registration, metadata and loan creation. Gate remains false. Production head unchanged a0e8a9e. Remaining: verify all callers including classification and other nested actions, linked serial authority, enabled API tests and MySQL races. No runtime validation claimed.
+
+
+## Business Feature Completion — arahan pengguna 17 Desember 2026
+
+Pengguna menyetujui prioritas penyelesaian fitur bisnis sebelum final stabilization/freeze. Baseline laporan pengguna: 1641 tests / 17455 assertions. Tidak mengubah keputusan bisnis existing atau menganggap formal GA sign-off selesai.
+
+- Paket 1: R4-004C/D reciprocal conflict guard, enabled API dan MySQL race tests; R4-005 disposal/penjualan sesuai D-06 yang disetujui.
+- Paket 2: R4-006/R4-007 kebersihan, checklist, inspeksi gedung dan tindak lanjut WO; kumpulkan keputusan SOP yang belum disetujui.
+- Paket 3: R4-008 sewa gedung, kontrak private dan monitoring due; tanpa integrasi pembayaran otomatis yang belum disetujui.
+- Paket 4: R4-009/R5-006 dashboard GA, laporan dan scope PT.
+- Paket 5: tutup keputusan dan acceptance yang tersisa, migrasi data, UAT, security/integrity/integration audit, production readiness, regression, API docs, freeze.
+
+Kerjakan dalam paket dependensi, bukan meminta pengujian setiap perubahan kecil. Pertahankan task ID existing; Smart Salary tetap deferred. Jangan aktifkan guard sebelum coverage reciprocal dan race tervalidasi; jangan merge/deploy production tanpa izin. Draft PR #2 adalah audit release, bukan bukti kelengkapan fitur. Catatan ini bukan implementasi fitur.
