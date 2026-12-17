@@ -23,6 +23,9 @@ final class ChangeMaintenanceCompanyScope
         }
         $hash = hash('sha256', json_encode(['maintenance-scope:v1', $userId, $companyId, $grant, $reason, (int) $actor->id], JSON_THROW_ON_ERROR));
         $write = function (bool $replayOnly = false) use ($userId, $companyId, $grant, $reason, $key, $actor, $hash): array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $company = Company::withTrashed()->whereKey($companyId)->lockForUpdate()->firstOrFail();
             $users = User::query()->whereIn('id', [$userId, $actor->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $admin = $users->get($actor->id);

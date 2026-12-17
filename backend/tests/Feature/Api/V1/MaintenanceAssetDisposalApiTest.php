@@ -61,7 +61,7 @@ final class MaintenanceAssetDisposalApiTest extends TestCase
             'maintenance.asset-disposals.approve', 'maintenance.asset-disposals.cancel',
             'inventory.transfer.create', 'inventory.transfer.send', 'assets.manage']);
         $approver = $this->actor(['maintenance.asset-disposals.view', 'maintenance.asset-disposals.approve',
-            'maintenance.asset-disposals.reject', 'maintenance.asset-disposals.complete', 'maintenance.asset-disposals.cancel']);
+            'maintenance.asset-disposals.reject', 'maintenance.asset-disposals.complete', 'maintenance.asset-disposals.cancel', 'inventory.view']);
         foreach ([$staff, $approver] as $actor) {
             app(ChangeMaintenanceCompanyScope::class)->execute($actor->id, $f[1]->id, true,
                 'Verified fixture scope', (string) Str::uuid(), $admin);
@@ -131,6 +131,9 @@ final class MaintenanceAssetDisposalApiTest extends TestCase
         $this->assertDatabaseHas('asset_events', ['office_asset_id' => $unit->id, 'action' => 'disposed', 'to_status' => 'disposed']);
         $this->getJson(self::URL.'/'.$id)->assertOk()->assertJsonPath('data.sequence_no', 2)->assertJsonPath('data.events.1.release_reference', 'BAST-DSP-001');
         $this->getJson(self::URL.'?company_id='.$f[1]->id.'&status=completed')->assertOk()->assertJsonPath('data.0.id', $id);
+        $this->getJson('/api/v1/inventory/overview?company_id='.$f[1]->id.'&item_type=office_asset&summary_only=1')
+            ->assertOk()->assertJsonPath('data.totals.assets_disposed', 1)
+            ->assertJsonPath('data.totals.controlled_quantity', '0.000');
     }
 
     public function test_damaged_asset_releases_without_another_stock_decrement(): void

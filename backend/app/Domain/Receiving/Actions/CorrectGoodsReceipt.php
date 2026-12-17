@@ -46,6 +46,9 @@ final class CorrectGoodsReceipt
 
         try {
             return DB::transaction(function () use ($receipt, $rows, $actor, $reason, $key, $fingerprint): GoodsReceipt {
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                    app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                }
                 $po = PurchaseOrder::query()->whereKey($receipt->purchase_order_id)->lockForUpdate()->firstOrFail();
                 $order = Order::query()->where('purchase_order_id', $po->id)->lockForUpdate()->first();
                 $grn = GoodsReceipt::query()->whereKey($receipt->id)->lockForUpdate()->firstOrFail();

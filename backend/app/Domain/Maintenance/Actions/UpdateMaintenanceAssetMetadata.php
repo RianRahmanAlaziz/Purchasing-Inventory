@@ -47,6 +47,15 @@ final class UpdateMaintenanceAssetMetadata
                 self::EDITABLE
             );
 
+            if (config('asset_integration.conflict_guard_enabled', false)
+                && (array_key_exists('location', $changes) || array_key_exists('serial_number', $changes))) {
+                try {
+                    app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertNoDisposal($assetId);
+                } catch (\App\Domain\Inventory\Exceptions\StockConflictException $e) {
+                    abort(409, $e->getMessage());
+                }
+            }
+
             // Linked serial identity belongs to Inventory. Keep the legacy
             // metadata contract unchanged until the integration gate is enabled.
             if (config('asset_integration.conflict_guard_enabled', false)

@@ -57,6 +57,9 @@ final class SaveItem
 
         try {
             return DB::transaction(function () use ($item, $data): Item {
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                    app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                }
                 $locked = Item::query()->lockForUpdate()
                     ->findOrFail($item->getKey());
                 if (isset($data['unit']) && $data['unit'] !== $locked->unit) {

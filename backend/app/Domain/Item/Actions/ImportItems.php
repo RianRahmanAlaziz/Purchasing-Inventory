@@ -42,6 +42,9 @@ final class ImportItems
 
         try {
             return DB::transaction(function () use ($workbook, $actor, $companyId, $key, $fingerprint, $sourceFingerprint): array {
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                    app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                }
                 $prior = ItemImport::query()->where('idempotency_key', $key)->lockForUpdate()->first();
                 if ($prior !== null) {
                     return $this->replay($prior, $fingerprint);

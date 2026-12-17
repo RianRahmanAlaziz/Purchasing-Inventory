@@ -37,6 +37,9 @@ final class AuthorizeMaintenanceWorkOrderPart
         $actorId = (int) $actor->id;
         $hash = hash('sha256', json_encode(['maintenance-part:plan:v1', $woId, $itemId, $qty, $expectedSequence, $reason, $actorId], JSON_THROW_ON_ERROR));
         $write = function (bool $replayOnly) use ($woId, $itemId, $qty, $expectedSequence, $reason, $key, $actorId, $hash): ?array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $hint = MaintenanceWorkOrder::query()->find($woId);
             $asset = $hint === null ? null : MaintenanceAsset::query()->sharedLock()->find($hint->asset_id);
             $company = $asset === null ? null : Company::query()->sharedLock()->find($asset->company_id);

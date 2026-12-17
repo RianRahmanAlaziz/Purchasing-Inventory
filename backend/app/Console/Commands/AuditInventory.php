@@ -82,6 +82,8 @@ final class AuditInventory extends Command
                 JOIN maintenance_asset_disposal_events e ON e.disposal_id = d.id AND e.event_type = 'complete'
                 JOIN asset_events ae ON ae.office_asset_id = a.id AND ae.action = 'disposed'
                 WHERE d.office_asset_id = a.id AND d.status = 'completed' AND m.is_active = 0
+                    AND d.location_company_id = a.company_id AND m.office_asset_id = a.id
+                    AND ae.operation_key = CONCAT('asset-disposal:', d.id)
                     AND ((ae.from_status = 'available' AND EXISTS (
                         SELECT 1 FROM stock_movements sm WHERE sm.asset_id = a.id
                             AND sm.movement_type = 'asset_disposal' AND sm.quantity_change = -1

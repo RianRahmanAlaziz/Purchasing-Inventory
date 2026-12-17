@@ -95,7 +95,8 @@ final class CompanyInventoryController extends Controller
         $assetCounts = (clone $assets)->selectRaw(<<<'SQL'
             COUNT(CASE WHEN a.status = 'available' THEN 1 END) AS available_units,
             COUNT(CASE WHEN a.status = 'in_use' THEN 1 END) AS used_units,
-            COUNT(CASE WHEN a.status = 'damaged' THEN 1 END) AS damaged_units
+            COUNT(CASE WHEN a.status = 'damaged' THEN 1 END) AS damaged_units,
+            COUNT(CASE WHEN a.status = 'disposed' THEN 1 END) AS disposed_units
             SQL)->first();
         $usedAssets = (int) $assetCounts->used_units;
         $damagedAssets = (int) $assetCounts->damaged_units;
@@ -109,6 +110,7 @@ final class CompanyInventoryController extends Controller
             'totals' => ['available' => $available, 'in_transit' => (string) $transit,
                 'assets_available' => (int) $assetCounts->available_units,
                 'assets_in_use' => $usedAssets, 'assets_damaged' => $damagedAssets,
+                'assets_disposed' => (int) $assetCounts->disposed_units,
                 'controlled_quantity' => StockDecimal::format($controlled),
                 'unallocated' => (string) DB::table('inventory_balances as b')->join('items as i', 'i.id', '=', 'b.item_id')
                     ->whereNull('b.company_id')->when($itemType, fn ($q) => $q->where('i.item_type', $itemType))->sum('b.quantity')],

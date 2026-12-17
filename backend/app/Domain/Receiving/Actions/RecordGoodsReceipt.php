@@ -37,7 +37,15 @@ final class RecordGoodsReceipt
 
         try {
             return DB::transaction(function () use ($data, $actor, $receipt, $key, $fingerprint): GoodsReceipt {
-                $prior = $key === null ? null : GoodsReceipt::query()->where('creation_key', $key)->first();
+                $guardEnabled = (bool) config('asset_integration.conflict_guard_enabled', false);
+                if ($guardEnabled) {
+                    app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                }
+                $query = GoodsReceipt::query()->where('creation_key', $key);
+                if ($guardEnabled) {
+                    $query->lockForUpdate();
+                }
+                $prior = $key === null ? null : $query->first();
                 if ($prior !== null) {
                     return $this->replay($prior, $fingerprint);
                 }
