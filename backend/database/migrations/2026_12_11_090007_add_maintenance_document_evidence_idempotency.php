@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('fingerprint', 64)->nullable();
             $table->unique('idempotency_key', 'md_doc_idempotency_uq');
         });
-        DB::statement('ALTER TABLE maintenance_document_versions ADD CONSTRAINT md_doc_idempotency_chk CHECK (
+        \App\Support\Database\PortableCheck::add('ALTER TABLE maintenance_document_versions ADD CONSTRAINT md_doc_idempotency_chk CHECK (
             (idempotency_key IS NULL AND fingerprint IS NULL)
             OR (idempotency_key IS NOT NULL AND fingerprint IS NOT NULL
                 AND LENGTH(idempotency_key) = 36 AND LENGTH(fingerprint) = 64)
@@ -30,7 +30,10 @@ return new class extends Migration
             throw new RuntimeException('Rollback ditolak: histori idempotency bukti dokumen telah digunakan.');
         }
         $driver = DB::connection()->getDriverName();
-        if ($driver === 'mysql') {
+        if ($driver === 'sqlite') {
+            DB::statement('DROP TRIGGER IF EXISTS md_doc_idempotency_chk_insert');
+            DB::statement('DROP TRIGGER IF EXISTS md_doc_idempotency_chk_update');
+        } elseif ($driver === 'mysql') {
             DB::statement('ALTER TABLE maintenance_document_versions DROP CHECK md_doc_idempotency_chk');
         } else {
             DB::statement('ALTER TABLE maintenance_document_versions DROP CONSTRAINT md_doc_idempotency_chk');
