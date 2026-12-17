@@ -29,6 +29,9 @@ final class UpdateMaintenanceAssetMetadata
             $data,
             $actor
         ): MaintenanceAsset {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $asset = MaintenanceAsset::query()
                 ->lockForUpdate()
                 ->findOrFail($assetId);

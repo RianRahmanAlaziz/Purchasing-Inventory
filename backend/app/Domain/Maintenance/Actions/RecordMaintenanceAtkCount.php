@@ -50,6 +50,9 @@ final class RecordMaintenanceAtkCount
         // existing adjustment as evidence of a physical count.
         $adjustmentKey = (string) Str::uuid();
         $write = function (bool $replayOnly) use ($actorId, $itemId, $companyId, $expected, $counted, $type, $reason, $key, $hash, $adjustmentKey): ?array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $fresh = User::query()->lockForUpdate()->find($actorId);
             abort_if($fresh === null, 403);
             self::authorize($fresh, self::WRITE);

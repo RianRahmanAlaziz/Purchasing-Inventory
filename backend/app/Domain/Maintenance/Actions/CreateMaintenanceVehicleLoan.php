@@ -28,6 +28,9 @@ final class CreateMaintenanceVehicleLoan
         $hash = hash('sha256', json_encode(['vehicle-loan:v1', (int) $actor->id, $assetId,
             $startAt->toISOString(), $endAt->toISOString(), $purpose], JSON_THROW_ON_ERROR));
         $write = function (bool $replayOnly = false) use ($assetId, $startAt, $endAt, $purpose, $key, $actor, $hash): array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $asset = MaintenanceAsset::query()->lockForUpdate()->findOrFail($assetId);
             $company = Company::query()->whereKey($asset->company_id)->sharedLock()->first();
             $user = User::query()->lockForUpdate()->find($actor->id);

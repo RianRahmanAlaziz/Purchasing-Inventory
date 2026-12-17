@@ -89,6 +89,9 @@ final class RegisterAssetsFromConfirmedGrn
                 $fingerprint,
                 $actor
             ): array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
 
                 // Konsisten dengan ConfirmGoodsReceipt:
                 // PO -> Order -> GRN -> GRN Item.

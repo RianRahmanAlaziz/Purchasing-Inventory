@@ -68,6 +68,9 @@ final class StockService
                 $itemId, $expected, $target, $reason, $actorId,
                 $idempotencyKey, $fingerprint, $companyId,
             ): StockAdjustment {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
                 // Cek replay di awal, tetapi tetap andalkan UNIQUE DB untuk race.
                 $prior = StockAdjustment::query()
                     ->where('idempotency_key', $idempotencyKey)
@@ -163,6 +166,9 @@ final class StockService
     public function receiveConfirmedGrnItem(int $grnItemId, int $actorId): ?StockMovement
     {
         return DB::transaction(function () use ($grnItemId, $actorId): ?StockMovement {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $source = DB::table('goods_receipt_items')->where('id', $grnItemId)->first();
 
             if ($source === null) {
@@ -234,6 +240,9 @@ final class StockService
     public function issueSentDistributionItem(int $distributionItemId, int $actorId): StockMovement
     {
         return DB::transaction(function () use ($distributionItemId, $actorId): StockMovement {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $source = DB::table('distribution_items')->where('id', $distributionItemId)->first();
 
             if ($source === null) {
@@ -350,6 +359,9 @@ final class StockService
         ], JSON_THROW_ON_ERROR));
 
         $write = function (bool $replayOnly) use ($partId, $qty, $expectedSequence, $reason, $actorId, $key, $fingerprint, $expectedWorkOrderId, $originalIssueId, $isReturn, $ability, $kind): ?array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             // Hints establish lock order only; every link is checked again
             // with current reads. Follow the existing WO action lock order,
             // then acquire part and item locks before InventoryLedger.
