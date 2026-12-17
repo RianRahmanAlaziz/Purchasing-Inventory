@@ -16,6 +16,11 @@ use App\Domain\Inventory\Exceptions\StockConflictException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
+use App\Models\User;
+use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Illuminate\Support\Str;
 use Tests\Support\MaintenanceVehicleLoanSchemaFixtures;
 use Tests\TestCase;
@@ -238,6 +243,115 @@ final class AssetConflictGuardTest extends TestCase
 
         $this->assertSame('in_use', $unit->fresh()->status);
         $this->assertSame('Original holder', $unit->fresh()->holder_name);
+        $this->assertSame($before, $unit->events()->count());
+        $this->assertSame(0, app(InventoryLedger::class)->balance($unit->item, $f[1]->id));
+    }
+
+    private function authenticateOperator(User $actor, array $permissions): void
+    {
+        $role = Role::findOrCreate('asset_guard_test_'.Str::random(12), 'web');
+        foreach ($permissions as $permission) {
+            $role->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+        }
+        $actor->assignRole($role);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        Sanctum::actingAs($actor, ['*']);
+    }
+
+    public function test_enabled_transfer_api_rejects_approved_loan_and_retries_after_cancellation(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        [$f, $unit] = $this->linkedFixture();
+        $actor = $f[3];
+        $this->authenticateOperator($actor, [
+            'inventory.transfer.view', 'inventory.transfer.create',
+            'inventory.transfer.send', 'inventory.transfer.receive',
+        ]);
+        $destination = Company::query()->create(['name' => 'PT Guard Transfer '.Str::random(8)]);
+        $loan = $this->loan($f);
+        $this->event($loan, $actor);
+        DB::table('maintenance_vehicle_loans')->where('id', $loan->id)->update(['status' => 'approved']);
+        $id = $this->postJson('/api/v1/inventory-transfers', [
+            'from_company_id' => $f[1]->id,
+            'to_company_id' => $destination->id,
+            'items' => [['item_id' => $unit->item_id, 'quantity' => '1.000', 'asset_ids' => [$unit->id]]],
+        ])->assertCreated()->json('data.id');
+
+        $before = $unit->events()->count();
+        $this->postJson('/api/v1/inventory-transfers/'.$id.'/send')->assertConflict();
+        $this->assertDatabaseHas('inventory_transfers', ['id' => $id, 'status' => 'draft', 'sent_at' => null]);
+        $this->assertSame('available', $unit->fresh()->status);
+        $this->assertSame($before, $unit->events()->count());
+        $this->assertSame(1000, app(InventoryLedger::class)->balance($unit->item, $f[1]->id));
+        $this->assertSame(0, app(InventoryLedger::class)->balance($unit->item, $destination->id));
+        $this->assertDatabaseMissing('stock_movements', ['item_id' => $unit->item_id, 'movement_type' => 'transfer_out']);
+
+        $this->event($loan, $actor, ['sequence_no' => 2, 'event_type' => 'cancel',
+            'from_status' => 'approved', 'to_status' => 'cancelled']);
+        DB::table('maintenance_vehicle_loans')->where('id', $loan->id)->update(['status' => 'cancelled']);
+        $this->postJson('/api/v1/inventory-transfers/'.$id.'/send')->assertOk()->assertJsonPath('data.status', 'sent');
+        $this->postJson('/api/v1/inventory-transfers/'.$id.'/send')->assertOk();
+        $this->assertSame('in_transit', $unit->fresh()->status);
+        $this->postJson('/api/v1/inventory-transfers/'.$id.'/receive')->assertOk()->assertJsonPath('data.status', 'received');
+        $this->postJson('/api/v1/inventory-transfers/'.$id.'/receive')->assertOk();
+
+        $this->assertSame(0, app(InventoryLedger::class)->balance($unit->item, $f[1]->id));
+        $this->assertSame(1000, app(InventoryLedger::class)->balance($unit->item, $destination->id));
+        $this->assertSame((int) $f[1]->id, (int) $f[0]->fresh()->company_id);
+        $this->assertSame((int) $destination->id, (int) $unit->fresh()->company_id);
+        $this->assertSame('available', $unit->fresh()->status);
+        $this->assertSame(1, DB::table('stock_movements')->where('item_id', $unit->item_id)->where('movement_type', 'transfer_out')->count());
+        $this->assertSame(1, DB::table('stock_movements')->where('item_id', $unit->item_id)->where('movement_type', 'transfer_in')->count());
+    }
+
+    public function test_enabled_distribution_api_rolls_back_on_work_order_conflict(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        [$f, $unit] = $this->linkedFixture();
+        $actor = $f[3];
+        $this->authenticateOperator($actor, ['distribution.create', 'distribution.send', 'distribution.view']);
+        $this->draftWorkOrder($f);
+        $key = (string) Str::uuid();
+        $before = $unit->events()->count();
+
+        $this->postJson('/api/v1/distributions', [
+            'company_id' => $f[1]->id,
+            'recipient_name' => 'Test recipient',
+            'purpose' => 'Distribution with conflicting work order',
+            'items' => [['item_id' => $unit->item_id, 'quantity' => '1.000', 'asset_ids' => [$unit->id]]],
+        ], ['Idempotency-Key' => $key])->assertConflict();
+
+        $this->assertDatabaseMissing('distributions', ['creation_key' => $key]);
+        $this->assertDatabaseMissing('distribution_items', ['item_id' => $unit->item_id]);
+        $this->assertDatabaseMissing('stock_movements', ['item_id' => $unit->item_id, 'movement_type' => 'distribution_out']);
+        $this->assertSame('available', $unit->fresh()->status);
+        $this->assertNull($unit->fresh()->holder_name);
+        $this->assertSame($before, $unit->events()->count());
+        $this->assertSame(1000, app(InventoryLedger::class)->balance($unit->item, $f[1]->id));
+    }
+
+    public function test_enabled_distribution_replays_successful_creation_after_new_work_order(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+        [$f, $unit] = $this->linkedFixture();
+        $this->authenticateOperator($f[3], ['distribution.create', 'distribution.send', 'distribution.view']);
+        $key = (string) Str::uuid();
+        $payload = [
+            'company_id' => $f[1]->id,
+            'recipient_name' => 'Test recipient',
+            'purpose' => 'Distribution before work order',
+            'items' => [['item_id' => $unit->item_id, 'quantity' => '1.000', 'asset_ids' => [$unit->id]]],
+        ];
+        $id = $this->postJson('/api/v1/distributions', $payload, ['Idempotency-Key' => $key])
+            ->assertCreated()->assertJsonPath('data.status', 'completed')->json('data.id');
+        $before = $unit->events()->count();
+        $this->draftWorkOrder($f);
+
+        $this->postJson('/api/v1/distributions', $payload, ['Idempotency-Key' => $key])
+            ->assertCreated()->assertJsonPath('data.id', $id);
+        $this->assertSame(1, DB::table('distributions')->where('creation_key', $key)->count());
+        $this->assertSame(1, DB::table('stock_movements')->where('item_id', $unit->item_id)->where('movement_type', 'distribution_out')->count());
+        $this->assertSame('in_use', $unit->fresh()->status);
         $this->assertSame($before, $unit->events()->count());
         $this->assertSame(0, app(InventoryLedger::class)->balance($unit->item, $f[1]->id));
     }
