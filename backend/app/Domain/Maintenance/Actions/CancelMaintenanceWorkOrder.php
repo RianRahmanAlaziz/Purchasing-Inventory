@@ -42,6 +42,9 @@ final class CancelMaintenanceWorkOrder
         $actorId = (int) $fresh->id;
 
         $write = function (bool $replayOnly) use ($workOrderId, $data, $key, $actorId): ?array {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $hint = MaintenanceWorkOrder::query()->find($workOrderId);
             // Release unstarted work without recertifying asset master.
             $fresh = User::query()->lockForUpdate()->find($actorId);
