@@ -7,6 +7,7 @@ namespace App\Domain\Maintenance\Queries;
 use App\Domain\Maintenance\Models\MaintenanceDocumentRequirement;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -15,9 +16,12 @@ final class ListDocumentMonitoring
 {
     public function __construct(private readonly ResolveDocumentMonitoring $resolve) {}
 
-    public function paginate(array $filters, CarbonImmutable $asOf): LengthAwarePaginator
-    {
-        return DB::transaction(function () use ($filters, $asOf): LengthAwarePaginator {
+    public function paginate(
+        array $filters,
+        CarbonImmutable $asOf,
+        ?callable $observe = null
+    ): LengthAwarePaginator {
+        return DB::transaction(function () use ($filters, $asOf, $observe): LengthAwarePaginator {
             $query = MaintenanceVehicleProfile::query()
                 ->where('created_at', '<=', $asOf->utc()->toDateTimeString())
                 ->whereHas('asset', function ($asset) use ($filters): void {
@@ -44,12 +48,17 @@ final class ListDocumentMonitoring
             $items = [];
             // Stable profile ID then declared type order. Batch approved
             // histories and existence flags, never query per document slot.
-            $query->chunkById(100, function ($profiles) use ($types, $asOf, $filters, $offset, $perPage, &$total, &$items): void {
+            $query->chunkById(100, function ($profiles) use ($types, $asOf, $filters, $offset, $perPage, &$total, &$items, $observe): void {
+                $profiles = new EloquentCollection($profiles->all());
                 foreach ($this->resolve->resolveBatch($profiles, $types, $asOf) as $row) {
                     if ((isset($filters['applicability']) && $row['applicability'] !== $filters['applicability'])
                         || (isset($filters['validity_status']) && $row['validity']['status'] !== $filters['validity_status'])
-                        || (isset($filters['check_status']) && $row['check']['status'] !== $filters['check_status'])) {
+                        || (isset($filters['check_status']) && $row['check']['status'] !== $filters['check_status'])
+                    ) {
                         continue;
+                    }
+                    if ($observe !== null) {
+                        $observe($row);
                     }
                     if ($total >= $offset && count($items) < $perPage) {
                         $items[] = $row;

@@ -17,41 +17,51 @@ use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\ItemController;
+use App\Http\Controllers\Api\V1\MaintenanceActivityHistoryController;
 use App\Http\Controllers\Api\V1\MaintenanceAssetController;
+use App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController;
 use App\Http\Controllers\Api\V1\MaintenanceAssetRegistrationController;
-use App\Http\Controllers\Api\V1\MaintenanceItemClassificationController;
-use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
-use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
+use App\Http\Controllers\Api\V1\MaintenanceAssignedWorkOrderController;
+use App\Http\Controllers\Api\V1\MaintenanceAtkCountController;
+use App\Http\Controllers\Api\V1\MaintenanceAtkProcurementController;
+use App\Http\Controllers\Api\V1\MaintenanceAtkReportController;
 use App\Http\Controllers\Api\V1\MaintenanceComplianceController;
-use App\Http\Controllers\Api\V1\MaintenanceOperationalReminderController;
-use App\Http\Controllers\Api\V1\MaintenanceVehicleExemptionController;
-use App\Http\Controllers\Api\V1\MaintenanceVehicleOperationalHistoryController;
-use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
-use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
-use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
-use App\Http\Controllers\Api\V1\MaintenancePlanController;
-use App\Http\Controllers\Api\V1\MaintenanceServiceScheduleController;
-use App\Http\Controllers\Api\V1\MaintenanceServiceEvidenceController;
-use App\Http\Controllers\Api\V1\MaintenanceDocumentWorkflowController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentFileController;
 use App\Http\Controllers\Api\V1\MaintenanceDocumentMonitoringController;
-use App\Http\Controllers\Api\V1\MaintenancePreventiveReminderController;
+use App\Http\Controllers\Api\V1\MaintenanceDocumentWorkflowController;
+use App\Http\Controllers\Api\V1\MaintenanceFacilityCheckController;
+use App\Http\Controllers\Api\V1\MaintenanceGaReportingController;
+use App\Http\Controllers\Api\V1\MaintenanceItemClassificationController;
+use App\Http\Controllers\Api\V1\MaintenanceLeaseController;
+use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
+use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
 use App\Http\Controllers\Api\V1\MaintenanceNotificationController;
+use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
+use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
+use App\Http\Controllers\Api\V1\MaintenanceOperationalReminderController;
+use App\Http\Controllers\Api\V1\MaintenancePlanController;
+use App\Http\Controllers\Api\V1\MaintenancePreventiveReminderController;
+use App\Http\Controllers\Api\V1\MaintenanceRequestCancellationController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestController;
-use App\Http\Controllers\Api\V1\MaintenanceRequestReviewController;
+use App\Http\Controllers\Api\V1\MaintenanceRequestConversionController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestDecisionController;
 use App\Http\Controllers\Api\V1\MaintenanceRequestResolutionController;
-use App\Http\Controllers\Api\V1\MaintenanceRequestCancellationController;
-use App\Http\Controllers\Api\V1\MaintenanceRequestConversionController;
-use App\Http\Controllers\Api\V1\MaintenanceWorkOrderController;
-use App\Http\Controllers\Api\V1\MaintenanceWorkOrderPartController;
-use App\Http\Controllers\Api\V1\MaintenanceAssignedWorkOrderController;
-use App\Http\Controllers\Api\V1\MaintenanceWorkOrderEvidenceController;
-use App\Http\Controllers\Api\V1\MaintenanceActivityHistoryController;
+use App\Http\Controllers\Api\V1\MaintenanceRequestReviewController;
+use App\Http\Controllers\Api\V1\MaintenanceServiceEvidenceController;
+use App\Http\Controllers\Api\V1\MaintenanceServiceScheduleController;
+use App\Http\Controllers\Api\V1\MaintenanceVehicleExemptionController;
+use App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController;
+use App\Http\Controllers\Api\V1\MaintenanceVehicleLoanCustodyController;
+use App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController;
+use App\Http\Controllers\Api\V1\MaintenanceVehicleOperationalHistoryController;
+use App\Http\Controllers\Api\V1\MaintenanceVehicleProfileController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderAssignmentController;
-use App\Http\Controllers\Api\V1\MaintenanceWorkOrderExecutionController;
-use App\Http\Controllers\Api\V1\MaintenanceWorkOrderVerificationController;
 use App\Http\Controllers\Api\V1\MaintenanceWorkOrderCancellationController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderEvidenceController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderExecutionController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderPartController;
+use App\Http\Controllers\Api\V1\MaintenanceWorkOrderVerificationController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -64,9 +74,6 @@ use App\Http\Controllers\Api\V1\ReceivingPurchaseOrderController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\StockAdjustmentController;
 use App\Http\Controllers\Api\V1\StockMovementController;
-use App\Http\Controllers\Api\V1\MaintenanceAtkReportController;
-use App\Http\Controllers\Api\V1\MaintenanceAtkCountController;
-use App\Http\Controllers\Api\V1\MaintenanceAtkProcurementController;
 use App\Http\Controllers\Api\V1\SupplierController;
 use App\Http\Controllers\Api\V1\TaxOptionController;
 use App\Http\Controllers\Api\V1\TaxRateController;
@@ -93,8 +100,8 @@ Route::prefix('auth')->group(function (): void {
 Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function (): void {
     Route::get('/erp/apps', ApplicationController::class)->name('erp.apps.index');
     $masterAccess = RoleMiddleware::using('super_admin');
-    require __DIR__ . '/inventory.php';
-    require __DIR__ . '/item-import.php';
+    require __DIR__.'/inventory.php';
+    require __DIR__.'/item-import.php';
     Route::get('/inventory/companies', [CompanyInventoryController::class, 'companies'])
         ->middleware(PermissionMiddleware::using('inventory.view|items.view|inventory.adjust|inventory.reconcile|grn.create|grn.view|distribution.create|inventory.transfer.view|inventory.transfer.create|inventory.transfer.send|inventory.transfer.receive|assets.view|assets.manage'));
     Route::get('/inventory/overview', [CompanyInventoryController::class, 'overview'])->middleware('can:inventory.view');
@@ -105,20 +112,20 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     // =========================================================
 
     Route::prefix('maintenance')->name('maintenance.')->group(function (): void {
-        Route::get('/asset-disposals', [\App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController::class, 'index'])->middleware('can:maintenance.asset-disposals.view')->name('asset-disposals.index');
-        Route::post('/asset-disposals', [\App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController::class, 'store'])->middleware('can:maintenance.asset-disposals.create')->name('asset-disposals.store');
-        Route::get('/asset-disposals/{disposal}', [\App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController::class, 'show'])->whereNumber('disposal')->middleware('can:maintenance.asset-disposals.view')->name('asset-disposals.show');
-        Route::post('/asset-disposals/{disposal}/{operation}', [\App\Http\Controllers\Api\V1\MaintenanceAssetDisposalController::class, 'transition'])->whereNumber('disposal')->whereIn('operation', ['approve', 'reject', 'cancel', 'complete'])->name('asset-disposals.transition');
-        Route::post('/vehicle-loans/{loan}/handover', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanCustodyController::class, 'handover'])->whereNumber('loan')->name('vehicle-loans.handover');
-        Route::post('/vehicle-loans/{loan}/return', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanCustodyController::class, 'receiveReturn'])->whereNumber('loan')->name('vehicle-loans.return');
-        Route::post('/vehicle-loans/{loan}/approve', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'approve'])->whereNumber('loan')->name('vehicle-loans.approve');
-        Route::post('/vehicle-loans/{loan}/reject', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'reject'])->whereNumber('loan')->name('vehicle-loans.reject');
-        Route::post('/vehicle-loans/{loan}/cancel', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanDecisionController::class, 'cancel'])->whereNumber('loan')->name('vehicle-loans.cancel');
-        Route::get('/vehicle-loans/vehicles', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'vehicles'])->name('vehicle-loans.vehicles');
-        Route::post('/vehicle-loans', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'store'])->name('vehicle-loans.store');
-        Route::get('/vehicle-loans', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'index'])->name('vehicle-loans.index');
-        Route::get('/my-vehicle-loans', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'mine'])->name('vehicle-loans.mine');
-        Route::get('/vehicle-loans/{loan}', [\App\Http\Controllers\Api\V1\MaintenanceVehicleLoanController::class, 'show'])->whereNumber('loan')->name('vehicle-loans.show');
+        Route::get('/asset-disposals', [MaintenanceAssetDisposalController::class, 'index'])->middleware('can:maintenance.asset-disposals.view')->name('asset-disposals.index');
+        Route::post('/asset-disposals', [MaintenanceAssetDisposalController::class, 'store'])->middleware('can:maintenance.asset-disposals.create')->name('asset-disposals.store');
+        Route::get('/asset-disposals/{disposal}', [MaintenanceAssetDisposalController::class, 'show'])->whereNumber('disposal')->middleware('can:maintenance.asset-disposals.view')->name('asset-disposals.show');
+        Route::post('/asset-disposals/{disposal}/{operation}', [MaintenanceAssetDisposalController::class, 'transition'])->whereNumber('disposal')->whereIn('operation', ['approve', 'reject', 'cancel', 'complete'])->name('asset-disposals.transition');
+        Route::post('/vehicle-loans/{loan}/handover', [MaintenanceVehicleLoanCustodyController::class, 'handover'])->whereNumber('loan')->name('vehicle-loans.handover');
+        Route::post('/vehicle-loans/{loan}/return', [MaintenanceVehicleLoanCustodyController::class, 'receiveReturn'])->whereNumber('loan')->name('vehicle-loans.return');
+        Route::post('/vehicle-loans/{loan}/approve', [MaintenanceVehicleLoanDecisionController::class, 'approve'])->whereNumber('loan')->name('vehicle-loans.approve');
+        Route::post('/vehicle-loans/{loan}/reject', [MaintenanceVehicleLoanDecisionController::class, 'reject'])->whereNumber('loan')->name('vehicle-loans.reject');
+        Route::post('/vehicle-loans/{loan}/cancel', [MaintenanceVehicleLoanDecisionController::class, 'cancel'])->whereNumber('loan')->name('vehicle-loans.cancel');
+        Route::get('/vehicle-loans/vehicles', [MaintenanceVehicleLoanController::class, 'vehicles'])->name('vehicle-loans.vehicles');
+        Route::post('/vehicle-loans', [MaintenanceVehicleLoanController::class, 'store'])->name('vehicle-loans.store');
+        Route::get('/vehicle-loans', [MaintenanceVehicleLoanController::class, 'index'])->name('vehicle-loans.index');
+        Route::get('/my-vehicle-loans', [MaintenanceVehicleLoanController::class, 'mine'])->name('vehicle-loans.mine');
+        Route::get('/vehicle-loans/{loan}', [MaintenanceVehicleLoanController::class, 'show'])->whereNumber('loan')->name('vehicle-loans.show');
         Route::get('/atk/low-stock', [MaintenanceAtkProcurementController::class, 'lowStock'])->name('atk.low-stock');
         Route::post('/atk/procurement-proposals', [MaintenanceAtkProcurementController::class, 'store'])->name('atk.procurement-proposals.store');
         Route::get('/atk/procurement-proposals', [MaintenanceAtkProcurementController::class, 'index'])->name('atk.procurement-proposals.index');
@@ -184,7 +191,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         // KLASIFIKASI CALON ASET
         // ---------------------------------------------
 
-        Route::patch('/item-classifications/{item}',   MaintenanceItemClassificationController::class)
+        Route::patch('/item-classifications/{item}', MaintenanceItemClassificationController::class)
             ->whereNumber('item')
             ->middleware('can:maintenance.asset-items.classify')
             ->name('item-classifications.update');
@@ -202,7 +209,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             ->middleware('can:maintenance.assets.view')
             ->name('assets.show');
 
-        Route::patch('/assets/{asset}',   [MaintenanceAssetController::class, 'update'])
+        Route::patch('/assets/{asset}', [MaintenanceAssetController::class, 'update'])
             ->whereNumber('asset')
             ->middleware('can:maintenance.assets.manage')
             ->name('assets.update');
@@ -211,13 +218,13 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         // MAINTENANCE — Kandidat & Registrasi Aset dari GRN
         // =========================================================
 
-        Route::get('/asset-candidates',   [MaintenanceAssetRegistrationController::class, 'candidates'])
+        Route::get('/asset-candidates', [MaintenanceAssetRegistrationController::class, 'candidates'])
             ->middleware([
                 'can:maintenance.assets.candidates.view',
                 'can:maintenance.assets.view-all-companies',
             ])->name('asset-candidates.index');
 
-        Route::post('/asset-registrations/from-grn',  [MaintenanceAssetRegistrationController::class, 'store'])
+        Route::post('/asset-registrations/from-grn', [MaintenanceAssetRegistrationController::class, 'store'])
             ->middleware([
                 'can:maintenance.assets.register-from-receipt',
                 'can:maintenance.assets.manage-all-companies',
@@ -227,20 +234,20 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         // MAINTENANCE — MASTER KENDARAAN & ALAT BERAT
         // =========================================================
 
-        Route::get('/vehicle-profiles',   [MaintenanceVehicleProfileController::class, 'index'])
+        Route::get('/vehicle-profiles', [MaintenanceVehicleProfileController::class, 'index'])
             ->middleware('can:maintenance.vehicles.view')
             ->name('vehicle-profiles.index');
 
-        Route::post('/vehicle-profiles',  [MaintenanceVehicleProfileController::class, 'store'])
+        Route::post('/vehicle-profiles', [MaintenanceVehicleProfileController::class, 'store'])
             ->middleware('can:maintenance.vehicles.manage')
             ->name('vehicle-profiles.store');
 
-        Route::get('/vehicle-profiles/{profile}',  [MaintenanceVehicleProfileController::class, 'show'])
+        Route::get('/vehicle-profiles/{profile}', [MaintenanceVehicleProfileController::class, 'show'])
             ->whereNumber('profile')
             ->middleware('can:maintenance.vehicles.view')
             ->name('vehicle-profiles.show');
 
-        Route::patch('/vehicle-profiles/{profile}',  [MaintenanceVehicleProfileController::class, 'update'])
+        Route::patch('/vehicle-profiles/{profile}', [MaintenanceVehicleProfileController::class, 'update'])
             ->whereNumber('profile')
             ->middleware('can:maintenance.vehicles.manage')
             ->name('vehicle-profiles.update');
@@ -399,9 +406,33 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
                     ->whereNumber('reading')->name('correct');
             });
 
-        Route::get('/requests',    [MaintenanceRequestController::class, 'index'])->name('requests.index');
-        Route::post('/requests',   [MaintenanceRequestController::class, 'store'])->name('requests.store');
-        Route::get('/requests/{maintenanceRequest}',  [MaintenanceRequestController::class, 'show'])->whereNumber('maintenanceRequest')->name('requests.show');
+        Route::get('/requests', [MaintenanceRequestController::class, 'index'])->name('requests.index');
+        Route::post('/requests', [MaintenanceRequestController::class, 'store'])->name('requests.store');
+        Route::get('/requests/{maintenanceRequest}', [MaintenanceRequestController::class, 'show'])->whereNumber('maintenanceRequest')->name('requests.show');
+        Route::prefix('facility-checks')->name('facility-checks.')->group(function (): void {
+            Route::get('/', [MaintenanceFacilityCheckController::class, 'index'])->name('index');
+            Route::post('/', [MaintenanceFacilityCheckController::class, 'store'])->name('store');
+            Route::get('/{check}', [MaintenanceFacilityCheckController::class, 'show'])->whereNumber('check')->name('show');
+            Route::post('/{check}/complete', [MaintenanceFacilityCheckController::class, 'complete'])->whereNumber('check')->name('complete');
+            Route::post('/{check}/cancel', [MaintenanceFacilityCheckController::class, 'cancel'])->whereNumber('check')->name('cancel');
+            Route::post('/{check}/followup', [MaintenanceFacilityCheckController::class, 'followup'])->whereNumber('check')->name('followup');
+        });
+
+        Route::prefix('leases')->name('leases.')->group(function (): void {
+            Route::get('/', [MaintenanceLeaseController::class, 'index'])->name('index');
+            Route::post('/', [MaintenanceLeaseController::class, 'store'])->name('store');
+            Route::get('/due', [MaintenanceLeaseController::class, 'due'])->name('due');
+            Route::get('/{lease}', [MaintenanceLeaseController::class, 'show'])->whereNumber('lease')->name('show');
+            Route::post('/{lease}/terms/{term}/monitor', [MaintenanceLeaseController::class, 'monitor'])->whereNumber(['lease', 'term'])->name('monitor');
+            Route::get('/{lease}/terms/{term}/history', [MaintenanceLeaseController::class, 'history'])->whereNumber(['lease', 'term'])->name('history');
+            Route::post('/{lease}/files', [MaintenanceLeaseController::class, 'upload'])->whereNumber('lease')->name('files.upload');
+            Route::get('/{lease}/files/{file}/download', [MaintenanceLeaseController::class, 'download'])->whereNumber(['lease', 'file'])->name('files.download');
+        });
+
+        Route::get('/ga-dashboard', [MaintenanceGaReportingController::class, 'dashboard'])->name('ga-dashboard.show');
+        Route::get('/ga-dashboard/export', [MaintenanceGaReportingController::class, 'dashboardExport'])->name('ga-dashboard.export');
+        Route::get('/ga-reports/audit', [MaintenanceGaReportingController::class, 'audit'])->name('ga-reports.audit');
+        Route::get('/ga-reports/audit/export', [MaintenanceGaReportingController::class, 'auditExport'])->name('ga-reports.audit.export');
     });
 
     Route::prefix('notifications')->name('notifications.')->group(function (): void {
@@ -457,8 +488,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::delete('/{document}', [DocumentController::class, 'destroy'])->whereNumber('document')->middleware('can:documents.manage')->name('destroy');
         Route::get('/{document}/download', [DocumentController::class, 'download'])->whereNumber('document')->middleware('can:documents.view')->name('download');
         foreach (['send', 'receive', 'verify'] as $action) {
-            Route::post('/{document}/' . $action, [DocumentController::class, 'transition'])->whereNumber('document')->defaults('action', $action)
-                ->middleware('can:documents.' . $action)->name($action);
+            Route::post('/{document}/'.$action, [DocumentController::class, 'transition'])->whereNumber('document')->defaults('action', $action)
+                ->middleware('can:documents.'.$action)->name($action);
         }
     });
 

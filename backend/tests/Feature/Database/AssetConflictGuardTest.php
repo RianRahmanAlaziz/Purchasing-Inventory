@@ -4,24 +4,27 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Database;
 
-use App\Domain\Asset\Services\AssetConflictGuard;
 use App\Domain\Asset\Actions\AssetWorkflow;
 use App\Domain\Asset\Models\OfficeAsset;
+use App\Domain\Asset\Services\AssetConflictGuard;
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
-use App\Domain\Item\Models\Item;
-use App\Domain\Inventory\Services\InventoryLedger;
-use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Inventory\Exceptions\StockConflictException;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Support\Facades\DB;
+use App\Domain\Inventory\Services\InventoryLedger;
+use App\Domain\Item\Models\Item;
+use App\Domain\Maintenance\Actions\DecideMaintenanceVehicleLoan;
+use App\Domain\Maintenance\Models\MaintenanceUserCompanyScope;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
-use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\MaintenanceVehicleLoanSchemaFixtures;
 use Tests\TestCase;
 
@@ -65,8 +68,12 @@ final class AssetConflictGuardTest extends TestCase
         $f = $this->fixture();
         $loan = $this->loan($f);
         $this->event($loan, $f[3]);
-        $this->event($loan, $f[3], ['sequence_no' => 2, 'event_type' => 'cancel',
-            'from_status' => 'approved', 'to_status' => 'cancelled']);
+        $this->event($loan, $f[3], [
+            'sequence_no' => 2,
+            'event_type' => 'cancel',
+            'from_status' => 'approved',
+            'to_status' => 'cancelled',
+        ]);
         DB::table('maintenance_vehicle_loans')->where('id', $loan->id)->update(['status' => 'cancelled']);
         app(AssetConflictGuard::class)->assertNoOpenActivity($f[0]->id);
         $this->assertSame(2, $loan->events()->count());
@@ -80,9 +87,10 @@ final class AssetConflictGuardTest extends TestCase
         $this->expectException(StockConflictException::class);
         app(AssetConflictGuard::class)->assertNoOpenActivity($f[0]->id);
     }
+
     private function draftWorkOrder(array $f): MaintenanceWorkOrder
     {
-        $row = new MaintenanceWorkOrder();
+        $row = new MaintenanceWorkOrder;
         $row->forceFill([
             'work_order_no' => 'WO-'.Str::ulid(),
             'request_id' => null,
@@ -96,6 +104,7 @@ final class AssetConflictGuardTest extends TestCase
             'idempotency_key' => (string) Str::uuid(),
             'fingerprint' => hash('sha256', (string) Str::uuid()),
         ])->save();
+
         return $row;
     }
 
@@ -115,20 +124,39 @@ final class AssetConflictGuardTest extends TestCase
         $this->expectException(StockConflictException::class);
         app(AssetConflictGuard::class)->assertNoOpenActivity($f[0]->id);
     }
+
     private function linkedFixture(): array
     {
         $f = $this->fixture();
         $category = Category::query()->create(['code' => 'G-'.Str::random(8), 'name' => 'Guard fixture', 'is_active' => true]);
         $item = Item::query()->create([
-            'category_id' => $category->id, 'sku' => 'G-'.Str::random(12), 'name' => 'Guard asset',
-            'unit' => 'pcs', 'item_type' => 'office_asset', 'minimum_stock' => '0.000', 'is_active' => true,
+            'category_id' => $category->id,
+            'sku' => 'G-'.Str::random(12),
+            'name' => 'Guard asset',
+            'unit' => 'pcs',
+            'item_type' => 'office_asset',
+            'minimum_stock' => '0.000',
+            'is_active' => true,
         ]);
-        app(InventoryLedger::class)->change($item, $f[1]->id, 1000, $f[3]->id, 'adjustment',
-            ['operation_key' => 'test:'.Str::uuid()], 'Synthetic balance');
-        app(AssetWorkflow::class)->registerUnits($item, $f[1]->id, 1, $f[3]->id,
-            ['source_type' => 'test_stock', 'source_id' => $item->id]);
+        app(InventoryLedger::class)->change(
+            $item,
+            $f[1]->id,
+            1000,
+            $f[3]->id,
+            'adjustment',
+            ['operation_key' => 'test:'.Str::uuid()],
+            'Synthetic balance'
+        );
+        app(AssetWorkflow::class)->registerUnits(
+            $item,
+            $f[1]->id,
+            1,
+            $f[3]->id,
+            ['source_type' => 'test_stock', 'source_id' => $item->id]
+        );
         $unit = OfficeAsset::query()->where('item_id', $item->id)->sole();
         $f[0]->forceFill(['office_asset_id' => $unit->id, 'item_id' => $item->id, 'asset_code' => $unit->asset_code])->save();
+
         return [$f, $unit];
     }
 
@@ -196,7 +224,7 @@ final class AssetConflictGuardTest extends TestCase
         config(['asset_integration.conflict_guard_enabled' => true]);
         [$f, $unit] = $this->linkedFixture();
         $actor = $f[3];
-        $actor->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('assets.manage', 'web'));
+        $actor->givePermissionTo(Permission::findOrCreate('assets.manage', 'web'));
         $loan = $this->loan($f);
         $this->event($loan, $actor);
         DB::table('maintenance_vehicle_loans')->where('id', $loan->id)->update(['status' => 'approved']);
@@ -205,7 +233,8 @@ final class AssetConflictGuardTest extends TestCase
 
         try {
             app(AssetWorkflow::class)->transition($unit, $actor, 'assign', [
-                'operation_key' => $key, 'holder_name' => 'Test holder',
+                'operation_key' => $key,
+                'holder_name' => 'Test holder',
             ]);
             $this->fail('Expected approved loan conflict.');
         } catch (StockConflictException $e) {
@@ -224,7 +253,7 @@ final class AssetConflictGuardTest extends TestCase
         config(['asset_integration.conflict_guard_enabled' => true]);
         [$f, $unit] = $this->linkedFixture();
         $actor = $f[3];
-        $actor->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('assets.manage', 'web'));
+        $actor->givePermissionTo(Permission::findOrCreate('assets.manage', 'web'));
         $workflow = app(AssetWorkflow::class);
         $assignment = ['operation_key' => (string) Str::uuid(), 'holder_name' => 'Original holder'];
         $workflow->transition($unit, $actor, 'assign', $assignment);
@@ -234,7 +263,8 @@ final class AssetConflictGuardTest extends TestCase
 
         try {
             $workflow->transition($unit->fresh(), $actor, 'reassign', [
-                'operation_key' => (string) Str::uuid(), 'holder_name' => 'New holder',
+                'operation_key' => (string) Str::uuid(),
+                'holder_name' => 'New holder',
             ]);
             $this->fail('Expected open work order conflict.');
         } catch (StockConflictException $e) {
@@ -354,5 +384,416 @@ final class AssetConflictGuardTest extends TestCase
         $this->assertSame('in_use', $unit->fresh()->status);
         $this->assertSame($before, $unit->events()->count());
         $this->assertSame(0, app(InventoryLedger::class)->balance($unit->item, $f[1]->id));
+    }
+
+    public function test_enabled_return_remains_available_with_open_work_order(): void
+    {
+        config([
+            'asset_integration.conflict_guard_enabled' => true,
+        ]);
+
+        [$f, $unit] = $this->linkedFixture();
+
+        $actor = $f[3];
+
+        $actor->givePermissionTo(
+            Permission::findOrCreate(
+                'assets.manage',
+                'web'
+            )
+        );
+
+        $workflow = app(AssetWorkflow::class);
+
+        $workflow->transition($unit, $actor, 'assign', [
+            'operation_key' => (string) Str::uuid(),
+            'holder_name' => 'Original holder',
+        ]);
+
+        $this->draftWorkOrder($f);
+
+        $this->assertSame(
+            'in_use',
+            $unit->fresh()->status
+        );
+
+        $before = $unit->events()->count();
+
+        $payload = [
+            'operation_key' => (string) Str::uuid(),
+            'condition' => 'good',
+        ];
+
+        $workflow->transition(
+            $unit->fresh(),
+            $actor,
+            'return',
+            $payload
+        );
+
+        $this->assertSame(
+            'available',
+            $unit->fresh()->status
+        );
+
+        $this->assertNull($unit->fresh()->holder_name);
+
+        $this->assertSame(
+            1000,
+            app(InventoryLedger::class)->balance(
+                $unit->item,
+                $f[1]->id
+            )
+        );
+
+        $this->assertSame(
+            $before + 1,
+            $unit->events()->count()
+        );
+
+        // Replay tidak boleh menambah stok atau event kembali.
+        $workflow->transition(
+            $unit->fresh(),
+            $actor,
+            'return',
+            $payload
+        );
+
+        $this->assertSame(
+            1000,
+            app(InventoryLedger::class)->balance(
+                $unit->item,
+                $f[1]->id
+            )
+        );
+
+        $this->assertSame(
+            $before + 1,
+            $unit->events()->count()
+        );
+    }
+
+    public function test_enabled_assignment_blocks_subsequent_vehicle_loan(): void
+    {
+        config([
+            'asset_integration.conflict_guard_enabled' => true,
+        ]);
+
+        [$f, $unit] = $this->linkedFixture();
+
+        $actor = $f[3];
+
+        $actor->givePermissionTo(
+            Permission::findOrCreate(
+                'assets.manage',
+                'web'
+            )
+        );
+
+        app(AssetWorkflow::class)->transition(
+            $unit,
+            $actor,
+            'assign',
+            [
+                'operation_key' => (string) Str::uuid(),
+                'holder_name' => 'Assigned holder',
+            ]
+        );
+
+        $this->assertSame(
+            'in_use',
+            $unit->fresh()->status
+        );
+
+        try {
+            app(AssetConflictGuard::class)
+                ->assertLoanInventoryAllowed($f[0]->id);
+
+            $this->fail(
+                'Assigned asset must not be available for vehicle loan.'
+            );
+        } catch (StockConflictException $e) {
+            $this->assertStringContainsString(
+                'peminjaman',
+                $e->getMessage()
+            );
+        }
+
+        $this->assertSame(
+            'in_use',
+            $unit->fresh()->status
+        );
+
+        $this->assertSame(
+            0,
+            app(InventoryLedger::class)->balance(
+                $unit->item,
+                $f[1]->id
+            )
+        );
+    }
+
+    public function test_enabled_transfer_rejects_open_work_order(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+
+        [$f, $unit] = $this->linkedFixture();
+
+        $destination = Company::query()->create([
+            'name' => 'PT Transfer '.Str::random(8),
+        ]);
+
+        $this->draftWorkOrder($f);
+
+        $before = $unit->events()->count();
+
+        try {
+            app(AssetWorkflow::class)->transferUnits(
+                $unit->item,
+                (int) $f[1]->id,
+                (int) $destination->id,
+                [$unit->id],
+                (int) $f[3]->id,
+                999001,
+                false
+            );
+
+            $this->fail('Expected open work order conflict.');
+        } catch (StockConflictException $e) {
+            $this->assertStringContainsString(
+                'Work Order',
+                $e->getMessage()
+            );
+        }
+
+        $this->assertSame('available', $unit->fresh()->status);
+
+        $this->assertSame(
+            (int) $f[1]->id,
+            (int) $unit->fresh()->company_id
+        );
+
+        $this->assertSame(
+            $before,
+            $unit->events()->count()
+        );
+
+        $this->assertSame(
+            1000,
+            app(InventoryLedger::class)->balance(
+                $unit->item,
+                $f[1]->id
+            )
+        );
+    }
+
+    public function test_enabled_transfer_rejects_approved_vehicle_loan(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+
+        [$f, $unit] = $this->linkedFixture();
+
+        $destination = Company::query()->create([
+            'name' => 'PT Transfer '.Str::random(8),
+        ]);
+
+        $loan = $this->loan($f);
+
+        $this->event($loan, $f[3]);
+
+        DB::table('maintenance_vehicle_loans')
+            ->where('id', $loan->id)
+            ->update(['status' => 'approved']);
+
+        $before = $unit->events()->count();
+
+        try {
+            app(AssetWorkflow::class)->transferUnits(
+                $unit->item,
+                (int) $f[1]->id,
+                (int) $destination->id,
+                [$unit->id],
+                (int) $f[3]->id,
+                999002,
+                false
+            );
+
+            $this->fail('Expected approved vehicle loan conflict.');
+        } catch (StockConflictException $e) {
+            $this->assertStringContainsString(
+                'peminjaman',
+                $e->getMessage()
+            );
+        }
+
+        $this->assertSame('available', $unit->fresh()->status);
+
+        $this->assertSame(
+            (int) $f[1]->id,
+            (int) $unit->fresh()->company_id
+        );
+
+        $this->assertSame(
+            $before,
+            $unit->events()->count()
+        );
+
+        $this->assertSame('approved', $loan->fresh()->status);
+    }
+
+    public function test_requested_vehicle_loan_does_not_reserve_asset(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+
+        [$f, $unit] = $this->linkedFixture();
+
+        $destination = Company::query()->create([
+            'name' => 'PT Transfer '.Str::random(8),
+        ]);
+
+        $loan = $this->loan($f);
+
+        app(AssetWorkflow::class)->transferUnits(
+            $unit->item,
+            (int) $f[1]->id,
+            (int) $destination->id,
+            [$unit->id],
+            (int) $f[3]->id,
+            999003,
+            false
+        );
+
+        $this->assertSame(
+            'in_transit',
+            $unit->fresh()->status
+        );
+
+        $this->assertSame(
+            'requested',
+            $loan->fresh()->status
+        );
+
+        $this->assertSame(
+            (int) $f[1]->id,
+            (int) $f[0]->fresh()->company_id
+        );
+
+        try {
+            app(AssetConflictGuard::class)
+                ->assertLoanInventoryAllowed($f[0]->id);
+
+            $this->fail('Asset in transit must not allow loan approval.');
+        } catch (StockConflictException $e) {
+            $this->assertStringContainsString(
+                'peminjaman',
+                $e->getMessage()
+            );
+        }
+    }
+
+    public function test_loan_approval_action_rejects_assigned_asset(): void
+    {
+        config(['asset_integration.conflict_guard_enabled' => true]);
+
+        [$f, $unit] = $this->linkedFixture();
+
+        [$asset, $company, $borrower, $actor] = $f;
+
+        $role = Role::findOrCreate(
+            'test_asset_guard_officer',
+            'web'
+        );
+
+        $actor->assignRole($role);
+
+        foreach (
+            [
+                'assets.manage',
+                'maintenance.vehicle-loans.view',
+                'maintenance.vehicle-loans.approve',
+            ] as $permission
+        ) {
+            $actor->givePermissionTo(
+                Permission::findOrCreate(
+                    $permission,
+                    'web'
+                )
+            );
+        }
+
+        MaintenanceUserCompanyScope::query()
+            ->forceCreate([
+                'user_id' => $actor->id,
+                'company_id' => $company->id,
+                'sequence_no' => 1,
+                'is_granted' => true,
+                'actor_id' => $borrower->id,
+                'reason' => 'Synthetic integration test scope',
+                'created_at' => now()->subMinute(),
+                'idempotency_key' => (string) Str::uuid(),
+                'fingerprint' => hash('sha256', (string) Str::uuid()),
+            ]);
+
+        $loan = $this->loan($f);
+
+        app(AssetWorkflow::class)->transition(
+            $unit,
+            $actor,
+            'assign',
+            [
+                'operation_key' => (string) Str::uuid(),
+                'holder_name' => 'Assigned holder',
+            ]
+        );
+
+        $before = $unit->events()->count();
+
+        try {
+            app(
+                DecideMaintenanceVehicleLoan::class
+            )->execute(
+                (int) $loan->id,
+                'approve',
+                0,
+                'Synthetic approval',
+                (string) Str::uuid(),
+                $actor->fresh()
+            );
+
+            $this->fail('Expected loan approval conflict.');
+        } catch (
+            HttpException $e
+        ) {
+            $this->assertSame(409, $e->getStatusCode());
+
+            $this->assertStringContainsString(
+                'peminjaman',
+                $e->getMessage()
+            );
+        }
+
+        $this->assertSame('requested', $loan->fresh()->status);
+
+        $this->assertSame(0, $loan->events()->count());
+
+        $this->assertSame('in_use', $unit->fresh()->status);
+
+        $this->assertSame(
+            'Assigned holder',
+            $unit->fresh()->holder_name
+        );
+
+        $this->assertSame(
+            $before,
+            $unit->events()->count()
+        );
+
+        $this->assertSame(
+            0,
+            app(InventoryLedger::class)->balance(
+                $unit->item,
+                $company->id
+            )
+        );
     }
 }

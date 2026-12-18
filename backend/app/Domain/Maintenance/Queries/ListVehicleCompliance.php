@@ -13,18 +13,26 @@ final class ListVehicleCompliance
 {
     public function __construct(private readonly ResolveDailyVehicleCompliance $resolve, private readonly ResolveOperationalCalendarDay $calendarDay) {}
 
-    public function paginate(string $date, CarbonImmutable $asOf, ?int $companyId, ?string $status, int $perPage, int $page): LengthAwarePaginator
-    {
+    public function paginate(
+        string $date,
+        CarbonImmutable $asOf,
+        ?int $companyId,
+        ?string $status,
+        int $perPage,
+        int $page,
+        ?callable $observe = null
+    ): LengthAwarePaginator {
         $end = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Asia/Jakarta')->addDay()->utc()->format('Y-m-d H:i:s');
 
-        return DB::transaction(function () use ($date, $asOf, $companyId, $status, $perPage, $page, $end): LengthAwarePaginator {
+        return DB::transaction(function () use ($date, $asOf, $companyId, $status, $perPage, $page, $end, $observe): LengthAwarePaginator {
             $query = MaintenanceVehicleProfile::query()->with('asset.company')
                 ->where(function ($q): void {
                     // Keep historical participants even if the current master is inactive or has changed.
                     $q->whereHas('operationalEnrollments')
                         ->orWhere(function ($legacy): void {
                             $legacy->whereIn('meter_mode', [
-                                MaintenanceVehicleProfile::METER_ODOMETER_KM, MaintenanceVehicleProfile::METER_BOTH,
+                                MaintenanceVehicleProfile::METER_ODOMETER_KM,
+                                MaintenanceVehicleProfile::METER_BOTH,
                             ])->whereHas('asset', fn ($asset) => $asset->where('asset_type', 'vehicle'));
                         });
                 })->where(function ($q) use ($end, $asOf): void {
@@ -52,8 +60,12 @@ final class ListVehicleCompliance
             foreach ($query->lazyById(100) as $profile) {
                 $row = $this->resolve->resolve($profile, $date, $asOf, reportCache: $calendarCache);
                 if (($companyId !== null && $row['obligation_company_id'] !== $companyId)
-                    || ($status !== null && $row['obligation_status'] !== $status)) {
+                    || ($status !== null && $row['obligation_status'] !== $status)
+                ) {
                     continue;
+                }
+                if ($observe !== null) {
+                    $observe($row);
                 }
                 if ($total >= $offset && count($items) < $perPage) {
                     $items[] = $row;

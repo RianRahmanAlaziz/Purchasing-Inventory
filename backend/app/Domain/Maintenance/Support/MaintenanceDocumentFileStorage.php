@@ -6,6 +6,7 @@ namespace App\Domain\Maintenance\Support;
 
 use App\Domain\Maintenance\Exceptions\MaintenanceDocumentFileException;
 use App\Domain\Maintenance\Models\MaintenanceDocumentFile;
+use App\Domain\Maintenance\Models\MaintenanceLeaseFile;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrderEvidence;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -57,12 +58,15 @@ final class MaintenanceDocumentFileStorage
         }
     }
 
-    public function verifiedBytes(MaintenanceDocumentFile|MaintenanceWorkOrderEvidence $file): string
-    {
+    public function verifiedBytes(
+        MaintenanceDocumentFile|MaintenanceWorkOrderEvidence|MaintenanceLeaseFile $file
+    ): string {
         $extension = MaintenanceDocumentFile::EXTENSIONS[$file->mime_type] ?? null;
-        if ($extension === null || ! str_ends_with($file->storage_key, '.'.$extension)
+        if (
+            $extension === null || ! str_ends_with($file->storage_key, '.'.$extension)
             || $file->size_bytes < 1 || $file->size_bytes > MaintenanceDocumentFile::MAX_BYTES
-            || preg_match('/\A[0-9a-f]{64}\z/', (string) $file->sha256) !== 1) {
+            || preg_match('/\A[0-9a-f]{64}\z/', (string) $file->sha256) !== 1
+        ) {
             throw new MaintenanceDocumentFileException('metadata_invalid', 409, 'Metadata berkas tidak valid.');
         }
 
