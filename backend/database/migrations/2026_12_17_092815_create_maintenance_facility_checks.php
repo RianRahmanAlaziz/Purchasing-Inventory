@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -93,6 +94,20 @@ return new class extends Migration
 
     public function down(): void
     {
+        foreach (
+            [
+                'maintenance_facility_followups',
+                'maintenance_facility_check_events',
+                'maintenance_facility_checks',
+            ] as $table
+        ) {
+            if (Schema::hasTable($table) && DB::table($table)->exists()) {
+                throw new RuntimeException(
+                    'Rollback ditolak: histori inspeksi fasilitas tersedia.'
+                );
+            }
+        }
+
         Schema::dropIfExists('maintenance_facility_followups');
         Schema::dropIfExists('maintenance_facility_check_events');
         Schema::dropIfExists('maintenance_facility_checks');

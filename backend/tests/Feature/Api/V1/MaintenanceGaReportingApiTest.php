@@ -258,4 +258,24 @@ final class MaintenanceGaReportingApiTest extends TestCase
                 .'&date_from=2026-01-01&date_to=2027-12-31'
         )->assertUnprocessable();
     }
+
+    public function test_integrity_audit_detects_invalid_facility_history(): void
+    {
+        [$company,, $manager] = $this->fixture();
+
+        $id = $this->facility($company, $manager, 'Synthetic audit');
+
+        DB::table('maintenance_facility_checks')
+            ->where('id', $id)
+            ->update(['status' => 'scheduled']);
+
+        $this->artisan('maintenance:audit')
+            ->expectsOutput('facility_history: '.$id)
+            ->assertExitCode(1);
+
+        $this->assertDatabaseHas('maintenance_facility_checks', [
+            'id' => $id,
+            'status' => 'scheduled',
+        ]);
+    }
 }

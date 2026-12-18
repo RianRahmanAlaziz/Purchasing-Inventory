@@ -7,7 +7,9 @@ namespace Tests\Feature\Api\V1;
 use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use App\Domain\Company\Models\Company;
 use App\Domain\Maintenance\Actions\ChangeMaintenanceCompanyScope;
+use App\Domain\Maintenance\Actions\CreateLocalMaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
+use App\Domain\Maintenance\Queries\BuildMaintenanceGaAuditReport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -298,5 +300,77 @@ final class MaintenanceFacilityCheckApiTest extends TestCase
 
         $this->postJson(self::URL.'/'.$id.'/followup', $payload)
             ->assertStatus(409);
+    }
+
+    public function test_roleless_inspector_cannot_receive_assignment(): void
+    {
+        $fixture = $this->fixture();
+
+        $fixture[2]->syncRoles([]);
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        Sanctum::actingAs($fixture[1]);
+
+        $payload = $this->payload($fixture);
+
+        $this->postJson(self::URL, $payload)
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing(
+            'maintenance_facility_checks',
+            ['idempotency_key' => $payload['idempotency_key']]
+        );
+    }
+
+    public function test_audit_excludes_inconsistent_request_history(): void
+    {
+        $fixture = $this->fixture();
+
+        $request = app(
+            CreateLocalMaintenanceRequest::class
+        )->create([
+            'asset_id' => $fixture[3]->id,
+            'description' => 'Synthetic audit request',
+            'idempotency_key' => (string) Str::uuid(),
+        ], $fixture[1])['row'];
+
+        $eventId = DB::table('maintenance_request_transitions')
+            ->insertGetId([
+                'request_id' => $request->id,
+                'sequence_no' => 1,
+                'from_status' => 'requested',
+                'to_status' => 'cancelled',
+                'actor_id' => $fixture[1]->id,
+                'reason' => 'Synthetic cancellation',
+                'idempotency_key' => (string) Str::uuid(),
+                'fingerprint' => hash('sha256', (string) Str::uuid()),
+                'created_at' => $request->created_at,
+            ]);
+
+        $report = app(
+            BuildMaintenanceGaAuditReport::class
+        );
+
+        $from = now('UTC')->subDay()->toDateTimeString();
+        $to = now('UTC')->addDay()->toDateTimeString();
+
+        $query = fn () => $report->query(
+            $fixture[0]->id,
+            [$fixture[0]->id],
+            $from,
+            $to,
+            'request'
+        );
+
+        $this->assertSame(1, $query()->count());
+
+        DB::table('maintenance_request_transitions')
+            ->where('id', $eventId)
+            ->update([
+                'created_at' => $request->created_at->copy()->subSecond(),
+            ]);
+
+        $this->assertSame(0, $query()->count());
     }
 }

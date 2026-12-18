@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Maintenance\Queries;
 
 use App\Domain\Item\Models\Item;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -62,6 +64,40 @@ final class BuildMaintenanceGaAuditReport
                             ->orWhere('r.reviewed_company_id', '<>', $companyId);
                     });
             });
+        if ($module === null || $module === 'request') {
+            $candidates = (clone $requests)
+                ->where('e.created_at', '>=', $fromUtc)
+                ->where('e.created_at', '<', $toUtc)
+                ->select('p.id')
+                ->distinct();
+
+            $resolver = app(ResolveMaintenanceRequestState::class);
+            $asOf = CarbonImmutable::now('UTC')->startOfSecond();
+
+            $excluded = [];
+
+            foreach (
+                MaintenanceRequest::query()
+                    ->whereIn('id', $candidates)
+                    ->lazyById(100) as $request
+            ) {
+                $state = $resolver->resolve($request, $asOf);
+
+                $effectiveCompany = $state['reviewed_company_id']
+                    ?? $request->reported_company_id;
+
+                if (
+                    $state['status'] === 'unknown'
+                    || (int) $effectiveCompany !== $companyId
+                ) {
+                    $excluded[] = (int) $request->id;
+                }
+            }
+
+            if ($excluded !== []) {
+                $requests->whereIntegerNotInRaw('p.id', $excluded);
+            }
+        }
 
         $queries['request'] = $this->project(
             $requests,

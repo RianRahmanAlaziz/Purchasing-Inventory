@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -73,6 +74,21 @@ return new class extends Migration
 
     public function down(): void
     {
+        foreach (
+            [
+                'maintenance_lease_files',
+                'maintenance_lease_monitor_events',
+                'maintenance_lease_terms',
+                'maintenance_leases',
+            ] as $table
+        ) {
+            if (Schema::hasTable($table) && DB::table($table)->exists()) {
+                throw new RuntimeException(
+                    'Rollback ditolak: histori kontrak sewa tersedia.'
+                );
+            }
+        }
+
         Schema::dropIfExists('maintenance_lease_files');
         Schema::dropIfExists('maintenance_lease_monitor_events');
         Schema::dropIfExists('maintenance_lease_terms');

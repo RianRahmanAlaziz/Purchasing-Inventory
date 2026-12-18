@@ -583,6 +583,7 @@ final class ManageMaintenanceFacilityChecks
     {
         abort_unless(
             $actor->is_active
+                && $actor->roles()->where('guard_name', 'web')->exists()
                 && app(ResolveMaintenanceCompanyScope::class)
                     ->allows($actor, $company),
             403
