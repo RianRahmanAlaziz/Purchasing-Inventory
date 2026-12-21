@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Distribution\Actions;
 
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Distribution\Exceptions\DistributionConflict;
 use App\Domain\Distribution\Models\Distribution;
 use App\Models\User;
@@ -27,7 +28,16 @@ final class RecordDistribution
 
         try {
             return DB::transaction(function () use ($data, $actor, $key, $fingerprint): Distribution {
-                $prior = $key === null ? null : Distribution::query()->where('creation_key', $key)->first();
+                $guardEnabled = (bool) config('asset_integration.conflict_guard_enabled', false);
+                if ($guardEnabled) {
+                    app(AssetTransactionCoordinator::class)->acquire();
+                }
+
+                $query = Distribution::query()->where('creation_key', $key);
+                if ($guardEnabled) {
+                    $query->lockForUpdate();
+                }
+                $prior = $key === null ? null : $query->first();
                 if ($prior !== null) {
                     return $this->replay($prior, $fingerprint);
                 }

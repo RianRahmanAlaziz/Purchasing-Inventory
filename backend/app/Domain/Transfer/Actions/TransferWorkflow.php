@@ -85,6 +85,7 @@ final class TransferWorkflow
         $this->permission($actor, 'inventory.transfer.send');
 
         return DB::transaction(function () use ($transfer, $actor): InventoryTransfer {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $locked = InventoryTransfer::query()->whereKey($transfer->id)->lockForUpdate()->firstOrFail();
             $lines = $locked->items()->orderBy('item_id')->get();
             if ($lines->isEmpty()) {
@@ -134,6 +135,7 @@ final class TransferWorkflow
         $this->permission($actor, 'inventory.transfer.receive');
 
         return DB::transaction(function () use ($transfer, $actor): InventoryTransfer {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $locked = InventoryTransfer::query()->whereKey($transfer->id)->lockForUpdate()->firstOrFail();
             $lines = $locked->items()->orderBy('item_id')->get();
             if ($lines->isEmpty()) {
@@ -179,6 +181,7 @@ final class TransferWorkflow
         $this->permission($actor, 'inventory.transfer.create');
 
         return DB::transaction(function () use ($transfer, $actor): InventoryTransfer {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $locked = InventoryTransfer::query()->whereKey($transfer->id)->lockForUpdate()->firstOrFail();
             if ($locked->status === 'cancelled') {
                 return $this->loaded($locked);

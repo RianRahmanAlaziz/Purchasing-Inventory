@@ -44,6 +44,17 @@ return [
             'after_commit' => false,
         ],
 
+        // Same database as the reminder ledger. First handoff writes the
+        // queue row and queued event atomically AFTER the intent commits.
+        'maintenance_reminders' => [
+            'driver' => 'database',
+            'connection' => null,
+            'table' => 'jobs',
+            'queue' => 'maintenance-reminders',
+            'retry_after' => 120,
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

@@ -16,6 +16,7 @@ final class SaveCategory
         // Kategori baru otomatis aktif jika tidak ditentukan.
         // Nilai false yang dikirim pengguna tetap dihormati.
         $data['is_active'] ??= true;
+        $data['is_atk'] ??= false;
 
         try {
             return DB::transaction(

@@ -25,6 +25,9 @@ final class ConfirmGoodsReceipt
     public function execute(GoodsReceipt $receipt, int $actorId): GoodsReceipt
     {
         return DB::transaction(function () use ($receipt, $actorId): GoodsReceipt {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             // Semua konfirmasi GRN pada PO yang sama diserialisasikan melalui lock PO.
             // OrderStatusSync dan workflow supplier juga menggunakan PO -> Order.
             $po = PurchaseOrder::query()->lockForUpdate()

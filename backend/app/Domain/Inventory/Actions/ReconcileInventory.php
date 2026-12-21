@@ -16,6 +16,9 @@ final class ReconcileInventory
     public function execute(array $data, int $actorId): StockMovement
     {
         return DB::transaction(function () use ($data, $actorId): StockMovement {
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+            }
             $item = Item::query()->lockForUpdate()->findOrFail($data['item_id']);
             $quantity = StockDecimal::parse($data['quantity']);
             if ($quantity <= 0 || $item->item_type === 'office_asset') {

@@ -6,6 +6,7 @@ namespace App\Domain\Inventory\Models;
 
 use App\Domain\Company\Models\Company;
 use App\Domain\Item\Models\Item;
+use App\Domain\Maintenance\Models\MaintenancePartIssue;
 use App\Domain\Transfer\Models\InventoryTransferItem;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -50,6 +51,11 @@ final class StockMovement extends Model
     public function toCompany(): BelongsTo
     {
         return $this->belongsTo(Company::class, 'to_company_id')->withTrashed();
+    }
+
+    public function maintenancePartIssue(): BelongsTo
+    {
+        return $this->belongsTo(MaintenancePartIssue::class, 'maintenance_part_issue_id');
     }
 
     public function transferItem(): BelongsTo

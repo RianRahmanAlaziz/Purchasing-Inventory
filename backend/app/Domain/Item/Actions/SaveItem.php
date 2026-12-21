@@ -57,6 +57,9 @@ final class SaveItem
 
         try {
             return DB::transaction(function () use ($item, $data): Item {
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                    app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                }
                 $locked = Item::query()->lockForUpdate()
                     ->findOrFail($item->getKey());
                 if (isset($data['unit']) && $data['unit'] !== $locked->unit) {
@@ -65,6 +68,14 @@ final class SaveItem
                     }
                 }
                 if (isset($data['item_type']) && $data['item_type'] !== $locked->item_type) {
+                    // Maintenance registration and classification serialize on this Item lock.
+                    if ($data['item_type'] !== 'office_asset' && $locked->is_asset_trackable) {
+                        throw ValidationException::withMessages(['item_type' => ['Nonaktifkan eligibility Maintenance melalui proses klasifikasi sebelum mengubah jenis barang.']]);
+                    }
+                    if (DB::table('maintenance_assets')->where('item_id', $locked->id)
+                        ->lockForUpdate()->first(['id']) !== null) {
+                        throw ValidationException::withMessages(['item_type' => ['Barang memiliki profil atau riwayat aset Maintenance dan tidak dapat diubah jenisnya.']]);
+                    }
                     if (DB::table('office_assets')->where('item_id', $locked->id)->exists()) {
                         throw ValidationException::withMessages(['item_type' => ['Barang yang telah memiliki identitas aset tidak dapat diubah jenisnya.']]);
                     }

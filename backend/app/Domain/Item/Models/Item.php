@@ -40,6 +40,7 @@ final class Item extends Model
             'is_low_stock' => 'boolean',
             'awaiting_first_receipt' => 'boolean',
             'unit_locked' => 'boolean',
+            'is_asset_trackable' => 'boolean',
         ];
     }
 
@@ -55,22 +56,35 @@ final class Item extends Model
 
     public function assetHolders(): HasMany
     {
-        return $this->assets()->select('item_id', 'company_id', 'holder_name')
+        return $this->assets()
+            ->select('item_id', 'company_id', 'holder_name')
             ->selectRaw('COUNT(*) as quantity')
-            ->where('status', 'in_use')->whereNotNull('holder_name')
+            ->where('status', 'in_use')
+            ->whereNotNull('holder_name')
             ->groupBy('item_id', 'company_id', 'holder_name')
-            ->orderBy('company_id')->orderBy('holder_name')->with('company:id,name');
+            ->orderBy('company_id')
+            ->orderBy('holder_name')
+            ->with('company:id,name');
     }
 
     public static function stockExpression(?int $companyId = null): string
     {
-        return $companyId === null ? 'items.stock_quantity'
-            : '(SELECT COALESCE(SUM(quantity), 0) FROM inventory_balances WHERE item_id = items.id AND company_id = '.(int) $companyId.')';
+        return $companyId === null
+            ? 'items.stock_quantity'
+            : '(SELECT COALESCE(SUM(quantity), 0) FROM inventory_balances WHERE item_id = items.id AND company_id = ' . (int) $companyId . ')';
     }
 
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    // Current master classification, not a historical category snapshot.
+    // Operational active/received/location filters remain independent.
+    public function scopeAtk(Builder $query): Builder
+    {
+        return $query->where('items.item_type', 'consumable')
+            ->whereHas('category', static fn (Builder $category) => $category->where('categories.is_atk', true));
     }
 
     public function scopeInInventory(Builder $query): Builder
@@ -79,25 +93,37 @@ final class Item extends Model
     }
 
     // MySQL DECIMAL dibandingkan di SQL, tidak dengan float PHP.
-    public function scopeWithStockAlert(Builder $query, ?int $companyId = null): Builder
-    {
+    public function scopeWithStockAlert(
+        Builder $query,
+        ?int $companyId = null
+    ): Builder {
         $stock = self::stockExpression($companyId);
 
-        return $query->select('items.*')->selectRaw(self::unitLockExpression().' AS unit_locked')->selectRaw($stock.' AS company_stock_quantity')->selectRaw(
-            'CASE WHEN '.$stock.' <= items.minimum_stock THEN 1 ELSE 0 END AS is_low_stock'
-        )->selectRaw("CASE WHEN {$stock} <= items.minimum_stock THEN 'low_stock'
-            WHEN {$stock} > items.maximum_stock THEN 'overstock' ELSE 'normal_stock' END AS stock_level");
+        return $query
+            ->select('items.*')
+            ->selectRaw(self::unitLockExpression() . ' AS unit_locked')
+            ->selectRaw($stock . ' AS company_stock_quantity')
+            ->selectRaw(
+                'CASE WHEN ' . $stock . ' <= items.minimum_stock THEN 1 ELSE 0 END AS is_low_stock'
+            )
+            ->selectRaw(
+                "CASE WHEN {$stock} <= items.minimum_stock THEN 'low_stock'
+                WHEN {$stock} > items.maximum_stock THEN 'overstock'
+                ELSE 'normal_stock' END AS stock_level"
+            );
     }
 
     public static function unitLockExpression(): string
     {
         return '(items.stock_quantity <> 0'
-            .' OR EXISTS (SELECT 1 FROM inventory_balances WHERE inventory_balances.item_id = items.id AND quantity <> 0)'
-            .' OR EXISTS (SELECT 1 FROM stock_movements WHERE stock_movements.item_id = items.id)'
-            .' OR EXISTS (SELECT 1 FROM purchase_order_items WHERE purchase_order_items.item_id = items.id)'
-            .' OR EXISTS (SELECT 1 FROM distribution_items WHERE distribution_items.item_id = items.id)'
-            .' OR EXISTS (SELECT 1 FROM inventory_transfer_items WHERE inventory_transfer_items.item_id = items.id)'
-            .' OR EXISTS (SELECT 1 FROM office_assets WHERE office_assets.item_id = items.id))';
+            . ' OR EXISTS (SELECT 1 FROM inventory_balances WHERE inventory_balances.item_id = items.id AND quantity <> 0)'
+            . ' OR EXISTS (SELECT 1 FROM stock_movements WHERE stock_movements.item_id = items.id)'
+            . ' OR EXISTS (SELECT 1 FROM purchase_order_items WHERE purchase_order_items.item_id = items.id)'
+            . ' OR EXISTS (SELECT 1 FROM distribution_items WHERE distribution_items.item_id = items.id)'
+            . ' OR EXISTS (SELECT 1 FROM inventory_transfer_items WHERE inventory_transfer_items.item_id = items.id)'
+            . ' OR EXISTS (SELECT 1 FROM office_assets WHERE office_assets.item_id = items.id)'
+            . ' OR EXISTS (SELECT 1 FROM maintenance_assets WHERE maintenance_assets.item_id = items.id)'
+            . ' OR EXISTS (SELECT 1 FROM maintenance_work_order_parts WHERE maintenance_work_order_parts.item_id = items.id))';
     }
 
     public function unitIsLocked(): bool
@@ -106,11 +132,19 @@ final class Item extends Model
             return (bool) $this->unit_locked;
         }
 
-        return (bool) self::query()->whereKey($this->id)->selectRaw(self::unitLockExpression().' AS unit_locked')->firstOrFail()->unit_locked;
+        return (bool) self::query()
+            ->whereKey($this->id)
+            ->selectRaw(self::unitLockExpression() . ' AS unit_locked')
+            ->firstOrFail()
+            ->unit_locked;
     }
 
     public function scopeLowStock(Builder $query): Builder
     {
-        return $query->whereColumn('items.stock_quantity', '<=', 'items.minimum_stock');
+        return $query->whereColumn(
+            'items.stock_quantity',
+            '<=',
+            'items.minimum_stock'
+        );
     }
 }
