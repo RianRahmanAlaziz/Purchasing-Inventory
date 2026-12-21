@@ -67,11 +67,6 @@ final class CompanyPoPrefixApiTest extends TestCase
         return PurchaseOrder::query()->findOrFail($id);
     }
 
-    private function number(PurchaseOrder $po, string $prefix): string
-    {
-        return $prefix.'-'.str_pad((string) $po->id, 6, '0', STR_PAD_LEFT);
-    }
-
     public function test_company_prefix_is_optional_normalized_and_available_in_existing_suggestions(): void
     {
         $id = $this->postJson('/api/v1/companies', ['name' => 'PT Numbering Second', 'po_prefix' => ' rjp '])
@@ -91,7 +86,7 @@ final class CompanyPoPrefixApiTest extends TestCase
         $this->postJson('/api/v1/companies', ['name' => 'PT Numbering Without Code'])->assertCreated()->assertJsonPath('data.po_prefix', null);
         $this->patchJson('/api/v1/companies/'.$this->company->id, ['po_prefix' => '   '])->assertOk()->assertJsonPath('data.po_prefix', null);
         $po = $this->createPo();
-        $this->assertSame($this->number($po, 'PO'), $po->po_number);
+        $this->assertSame('PO-000001', $po->po_number);
         $this->assertSame('PO', $po->po_number_prefix);
     }
 
@@ -108,18 +103,44 @@ final class CompanyPoPrefixApiTest extends TestCase
         $this->assertSame('SMT', $this->company->fresh()->po_prefix);
     }
 
-    public function test_new_po_numbers_use_each_issuer_prefix_and_the_existing_global_id_sequence(): void
+    public function test_new_po_numbers_use_independent_issuer_sequences_and_shared_master_item(): void
     {
         $beforeStock = (string) $this->item->fresh()->stock_quantity;
         $beforeMovements = DB::table('stock_movements')->count();
         foreach ([$this->company, Company::query()->create(['name' => 'PT Radian Numbering', 'po_prefix' => 'RJP']), Company::query()->create(['name' => 'PT Utama Numbering', 'po_prefix' => 'URS'])] as $company) {
             $po = $this->createPo($company);
-            $this->assertSame($this->number($po, $company->po_prefix), $po->po_number);
+            $this->assertSame($company->po_prefix.'-000001', $po->po_number);
             $this->assertSame($company->po_prefix, $po->po_number_prefix);
             $this->getJson('/api/v1/purchase-orders/'.$po->id)->assertOk()->assertJsonPath('data.po_number', $po->po_number);
         }
+        $this->assertSame('SMT-000002', $this->createPo($this->company)->po_number);
         $this->assertSame($beforeStock, (string) $this->item->fresh()->stock_quantity);
         $this->assertSame($beforeMovements, DB::table('stock_movements')->count());
+    }
+
+    public function test_deleted_and_reassigned_drafts_do_not_release_their_sequence_numbers(): void
+    {
+        $first = $this->createPo();
+        $first->delete();
+        $second = $this->createPo();
+        $this->assertSame('SMT-000002', $second->po_number);
+        $destination = Company::query()->create(['name' => 'PT Sequence Destination', 'po_prefix' => 'RJP']);
+        $this->patchJson('/api/v1/purchase-orders/'.$second->id, ['company_id' => $destination->id])
+            ->assertOk()->assertJsonPath('data.po_number', 'RJP-000001');
+        $this->assertSame('SMT-000003', $this->createPo()->po_number);
+        $this->assertSame('SMT-000001', PurchaseOrder::withTrashed()->findOrFail($first->id)->po_number);
+    }
+
+    public function test_number_allocation_rolls_back_with_the_caller_transaction(): void
+    {
+        DB::beginTransaction();
+        try {
+            $this->assertSame('SMT-000001', $this->createPo()->po_number);
+        } finally {
+            DB::rollBack();
+        }
+
+        $this->assertSame('SMT-000001', $this->createPo()->po_number);
     }
 
     public function test_company_rename_or_prefix_change_does_not_renumber_existing_po_or_its_snapshot(): void
@@ -132,7 +153,7 @@ final class CompanyPoPrefixApiTest extends TestCase
         $this->assertSame('SMT', $po->fresh()->po_number_prefix);
         $this->assertSame($snapshot, $po->fresh()->company_snapshot);
         $next = $this->createPo();
-        $this->assertSame($this->number($next, 'NEW'), $next->po_number);
+        $this->assertSame('NEW-000002', $next->po_number);
     }
 
     public function test_legacy_numbers_never_change_even_when_its_draft_switches_issuer_company(): void
@@ -152,23 +173,23 @@ final class CompanyPoPrefixApiTest extends TestCase
         $fallback = Company::query()->create(['name' => 'PT Draft Without Code']);
         $beforeMovements = DB::table('stock_movements')->count();
         $beforeStock = (string) $this->item->fresh()->stock_quantity;
-        $this->patchJson('/api/v1/purchase-orders/'.$po->id, ['company_id' => $other->id])->assertOk()->assertJsonPath('data.id', $po->id)->assertJsonPath('data.po_number', $this->number($po, 'RJP'));
+        $this->patchJson('/api/v1/purchase-orders/'.$po->id, ['company_id' => $other->id])->assertOk()->assertJsonPath('data.id', $po->id)->assertJsonPath('data.po_number', 'RJP-000001');
         $this->assertSame('RJP', $po->fresh()->po_number_prefix);
         $this->assertSame($other->name, $po->fresh()->company_snapshot['name']);
-        $this->patchJson('/api/v1/purchase-orders/'.$po->id, ['company_id' => $fallback->id])->assertOk()->assertJsonPath('data.po_number', $this->number($po, 'PO'));
+        $this->patchJson('/api/v1/purchase-orders/'.$po->id, ['company_id' => $fallback->id])->assertOk()->assertJsonPath('data.po_number', 'PO-000001');
         $this->assertSame('PO', $po->fresh()->po_number_prefix);
         $this->assertSame($beforeStock, (string) $this->item->fresh()->stock_quantity);
         $this->assertSame($beforeMovements, DB::table('stock_movements')->count());
     }
 
-    public function test_existing_colliding_legacy_code_is_preserved_and_new_number_uses_the_existing_collision_fallback(): void
+    public function test_existing_colliding_legacy_code_is_preserved_and_new_number_advances(): void
     {
         $po = $this->createPo();
         $legacy = $this->createPo();
         $destination = Company::query()->create(['name' => 'PT Collision Destination', 'po_prefix' => 'URS']);
-        $collision = $this->number($po, 'URS');
+        $collision = 'URS-000001';
         DB::table('purchase_orders')->where('id', $legacy->id)->update(['po_number' => $collision, 'po_number_prefix' => null]);
-        $this->patchJson('/api/v1/purchase-orders/'.$po->id, ['company_id' => $destination->id])->assertOk()->assertJsonPath('data.po_number', $collision.'-1');
+        $this->patchJson('/api/v1/purchase-orders/'.$po->id, ['company_id' => $destination->id])->assertOk()->assertJsonPath('data.po_number', 'URS-000002');
         $this->assertSame($collision, $legacy->fresh()->po_number);
         $this->assertSame('URS', $po->fresh()->po_number_prefix);
     }

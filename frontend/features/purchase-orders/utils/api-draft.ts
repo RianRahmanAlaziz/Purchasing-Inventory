@@ -115,8 +115,15 @@ export function poPayload(input: PayloadInput) {
   if (input.supplierId ? !id.test(input.supplierId) : !input.supplierName?.trim()) throw new Error("Isi nama supplier.");
   if (!input.lines.length || input.lines.length > 100) throw new Error("Isi 1 hingga 100 barang pada PO.");
   if (input.taxScope === "order" && input.orderRateIds.some(value => !id.test(value))) throw new Error("Pilih ulang pajak dari database.");
-  const linked = input.lines.filter(line => line.itemId).map(line => line.itemId);
-  if (new Set(linked).size !== linked.length) throw new Error("Barang yang sama cukup ditulis pada satu baris.");
+  const linked = new Map<string, number>();
+  input.lines.forEach((line, index) => {
+    if (!line.itemId) return;
+    const first = linked.get(line.itemId);
+    if (first !== undefined) {
+      throw new Error(`Baris ${first + 1} dan ${index + 1} memilih master barang yang sama. Barang yang sama cukup ditulis pada satu baris.`);
+    }
+    linked.set(line.itemId, index);
+  });
   const items = input.lines.map((line, index) => {
     if ((line.itemId && !id.test(line.itemId)) || !line.itemName.trim() || !line.description.trim() || !line.unit.trim()) throw new Error("Isi nama, deskripsi, dan satuan barang " + (index + 1) + ".");
     if (line.categoryId && !id.test(line.categoryId)) throw new Error("Pilih kategori barang yang valid.");

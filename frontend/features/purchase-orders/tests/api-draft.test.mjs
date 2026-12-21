@@ -43,6 +43,16 @@ test("barang duplikat, ID kosong, eksponen harga, serta diskon tidak valid diceg
   assert.throws(() => poPayload({ ...input(), taxScope: "order", orderRateIds: ["legacy"] }), /Pilih ulang pajak/);
 });
 
+test("master barang yang sama dapat dipakai di PO PT lain; duplikat di satu PO menunjuk nomor baris", () => {
+  const lines = [line, { ...line, id: "second", itemId: "4" }];
+  for (const companyId of ["1", "2", "3"]) {
+    const body = poPayload({ ...input(), companyId, lines });
+    assert.equal(body.company_id, Number(companyId));
+    assert.deepEqual(body.items.map(item => item.item_id), [3, 4]);
+  }
+  assert.throws(() => poPayload({ ...input(), lines: [line, { ...line, id: "second" }] }), /Baris 1 dan 2/);
+});
+
 test("kop surat berasal dari snapshot PO meski master perusahaan berubah", () => {
   assert.deepEqual(snapshotCompany({ id: 1, company_snapshot: { id: 9, name: "PT Lama", address: "Alamat lama" } }),
     { id: "9", name: "PT Lama", address: "Alamat lama", phone: "", email: "", logo: "" });

@@ -266,7 +266,7 @@ final class PurchaseOrderApiTest extends TestCase
             ->assertJsonPath('data.items.0.sku', 'PO-SKU-01')
             ->assertJsonPath('data.subtotal', '1000000.00')
             ->assertJsonPath('data.order', null);
-        $response->assertJsonPath('data.po_number', sprintf('PO-%06d', $response->json('data.id')));
+        $response->assertJsonPath('data.po_number', 'PO-000001');
         $this->assertDatabaseCount('purchase_orders', 1);
         $this->assertDatabaseCount('orders', 0);
         $this->assertSame('0.000', (string) $this->item->fresh()->stock_quantity);
