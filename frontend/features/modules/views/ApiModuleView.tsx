@@ -97,8 +97,8 @@ function Cell({ row, column }: { row: Row; column: Column }) {
   if (column.format !== "status" || value == null) return <>{text(row, column)}</>;
   const tone = column.key === "is_low_stock" ? (value ? "amber" : "green")
     : ["rejected", "cancelled", "discrepancy", "overstock", false].includes(value as string | boolean) ? "red"
-    : ["pending", "pending_approval", "pending_verification", "requested", "preparing", "overdue", "unpaid", "low_stock", "not_uploaded"].includes(String(value)) ? "amber"
-    : ["approved", "completed", "fully_received", "received_by_employee", "verified", "paid", "normal_stock", "uploaded", true].includes(value as string | boolean) ? "green" : "blue";
+      : ["pending", "pending_approval", "pending_verification", "requested", "preparing", "overdue", "unpaid", "low_stock", "not_uploaded"].includes(String(value)) ? "amber"
+        : ["approved", "completed", "fully_received", "received_by_employee", "verified", "paid", "normal_stock", "uploaded", true].includes(value as string | boolean) ? "green" : "blue";
   return <Badge tone={tone}>{text(row, column)}</Badge>;
 }
 
@@ -127,10 +127,10 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
   const canCorrect = config.endpoint === "goods-receipts" && Boolean(row.confirmed_at)
     && user.permissions.includes("grn.create") && user.permissions.includes("inventory.adjust");
   if (correcting && canCorrect && detail.data) return <GoodsReceiptCorrectionModal row={row} close={() => setCorrecting(false)}
-    saved={() => { setCorrecting(false); setCorrectionNotice("Koreksi tersimpan. Stok dan progres pesanan diperbarui dengan riwayat audit."); refresh(); }}/>;
+    saved={() => { setCorrecting(false); setCorrectionNotice("Koreksi tersimpan. Stok dan progres pesanan diperbarui dengan riwayat audit."); refresh(); }} />;
   if (editingTransactionNumber && canEditTransactionNumber && detail.data) return <DistributionTransactionNumberDialog
     row={row} close={() => setEditingTransactionNumber(false)}
-    saved={() => { setEditingTransactionNumber(false); setTransactionNumberNotice("No. Transaksi tersimpan. Perubahan tercatat dalam riwayat."); refresh(); }}/>;
+    saved={() => { setEditingTransactionNumber(false); setTransactionNumberNotice("No. Transaksi tersimpan. Perubahan tercatat dalam riwayat."); refresh(); }} />;
   return <Modal title={"Detail " + config.title} className="order-editor-modal" onClose={() => { if (!busy) close(); }}>
     <div className="po-form-body">
       {detail.loading && <p className="form-hint" role="status">Memuat detail...</p>}
@@ -139,14 +139,14 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
       {correctionNotice && <p className="form-hint" role="status">{correctionNotice}</p>}
       {transactionNumberNotice && <p className="form-hint" role="status">{transactionNumberNotice}</p>}
       <div className="detail-grid">{[...config.columns, ...(config.details ?? [])].map(column =>
-        <p key={column.key}>{column.label}<strong><Cell row={row} column={column}/></strong></p>)}</div>
+        <p key={column.key}>{column.label}<strong><Cell row={row} column={column} /></strong></p>)}</div>
       {config.endpoint === "items" && row.item_type === "office_asset" && user.permissions.includes("assets.view") && <p className="form-hint">
         PIC mengikuti pemegang setiap kode aset. <Link className="text-link" href={"/assets?item_id=" + row.id + (companyId ? "&company_id=" + companyId : "")}>Lihat unit dan kelola pemegang aset</Link>
       </p>}
       {transactionNumberEvents.length > 0 && <section className="distribution-number-history">
         <h3>Riwayat No. Transaksi</h3>
         {transactionNumberEvents.map(event => <p key={event.id}>
-          <strong>{text(event, { key: "created_at", label: "Waktu", format: "datetime" })}</strong><br/>{String(event.notes ?? "No. Transaksi diperbarui.")}
+          <strong>{text(event, { key: "created_at", label: "Waktu", format: "datetime" })}</strong><br />{String(event.notes ?? "No. Transaksi diperbarui.")}
         </p>)}
       </section>}
       {Boolean(cancellation) && <section>
@@ -159,7 +159,7 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
           { key: "cancellation.decided_at", label: "Waktu keputusan", format: "datetime" },
           { key: "cancellation.rejection_reason", label: "Alasan penolakan" },
         ] satisfies Column[]).filter(column => get(row, column.key) != null).map(column =>
-          <p key={column.key}>{column.label}<strong><Cell row={row} column={column}/></strong></p>)}</div>
+          <p key={column.key}>{column.label}<strong><Cell row={row} column={column} /></strong></p>)}</div>
       </section>}
       {config.groups?.map(group => {
         const rows = records(row, group.key);
@@ -168,7 +168,7 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
           <div className="table-scroll"><table>
             <thead><tr>{group.columns.map(column => <th key={column.key}>{column.label}</th>)}</tr></thead>
             <tbody>{rows.map((line, index) => <tr key={line.id ?? index}>{group.columns.map(column =>
-              <td key={column.key}><Cell row={line} column={column}/></td>)}</tr>)}</tbody>
+              <td key={column.key}><Cell row={line} column={column} /></td>)}</tr>)}</tbody>
           </table></div>
         </section>;
       })}
@@ -190,7 +190,7 @@ function Details({ row: summary, config, close, edit, act, preview, revision, re
       </section>}
       {config.endpoint === "purchase-orders" && !detail.error && detail.data && <PoInvoiceDocument
         purchaseOrderId={row.id} fileName={typeof row.invoice_file_name === "string" ? row.invoice_file_name : null}
-        canUpload={!!config.mutations?.edit && user.permissions.includes("po.update")} loading={detail.loading} saved={refresh}/>}
+        canUpload={!!config.mutations?.edit && user.permissions.includes("po.update")} loading={detail.loading} saved={refresh} />}
     </div>
     <div className="modal-actions api-actions">
       {config.endpoint === "documents" && Boolean(row.file_name) &&
@@ -234,9 +234,11 @@ function OperationDialog({ row, config, operation, close, done, companyId: initi
       const body = operation.location ? { company_id: Number(companyId) } : operation.adjustment
         ? { company_id: Number(companyId), expected_quantity: String(balance.data?.stock_quantity), target_quantity: target.trim(), reason: reason.trim() }
         : operation.reconcile ? { item_id: row.id, company_id: Number(companyId), quantity: target.trim(), reason: reason.trim(), idempotency_key: idempotencyKey }
-        : operation.assetAction ? { holder_name: holderName.trim(), condition, reason: reason.trim(), operation_key: idempotencyKey,
-          ...(operation.assetAction === "condition" ? { serial_number: serialNumber.trim() || null } : {}) }
-        : operation.reason ? { reason: reason.trim() } : undefined;
+          : operation.assetAction ? {
+            holder_name: holderName.trim(), condition, reason: reason.trim(), operation_key: idempotencyKey,
+            ...(operation.assetAction === "condition" ? { serial_number: serialNumber.trim() || null } : {})
+          }
+            : operation.reason ? { reason: reason.trim() } : undefined;
       const { data: updated } = await api<Row>(path, {
         method: operation.method ?? "POST", body,
         headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
@@ -251,29 +253,29 @@ function OperationDialog({ row, config, operation, close, done, companyId: initi
   return <Modal title={operation.label} onClose={() => { if (!busy) close(); }}>
     <form className="order-form company-form" onSubmit={event => void submit(event)}>
       <p>{operation.location ? "Pilih PT asal untuk " : operation.method === "DELETE" ? "Hapus data " : "Konfirmasi aksi untuk "}{text(row, config.columns[0])}?</p>
-      {operation.location && <CompanySelect required value={companyId} onChange={setCompanyId} label="PT asal distribusi" disabled={busy}/>}
+      {operation.location && <CompanySelect required value={companyId} onChange={setCompanyId} label="PT asal distribusi" disabled={busy} />}
       {operation.adjustment && <>
-        <CompanySelect required value={companyId} onChange={value => { setCompanyId(value); setTarget(""); }} label="PT penyesuaian stok" disabled={busy}/>
+        <CompanySelect required value={companyId} onChange={value => { setCompanyId(value); setTarget(""); }} label="PT penyesuaian stok" disabled={busy} />
         {balance.loading && <p role="status">Memuat saldo PT...</p>}
         {balance.error && <p className="form-error" role="alert">{balance.error}</p>}
         {balance.data && <p>Saldo PT saat ini {formatQuantity(balance.data.stock_quantity)} {String(row.unit)}</p>}
-        <label>Saldo yang benar<DecimalInput required min="0" whole={row.item_type === "office_asset"} value={target} onChange={setTarget}/></label>
+        <label>Saldo yang benar<DecimalInput required min="0" whole={row.item_type === "office_asset"} value={target} onChange={setTarget} /></label>
         <p className="form-hint">Format Indonesia: 1.000 berarti seribu; 1,5 berarti satu setengah.</p>
       </>}
       {operation.reconcile && <>
         <p>Stok lama belum dipetakan: {formatQuantity(row.unallocated_quantity)} {String(row.unit)}. Tetapkan lokasi berdasarkan pemeriksaan fisik.</p>
-        <CompanySelect required value={companyId} onChange={setCompanyId} label="PT pemilik stok lama" disabled={busy}/>
-        <label>Jumlah dipetakan<DecimalInput required min="0.001" value={target} onChange={setTarget}/></label>
+        <CompanySelect required value={companyId} onChange={setCompanyId} label="PT pemilik stok lama" disabled={busy} />
+        <label>Jumlah dipetakan<DecimalInput required min="0.001" value={target} onChange={setTarget} /></label>
       </>}
       {operation.assetAction && <>
-        {["assign", "reassign"].includes(operation.assetAction) && <label>Nama pemegang<input required maxLength={200} value={holderName} onChange={event => setHolderName(event.target.value)}/></label>}
+        {["assign", "reassign"].includes(operation.assetAction) && <label>Nama pemegang<input required maxLength={200} value={holderName} onChange={event => setHolderName(event.target.value)} /></label>}
         {["return", "condition"].includes(operation.assetAction) && <label>Kondisi setelah pemeriksaan<select value={condition} onChange={event => setCondition(event.target.value)}>
           <option value="good">Baik</option><option value="fair">Cukup baik</option><option value="damaged">Rusak</option>
         </select></label>}
-        {operation.assetAction === "condition" && <label>Serial number pabrik (opsional)<input maxLength={120} value={serialNumber} onChange={event => setSerialNumber(event.target.value)}/></label>}
+        {operation.assetAction === "condition" && <label>Serial number pabrik (opsional)<input maxLength={120} value={serialNumber} onChange={event => setSerialNumber(event.target.value)} /></label>}
       </>}
       {(operation.reason || operation.adjustment || operation.reconcile || operation.assetAction) && <label>Alasan<textarea required minLength={5} maxLength={operation.adjustment || operation.reconcile || operation.assetAction ? 1000 : 2000}
-        value={reason} onChange={event => setReason(event.target.value)}/></label>}
+        value={reason} onChange={event => setReason(event.target.value)} /></label>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="modal-actions"><Button type="button" variant="secondary" disabled={busy} onClick={close}>Kembali</Button><Button type="submit" variant={operation.variant} disabled={busy || (!!operation.adjustment && (!companyId || balance.loading || !balance.data))}>{busy ? "Memproses..." : operation.label}</Button></div>
     </form>
@@ -292,7 +294,12 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const params = useSearchParams();
   const companyId = /^[1-9]\d*$/.test(params.get("company_id") ?? "") ? params.get("company_id")! : "";
   const assetItemId = slug === "assets" && /^[1-9]\d*$/.test(params.get("item_id") ?? "") ? params.get("item_id")! : "";
-  const companyScoped = ["items", "stock-movements", "assets"].includes(slug);
+  const companyScoped = [
+    "items",
+    "stock-movements",
+    "assets",
+    "purchase-orders",
+  ].includes(slug);
   const typeFilter = slug === "items" ? inventoryItemType(params.get("item_type")) : "";
   const [typeState, setType] = useState({ filter: typeFilter, value: typeFilter });
   const itemType = slug === "items" ? (typeState.filter === typeFilter ? typeState.value : typeFilter) : "";
@@ -379,7 +386,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
     if (newItem) clearFilters();
     setNotice(newItem ? "Barang baru tersimpan dengan stok 0. Buka rincian barang lalu pilih Sesuaikan stok PT untuk mencatat jumlah dan lokasi stok."
       : slug === "goods-receipts" ? "Penerimaan tersimpan dan stok PT tujuan diperbarui."
-      : slug === "distributions" ? "Distribusi selesai dan stok PT asal diperbarui." : "Perubahan berhasil disimpan.");
+        : slug === "distributions" ? "Distribusi selesai dan stok PT asal diperbarui." : "Perubahan berhasil disimpan.");
     closeSelection();
     refresh();
   }
@@ -434,33 +441,35 @@ export function ApiModuleView({ slug }: { slug: string }) {
 
   return <>
     <div className="page-heading"><div>
-      <div className="eyebrow"><span className="status-dot"/> WORKSPACE / OPERASIONAL</div>
+      <div className="eyebrow"><span className="status-dot" /> WORKSPACE / OPERASIONAL</div>
       <h1>{config.title}</h1><p>{config.description}</p>
     </div><div className="heading-actions">
-      {slug === "items" && canAccessModule(user, "categories") && <Link className="button secondary" href="/categories">Kelola Kategori Produk</Link>}
-      <ExportButton disabled={loading || !!error} filename={slug + ".csv"} columns={config.columns.map(column => column.label)}
-        records={filtered.map(row => ({ date: datePart(get(row, config.date)), cells: config.columns.map(column => {
-          const value = get(row, column.key);
-          return typeof value === "string" && column.format === "money" ? value : text(row, column);
-        }) }))}/>
-      {slug === "tax-rates" && canCreate && <Button variant="secondary" disabled={importingPpn} onClick={() => void importPpn()}>
-        {importingPpn ? "Mengimpor PPN..." : "Impor PPN Nonmewah"}
-      </Button>}
-      {slug === "items" && canCreate && <>
-        <a className="button secondary" href="/api/items/import/template" download>Template Excel</a>
-        <Button variant="secondary" onClick={() => setSelection({ mode: "import" })}><Icon name="file" size={17}/> Impor Excel</Button>
-      </>}
-      {canCreate && <Button disabled={slug !== "purchase-orders" && (loading || !!error)} onClick={() => { setNotice(""); setSelection({ mode: "create" }); }}>
-        <Icon name="plus" size={17}/>{createLabel}
-      </Button>}
-    </div></div>
+        {slug === "items" && canAccessModule(user, "categories") && <Link className="button secondary" href="/categories">Kelola Kategori Produk</Link>}
+        <ExportButton disabled={loading || !!error} filename={slug + ".csv"} columns={config.columns.map(column => column.label)}
+          records={filtered.map(row => ({
+            date: datePart(get(row, config.date)), cells: config.columns.map(column => {
+              const value = get(row, column.key);
+              return typeof value === "string" && column.format === "money" ? value : text(row, column);
+            })
+          }))} />
+        {slug === "tax-rates" && canCreate && <Button variant="secondary" disabled={importingPpn} onClick={() => void importPpn()}>
+          {importingPpn ? "Mengimpor PPN..." : "Impor PPN Nonmewah"}
+        </Button>}
+        {slug === "items" && canCreate && <>
+          <a className="button secondary" href="/api/items/import/template" download>Template Excel</a>
+          <Button variant="secondary" onClick={() => setSelection({ mode: "import" })}><Icon name="file" size={17} /> Impor Excel</Button>
+        </>}
+        {canCreate && <Button disabled={slug !== "purchase-orders" && (loading || !!error)} onClick={() => { setNotice(""); setSelection({ mode: "create" }); }}>
+          <Icon name="plus" size={17} />{createLabel}
+        </Button>}
+      </div></div>
     {notice && <p className="form-hint" role="status">{notice}</p>}
     {importError && <p className="form-error" role="alert">{importError}</p>}
-    {slug === "items" && <ItemTypeTabs value={itemType} onChange={changeItemType}/>}
+    {slug === "items" && <ItemTypeTabs value={itemType} onChange={changeItemType} />}
     {slug === "items" && itemType === "office_asset" && canAccessModule(user, "assets") && <p className="form-hint">
       <Link className="text-link" href={"/assets" + (companyId ? "?company_id=" + companyId : "")}>Lihat kode, kondisi, dan pemegang unit aset</Link>
     </p>}
-    {slug === "items" && user.permissions.includes("inventory.view") && <InventoryOverview companyId={companyId} itemType={itemType} revision={revision}/>}
+    {slug === "items" && user.permissions.includes("inventory.view") && <InventoryOverview companyId={companyId} itemType={itemType} revision={revision} />}
     <section className="panel module-panel" id={slug === "items" ? "stock-items-panel" : undefined}
       role={slug === "items" ? "tabpanel" : undefined} tabIndex={slug === "items" ? 0 : undefined}
       aria-labelledby={slug === "items" ? "stock-type-" + (itemType || "all") : undefined} aria-busy={loading}>
@@ -473,8 +482,22 @@ export function ApiModuleView({ slug }: { slug: string }) {
         <Button variant={approvalScope === "all" ? "primary" : "secondary"} aria-pressed={approvalScope === "all"} onClick={() => changeApprovalScope("all")}>Semua pengajuan &amp; riwayat</Button>
       </div>}
       <div className="table-toolbar">
-        <label className="table-search"><Icon name="search" size={18}/><input aria-label={"Cari " + config.title} placeholder="Cari data..." value={query} onChange={event => setQuery({ search, value: event.target.value })}/></label>
-        {companyScoped && <CompanySelect compact value={companyId} onChange={changeCompanyId} label="Filter PT"/>}
+        <label className="table-search"><Icon name="search" size={18} /><input aria-label={"Cari " + config.title} placeholder="Cari data..." value={query} onChange={event => setQuery({ search, value: event.target.value })} /></label>
+        {companyScoped &&
+          (slug !== "purchase-orders" ||
+            user.permissions.includes("companies.view")) && (
+            <CompanySelect
+              compact
+              value={companyId}
+              onChange={changeCompanyId}
+              label="Filter PT"
+              source={
+                slug === "purchase-orders"
+                  ? "purchase-orders/suggestions/companies"
+                  : "inventory/companies"
+              }
+            />
+          )}
         {statusKey && <select aria-label="Filter status" value={status} onChange={event => setStatus({ filter, value: event.target.value })}>
           <option value="">Semua status</option>{choices.map(value => <option key={value} value={value}>{statusText(value === "true" ? true : value === "false" ? false : value, statusKey, statusLabels)}</option>)}
         </select>}
@@ -483,7 +506,7 @@ export function ApiModuleView({ slug }: { slug: string }) {
       {loading ? <p className="loading-state" role="status">Memuat data...</p> : error ? <div className="empty-state"><p className="form-error" role="alert">{error}</p><Button variant="secondary" onClick={refresh}>Coba muat ulang</Button></div> : filtered.length ? <>
         <div className="table-scroll"><table>
           <thead><tr>{tableColumns.map(column => <th key={column.key}>{column.label}</th>)}<th>Aksi</th></tr></thead>
-          <tbody>{pagination.items.map(row => <tr key={row.id}>{tableColumns.map(column => <td key={column.key}><Cell row={row} column={column}/></td>)}
+          <tbody>{pagination.items.map(row => <tr key={row.id}>{tableColumns.map(column => <td key={column.key}><Cell row={row} column={column} /></td>)}
             <td><div className="access-row-actions">
               {slug !== "approvals" && permittedOperations(config, row, user).slice(0, 1).map(operation => <Button key={operation.suffix ?? operation.label} variant="secondary" disabled={actionBusy}
                 onClick={() => void act(operation, row)}>{operation.label}</Button>)}
@@ -491,8 +514,8 @@ export function ApiModuleView({ slug }: { slug: string }) {
             </div></td>
           </tr>)}</tbody>
         </table></div>
-        <Pagination {...pagination} label={config.title}/>
-      </> : <div className="empty-state"><Icon name="file" size={32}/>
+        <Pagination {...pagination} label={config.title} />
+      </> : <div className="empty-state"><Icon name="file" size={32} />
         <h3>{hasFilters ? "Tidak ada hasil untuk filter ini" : slug === "approvals" && approvalScope === "mine" ? "Tidak ada persetujuan yang perlu Anda proses" : "Belum ada " + (slug === "items" ? "barang" : config.title.toLowerCase())}</h3>
         <p>{hasFilters ? "Ubah pencarian atau hapus filter untuk melihat data lainnya."
           : slug === "approvals" && approvalScope === "mine" ? "Pengajuan pada tahap lain dan keputusan sebelumnya dapat dilihat pada Semua pengajuan & riwayat."
@@ -503,27 +526,27 @@ export function ApiModuleView({ slug }: { slug: string }) {
       </div>}
     </section>
     {canCreate && selection?.mode === "create" && (slug === "purchase-orders"
-      ? <CreateOrderModal onClose={() => setSelection(null)} onSaved={saved}/>
+      ? <CreateOrderModal onClose={() => setSelection(null)} onSaved={saved} />
       : <ApiRecordEditor config={config} close={() => setSelection(null)} saved={saved} initialItemType={slug === "items" ? itemType : undefined}
-        importItems={slug === "items" ? () => setSelection({ mode: "import" }) : undefined}/>)}
+        importItems={slug === "items" ? () => setSelection({ mode: "import" }) : undefined} />)}
     {slug === "items" && canCreate && selection?.mode === "import" && <ItemImportDialog close={closeSelection} initialCompanyId={companyId}
       onImported={(count, importedCompanyId) => {
         clearFilters(); changeCompanyId(importedCompanyId);
         setNotice(`${count} barang berhasil diimpor. ${importedCompanyId ? "Daftar menampilkan PT tujuan impor." : "Barang tersimpan di daftar Semua PT."}`);
         closeSelection(); refresh();
-      }}/>}
+      }} />}
     {selection?.mode === "edit" && (slug === "purchase-orders"
-      ? <CreateOrderModal row={selection.row} onClose={() => setSelection({ mode: "detail", row: selection.row })} onSaved={saved}/>
+      ? <CreateOrderModal row={selection.row} onClose={() => setSelection({ mode: "detail", row: selection.row })} onSaved={saved} />
       : <ApiRecordEditor config={config} row={selection.row}
-        close={() => setSelection({ mode: "detail", row: selection.row })} saved={saved}/>)}
+        close={() => setSelection({ mode: "detail", row: selection.row })} saved={saved} />)}
     {selection?.mode === "detail" && <Details row={selection.row} config={config} close={closeSelection} revision={revision} refresh={refresh} companyId={companyId} busy={actionBusy} actionError={actionError}
       edit={row => setSelection({ mode: "edit", row })}
       act={(operation, row) => void act(operation, row)}
-      preview={row => setSelection({ mode: "preview", row })}/>}
+      preview={row => setSelection({ mode: "preview", row })} />}
     {selection?.mode === "operation" && <OperationDialog row={selection.row} config={config} operation={selection.operation} companyId={companyId}
-      close={() => setSelection({ mode: "detail", row: selection.row })} done={operationSaved}/>}
+      close={() => setSelection({ mode: "detail", row: selection.row })} done={operationSaved} />}
     {selection?.mode === "preview" && (slug === "distributions"
-      ? <DistributionLetter row={selection.row} close={() => setSelection({ mode: "detail", row: selection.row })}/>
-      : <ApiPurchaseOrderPreview row={selection.row} close={() => setSelection({ mode: "detail", row: selection.row })}/>)}
+      ? <DistributionLetter row={selection.row} close={() => setSelection({ mode: "detail", row: selection.row })} />
+      : <ApiPurchaseOrderPreview row={selection.row} close={() => setSelection({ mode: "detail", row: selection.row })} />)}
   </>;
 }

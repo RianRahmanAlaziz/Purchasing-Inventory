@@ -35,6 +35,7 @@ final class PurchaseOrderController extends Controller
         $filter = $request->validate([
             'status' => ['sometimes', Rule::in(['draft', 'pending_approval', 'approved', 'sent', 'received_by_supplier', 'rejected', 'cancelled'])],
             'supplier_id' => ['sometimes', 'integer', Rule::exists('suppliers', 'id')],
+            'company_id' => ['sometimes', 'integer', 'min:1', Rule::exists('companies', 'id')],
             'without_goods_receipts' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'between:1,100'],
         ]);
@@ -51,6 +52,9 @@ final class PurchaseOrderController extends Controller
         }
         if ($request->boolean('without_goods_receipts')) {
             $query->withOutstandingReceipt();
+        }
+        if (isset($filter['company_id'])) {
+            $query->where('company_id', $filter['company_id']);
         }
         $page = $query->orderByDesc('id')->paginate((int) ($filter['per_page'] ?? 15));
 
@@ -136,7 +140,11 @@ final class PurchaseOrderController extends Controller
         $data = $approve ? [] : $request->validate(['reason' => ['required', 'string', 'min:5', 'max:2000']]);
 
         return $this->perform($request, fn () => $flow->decideCancellation(
-            $purchaseOrder, $cancellation, $request->user(), $approve, $data['reason'] ?? null,
+            $purchaseOrder,
+            $cancellation,
+            $request->user(),
+            $approve,
+            $data['reason'] ?? null,
         ));
     }
 
