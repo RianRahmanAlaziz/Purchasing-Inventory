@@ -14,6 +14,7 @@ final class DeleteItem
     {
         try {
             return DB::transaction(function () use ($item): bool {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
                 $locked = Item::query()->lockForUpdate()
                     ->findOrFail($item->getKey());
 
@@ -30,6 +31,7 @@ final class DeleteItem
                     'stock_movements',
                     'inventory_transfer_items',
                     'office_assets',
+                    'maintenance_assets',
                 ] as $table) {
                     if (DB::table($table)->where('item_id', $locked->getKey())->exists()) {
                         return false;

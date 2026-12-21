@@ -24,6 +24,7 @@ final class DistributionWorkflow
         $this->needs($actor, 'distribution.approve');
 
         return DB::transaction(function () use ($distribution, $actor): Distribution {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $locked = $this->lock($distribution);
             $this->requireStatus($locked, Status::Requested);
             $this->preventSelfApproval($locked, $actor);
@@ -67,6 +68,7 @@ final class DistributionWorkflow
         $this->needs($actor, 'distribution.prepare');
 
         return DB::transaction(function () use ($distribution, $actor): Distribution {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $locked = $this->lock($distribution);
             if (! in_array($locked->status, [Status::Requested->value, Status::Approved->value], true)) {
                 throw new DistributionConflict('Distribusi sudah diproses atau dibatalkan.');
@@ -93,6 +95,7 @@ final class DistributionWorkflow
         $this->needs($actor, 'distribution.create');
 
         return DB::transaction(function () use ($data, $actor): Distribution {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $distribution = app(RequestDistribution::class)->execute($data, $actor);
 
             return $this->sendPrepared($distribution, $actor);
@@ -102,6 +105,7 @@ final class DistributionWorkflow
     private function sendPrepared(Distribution $distribution, User $actor): Distribution
     {
         return DB::transaction(function () use ($distribution, $actor): Distribution {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             // Kunci distribusi dahulu; semua stok barang dikunci oleh StockService
             // dalam urutan item_id supaya pengiriman bersamaan konsisten.
             $locked = $this->lock($distribution);
@@ -165,6 +169,7 @@ final class DistributionWorkflow
     public function receive(Distribution $distribution, User $actor): Distribution
     {
         return DB::transaction(function () use ($distribution, $actor): Distribution {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
             $locked = $this->lock($distribution);
             $employee = Employee::query()->whereKey($locked->employee_id)
                 ->where('user_id', $actor->id)->where('is_active', true)->first();

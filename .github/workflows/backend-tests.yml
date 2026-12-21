@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feat/maintenance-backend
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"
@@ -99,4 +100,6 @@ jobs:
         run: php artisan migrate --env=testing --force --no-interaction
 
       - name: Run Laravel tests
+        env:
+          ASSET_CONFLICT_GUARD_ENABLED: "true"
         run: php artisan test

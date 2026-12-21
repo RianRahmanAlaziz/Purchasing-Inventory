@@ -4,12 +4,13 @@ on:
   push:
     branches:
       - main
+      - feat/maintenance-backend
     paths:
-      - 'backend/composer.json'
-      - 'backend/composer.lock'
-      - 'frontend/package.json'
-      - 'frontend/package-lock.json'
-      - '.github/workflows/dependency-audit.yml'
+      - "backend/composer.json"
+      - "backend/composer.lock"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
   pull_request:
     branches:
       - main
@@ -35,7 +36,7 @@ jobs:
       - name: Setup PHP and Composer
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: "8.4"
           coverage: none
           tools: composer:v2
       - name: Validate Composer manifest and lockfile
@@ -58,7 +59,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '24'
+          node-version: "24"
       - name: Audit production dependencies
         run: npm audit --package-lock-only --omit=dev --audit-level=moderate
       - name: Audit all frontend dependencies

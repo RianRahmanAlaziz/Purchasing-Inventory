@@ -43,6 +43,7 @@ final class StockMovementResource extends JsonResource
             'goods_receipt_item_id' => $this->goods_receipt_item_id,
             'distribution_item_id' => $this->distribution_item_id,
             'stock_adjustment_id' => $this->stock_adjustment_id,
+            'maintenance_part_issue_id' => $this->maintenance_part_issue_id,
             'created_by' => $this->created_by,
             'reason' => $this->reason,
             'created_at' => $this->created_at?->toIso8601String(),

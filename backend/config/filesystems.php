@@ -38,6 +38,18 @@ return [
             'report' => false,
         ],
 
+        // Dedicated maintenance evidence root; not served by local temporary URLs
+        // or the public storage symlink.
+        'maintenance_private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/maintenance-private'),
+            'visibility' => 'private',
+            'directory_visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

@@ -82,7 +82,9 @@ final class AssetWorkflow
                 if ((int) $asset->company_id !== $companyId || $asset->status !== 'available' || $asset->condition === 'damaged') {
                     throw new StockConflictException('Aset yang dipilih tidak tersedia di PT asal.');
                 }
+                if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $asset->id); }
                 $asset->update(['status' => 'in_use', 'holder_name' => trim($holder)]);
+
                 $this->event($asset, $actorId, 'distributed', 'available', $companyId, null, $key, null,
                     ['distribution_item_id' => $distributionItemId]);
             }
@@ -94,7 +96,9 @@ final class AssetWorkflow
     {
         $assets = $this->selected($item, $assetIds);
         foreach ($assets as $asset) {
+            if (! $receiving && config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $asset->id); }
             if ((int) $asset->company_id !== $fromCompany
+
                 || $asset->status !== ($receiving ? 'in_transit' : 'available')
                 || $asset->condition === 'damaged') {
                 throw new StockConflictException('Identitas atau lokasi aset tidak sesuai transfer.');
@@ -124,6 +128,7 @@ final class AssetWorkflow
 
         try {
             return DB::transaction(function () use ($asset, $actor, $action, $data, $key, $holder, $condition, $fingerprint): OfficeAsset {
+            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
                 $item = Item::query()->whereKey($asset->item_id)->lockForUpdate()->firstOrFail();
                 $locked = OfficeAsset::query()->whereKey($asset->id)->lockForUpdate()->firstOrFail();
                 $prior = AssetEvent::query()->where('operation_key', $key)->first();
@@ -141,12 +146,16 @@ final class AssetWorkflow
                 $fromSerial = $locked->serial_number;
                 $delta = 0;
                 if ($action === 'assign') {
+                    if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $locked->id); }
                     if ($locked->status !== 'available' || $locked->condition === 'damaged' || $holder === null || $holder === '') {
                         throw new StockConflictException('Hanya aset tersedia yang dapat ditugaskan kepada pemegang.');
                     }
                     $locked->fill(['status' => 'in_use', 'holder_name' => $holder]);
                     $delta = -1000;
                 } elseif ($action === 'reassign') {
+                    if (config('asset_integration.conflict_guard_enabled', false)) {
+                        app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertOutboundAllowed((int) $locked->id);
+                    }
                     if ($locked->status !== 'in_use' || $holder === null || $holder === '' || $holder === $locked->holder_name) {
                         throw new StockConflictException('Pemindahan pemegang memerlukan aset digunakan dan nama pemegang baru.');
                     }
@@ -158,6 +167,12 @@ final class AssetWorkflow
                     $locked->fill(['holder_name' => null, 'condition' => $condition, 'status' => $condition === 'damaged' ? 'damaged' : 'available']);
                     $delta = $condition === 'damaged' ? 0 : 1000;
                 } elseif ($action === 'condition') {
+                    if (config('asset_integration.conflict_guard_enabled', false)) {
+                        $profile = $locked->maintenanceAsset()->lockForUpdate()->first();
+                        if ($profile !== null) {
+                            app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertNoDisposal((int) $profile->id);
+                        }
+                    }
                     if (! in_array($locked->status, ['available', 'damaged'], true) || ! in_array($condition, ['good', 'fair', 'damaged'], true)) {
                         throw new StockConflictException('Periksa kondisi setelah aset dikembalikan atau saat aset tersedia.');
                     }
@@ -175,6 +190,23 @@ final class AssetWorkflow
                         ['asset_id' => $locked->id, 'operation_key' => 'asset:'.$key], 'Perubahan ketersediaan aset '.$locked->asset_code);
                 }
                 $locked->save();
+                if (config('asset_integration.conflict_guard_enabled', false)
+                    && $action === 'condition' && array_key_exists('serial_number', $data)) {
+                    $profile = $locked->maintenanceAsset()->lockForUpdate()->first();
+                    if ($profile !== null && $profile->serial_number !== $locked->serial_number) {
+                        $previousSerial = $profile->serial_number;
+                        $profile->serial_number = $locked->serial_number;
+                        $profile->save();
+                        DB::table('maintenance_asset_change_events')->insert([
+                            'asset_id' => $profile->id,
+                            'changed_by' => $actor->id,
+                            'before_data' => json_encode(['serial_number' => $previousSerial], JSON_THROW_ON_ERROR),
+                            'after_data' => json_encode(['serial_number' => $locked->serial_number], JSON_THROW_ON_ERROR),
+                            'reason' => 'Sinkronisasi nomor seri dari Inventory: '.$locked->asset_code,
+                            'created_at' => now(),
+                        ]);
+                    }
+                }
                 $this->event($locked, (int) $actor->id, $action, $fromStatus, (int) $locked->company_id, $fromHolder, $key, $fingerprint,
                     ['reason' => $data['reason'] ?? null, 'from_condition' => $fromCondition, 'to_condition' => $locked->condition,
                         'from_serial_number' => $fromSerial, 'to_serial_number' => $locked->serial_number]);
