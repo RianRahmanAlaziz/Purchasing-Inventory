@@ -65,6 +65,21 @@ return Application::configure(basePath: dirname(__DIR__))
 
             $status = $exception->getStatusCode();
 
+            if ($status === 503 && app()->isDownForMaintenance()) {
+                $response = response()->json([
+                    'success' => false,
+                    'message' => 'Sistem sedang dalam pemeliharaan.',
+                    'code' => 'SYSTEM_MAINTENANCE',
+                    'errors' => null,
+                ], 503, ['Cache-Control' => 'no-store']);
+
+                if (isset($exception->getHeaders()['Retry-After'])) {
+                    $response->header('Retry-After', $exception->getHeaders()['Retry-After']);
+                }
+
+                return $response;
+            }
+
             $message = match ($status) {
                 404 => 'Endpoint tidak ditemukan.',
                 405 => 'Metode HTTP tidak diizinkan.',

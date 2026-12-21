@@ -3,5 +3,9 @@ import "@flaticon/flaticon-uicons/css/regular/rounded.css";
 import "@flaticon/flaticon-uicons/css/solid/rounded.css";
 import "./globals.css";
 import "./theme.css";
-export const metadata: Metadata = { title: "RIS Purchasing", description: "Kelola pengadaan, supplier, dan persediaan dalam satu tempat." };
-export default function RootLayout({ children }: { children: React.ReactNode }) { return <html lang="id"><body>{children}</body></html>; }
+import "./workspace.css";
+import { brand } from "@/lib/brand";
+import { AvailabilityGuard } from "@/features/workspace/Maintenance";
+
+export const metadata: Metadata = { title: brand.name, description: brand.footer, icons: { icon: brand.favicon } };
+export default function RootLayout({ children }: { children: React.ReactNode }) { return <html lang="id"><body style={{ "--erp-blue": brand.primary, "--erp-navy": brand.navy } as React.CSSProperties}><AvailabilityGuard/>{children}</body></html>; }

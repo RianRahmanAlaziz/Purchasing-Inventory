@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
+import { currentOutage, onOutage } from "@/lib/availability";
 import { useSession } from "@/features/auth/Session";
 import { purchaseOrderHref, workspaceHome, type PurchaseOrderDestination } from "@/features/dashboard/constants/navigation";
 import { useApiData } from "@/features/modules/hooks/useApiData";
@@ -44,7 +45,7 @@ export function NotificationMenu() {
 
   useEffect(() => {
     function refreshWhenVisible() {
-      if (!document.hidden) setRevision(current => current + 1);
+      if (currentOutage() === null && !document.hidden) setRevision(current => current + 1);
     }
 
     function closeOnOutsidePress(event: PointerEvent) {
@@ -55,10 +56,12 @@ export function NotificationMenu() {
     }
 
     const timer = window.setInterval(refreshWhenVisible, 20_000);
+    const stop = onOutage(() => window.clearInterval(timer));
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     document.addEventListener("pointerdown", closeOnOutsidePress);
     return () => {
+      stop();
       window.clearInterval(timer);
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
+import { Brand } from "@/components/layouts/Brand";
+import { brand } from "@/lib/brand";
 import { Icon } from "@/components/ui/Icon";
-import { purchaseOrderHref, workspaceHome, type PurchaseOrderDestination } from "@/features/dashboard/constants/navigation";
+import { purchaseOrderHref, type PurchaseOrderDestination } from "@/features/dashboard/constants/navigation";
 import { api, type ApiUser } from "@/lib/api";
 import "./login.css";
 
@@ -23,7 +24,7 @@ export function LoginView({ destination }: { destination?: PurchaseOrderDestinat
       const { data: { user } } = await api<{ user: ApiUser }>("auth/login", {
         method: "POST", body: { email: email.trim(), password },
       });
-      window.location.replace((destination && purchaseOrderHref(user, destination)) ?? workspaceHome(user));
+      window.location.replace((destination && purchaseOrderHref(user, destination)) ?? "/workspace");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal masuk. Coba lagi.");
       setSubmitting(false);
@@ -32,11 +33,12 @@ export function LoginView({ destination }: { destination?: PurchaseOrderDestinat
 
   return <main className="ris-login-page">
     <div className="ris-login-shell">
-      <section className="ris-login-story" aria-label="Tentang RIS Purchasing">
-        <Link href="/login" className="ris-login-brand" aria-label="RIS Purchasing"><span className="ris-login-brandIcon"><Icon name="box" size={27}/></span><span>RIS<small>Purchasing</small></span></Link>
+      <section className="ris-login-story" aria-label={brand.name}>
+        <Brand/>
         <div className="ris-login-storyContent">
-          <div className="ris-login-illustration" aria-hidden="true"><Icon name="box" size={110}/></div>
-          <h1>Purchasing & Inventory</h1>
+          <div className="erp-login-icons">{["cart","box","truck","wallet","file","trend"].map(name => <Icon name={name} key={name} size={25}/>)}</div>
+          <h1>Satu akun untuk semua aplikasi.</h1>
+          <p>Akses pekerjaan dan data operasional Anda dari satu tempat.</p>
         </div>
       </section>
 
@@ -54,5 +56,6 @@ export function LoginView({ destination }: { destination?: PurchaseOrderDestinat
         </div>
       </section>
     </div>
+    <footer>{brand.footer}</footer>
   </main>;
 }

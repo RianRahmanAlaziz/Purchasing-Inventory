@@ -53,6 +53,19 @@ async function forward(request: NextRequest, context: Context) {
       body: body?.byteLength ? body : undefined,
     }, login ? undefined : token, /^items\/import(?:\/preview)?$/.test(path) ? 60_000 : 15_000);
 
+    if (upstream.status >= 500) {
+      const unavailable = upstream.status === 503;
+      const failure = unavailable ? await upstream.json().catch(() => null) : null;
+      const maintenance = unavailable && failure?.code === "SYSTEM_MAINTENANCE";
+      const response = json(maintenance
+        ? { code: "SYSTEM_MAINTENANCE", message: "Sistem sedang dalam pemeliharaan." }
+        : { message: unavailable ? "Layanan sementara tidak tersedia." : "Server gagal memproses permintaan." },
+        upstream.status);
+      const retry = upstream.headers.get("Retry-After");
+      if (retry) response.headers.set("Retry-After", retry);
+      return response;
+    }
+
     if (method === "HEAD" || upstream.status === 204) {
       return new NextResponse(null, { status: upstream.status, headers: { "Cache-Control": "no-store" } });
     }
@@ -86,7 +99,6 @@ async function forward(request: NextRequest, context: Context) {
       return response;
     }
 
-    if (upstream.status >= 500) return json({ message: "Laravel gagal memproses permintaan." }, 502);
     if (logout && (upstream.ok || [401, 403].includes(upstream.status))) {
       const response = json({ data: null });
       response.cookies.delete(sessionCookie);
@@ -96,7 +108,7 @@ async function forward(request: NextRequest, context: Context) {
     if (upstream.status === 401 && !login) response.cookies.delete(sessionCookie);
     return response;
   } catch {
-    return json({ message: "Tidak dapat terhubung ke API Laravel. Coba lagi." }, 502);
+    return json({ code: "NETWORK_ERROR", message: "Tidak dapat terhubung ke server." }, 502);
   }
 }
 

@@ -1,3 +1,5 @@
+import { operationalFetch } from "./availability";
+
 export type ApiUser = {
   id: number;
   name: string;
@@ -21,7 +23,7 @@ export async function api<T>(path: string, { body, ...options }: ApiOptions = {}
   const headers = new Headers(options.headers);
   const multipart = body instanceof FormData;
   if (body !== undefined && !multipart) headers.set("Content-Type", "application/json");
-  const response = await fetch(`/api/${path}`, { ...options, headers, body: multipart ? body : JSON.stringify(body) });
+  const response = await operationalFetch(`/api/${path}`, { ...options, headers, body: multipart ? body : JSON.stringify(body) });
   if (response.status === 204) return { data: null as T };
   const payload = await response.json().catch(() => null);
   if (!response.ok) {

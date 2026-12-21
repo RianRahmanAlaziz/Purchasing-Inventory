@@ -9,7 +9,11 @@ import { useSession } from "@/features/auth/Session";
 import { api } from "@/lib/api";
 import { NotificationMenu } from "./NotificationMenu";
 
-export function TopNav({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
+import { Switcher } from "@/features/workspace/Launcher";
+import type { WorkspaceApp } from "@/features/workspace/catalog";
+import { Brand } from "./Brand";
+
+export function TopNav({ onMenu, menuOpen, app, workspace }: { app?: WorkspaceApp; workspace: boolean; onMenu: () => void; menuOpen: boolean }) {
   const path = usePathname();
   const user = useSession();
   const menu = useRef<HTMLDetailsElement>(null);
@@ -44,8 +48,10 @@ export function TopNav({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boo
   }
 
   return <header className="topnav">
-    <div className="breadcrumb"><button id="workspace-menu-trigger" className="icon-button mobile-menu" onClick={onMenu}
-      aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} aria-controls="workspace-navigation"><Icon name="menu"/></button><span>Workspace</span><Icon name="chevron" size={14}/><strong>{title}</strong></div>
+    <div className="breadcrumb">{workspace ? <Brand/> : <button id="workspace-menu-trigger" className="icon-button mobile-menu" onClick={onMenu}
+      aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} aria-controls="workspace-navigation"><Icon name="menu"/></button>}<Switcher/>
+      {!workspace && <><Link className="erp-crumb" href={app?.href ?? "/workspace"}>{app?.name ?? "Workspace"}</Link>
+        {path !== app?.href && <><Icon name="chevron" size={14}/><strong>{title}</strong></>}</>}</div>
     <div className="topnav-actions">
       {user.permissions.includes("po.view") && <NotificationMenu key={user.id}/>}
       <details className="account-menu" ref={menu} onKeyDown={event => {

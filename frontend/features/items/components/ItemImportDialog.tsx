@@ -1,5 +1,7 @@
 "use client";
 
+import { operationalFetch } from "@/lib/availability";
+
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -59,7 +61,7 @@ export function ItemImportDialog({ close, onImported, initialCompanyId = "" }: {
     form.set("file", file); form.set("idempotency_key", idempotencyKey);
     if (companyId) form.set("company_id", companyId);
     try {
-      const response = await fetch(stage === "preview" ? "/api/items/import/preview" : "/api/items/import", {
+      const response = await operationalFetch(stage === "preview" ? "/api/items/import/preview" : "/api/items/import", {
         method: "POST", body: form, headers: { Accept: "application/json", "Idempotency-Key": idempotencyKey },
       });
       const result: ImportResponse | null = await response.json().catch(() => null);
@@ -134,4 +136,3 @@ export function ItemImportDialog({ close, onImported, initialCompanyId = "" }: {
     </form>
   </Modal>;
 }
-

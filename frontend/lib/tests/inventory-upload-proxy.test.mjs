@@ -106,3 +106,26 @@ test("template dinamis diteruskan sebagai unduhan dengan sesi yang berizin", asy
   assert.equal(response.headers.get("Content-Disposition"), "attachment; filename=template.xlsx");
   assert.equal(await response.text(), "xlsx-bytes");
 });
+
+test("proxy meneruskan sinyal pemeliharaan tanpa membocorkan detail server", async () => {
+  const { post, calls } = route(() => Response.json({code:"SYSTEM_MAINTENANCE", trace:"private"}, {
+    status:503, headers:{"Retry-After":"60"},
+  }));
+  const response = await post(request(), context("items/import"));
+  assert.equal(response.status,503);
+  assert.equal(response.headers.get("Retry-After"),"60");
+  const data = await response.json();
+  assert.equal(data.code,"SYSTEM_MAINTENANCE");
+  assert.equal(data.trace, undefined);
+  assert.equal(calls.length,1);
+});
+
+test("halaman 503 HTML tidak dikirim ke browser sebagai maintenance", async () => {
+  const { get } = route(() => new Response("<html>private</html>", {status:503}));
+  const input = request(); input.method = "GET";
+  const response = await get(input, context("health"));
+  assert.equal(response.status,503);
+  const data = await response.json();
+  assert.equal(data.code,undefined);
+  assert.doesNotMatch(data.message,/private/);
+});
