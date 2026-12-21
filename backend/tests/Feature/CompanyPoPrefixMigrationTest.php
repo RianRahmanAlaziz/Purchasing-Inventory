@@ -56,6 +56,27 @@ final class CompanyPoPrefixMigrationTest extends TestCase
             DB::table('purchase_orders')->orderBy('id')->get(['id', 'po_number', 'company_id', 'status', 'created_at', 'updated_at'])->map(static fn (object $row): array => (array) $row)->all()];
     }
 
+    public function test_company_sequences_seed_historical_maxima_without_renumbering(): void
+    {
+        DB::table('purchase_orders')->insert([
+            ['id' => 3, 'po_number' => 'SMT-000096', 'company_id' => 1, 'status' => 'approved'],
+            ['id' => 4, 'po_number' => 'IR-000095-1', 'company_id' => 2, 'status' => 'cancelled'],
+            ['id' => 5, 'po_number' => 'KTR-000088', 'company_id' => 3, 'status' => 'draft'],
+        ]);
+        $before = $this->snapshot();
+        $migration = require database_path('migrations/2026_12_21_090001_create_purchase_order_number_sequences.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame($before, $this->snapshot());
+        $sequences = DB::table('purchase_order_number_sequences')->pluck('last_number', 'scope_key');
+        $this->assertSame(96, (int) $sequences['company:1']);
+        $this->assertSame(95, (int) $sequences['company:2']);
+        $this->assertSame(88, (int) $sequences['company:3']);
+        $this->assertSame(95, (int) $sequences['prefix:IR']);
+        $this->assertSame(1, (int) $sequences['prefix:PO']);
+    }
+
     public function test_repeatable_expansion_keeps_all_legacy_numbers_and_allows_old_writers(): void
     {
         $before = $this->snapshot();

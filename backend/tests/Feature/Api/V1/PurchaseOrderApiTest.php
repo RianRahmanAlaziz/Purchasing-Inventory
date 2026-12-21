@@ -54,32 +54,53 @@ final class PurchaseOrderApiTest extends TestCase
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
         $this->company = Company::query()->create(['name' => 'PT Pengujian PO', 'address' => 'Alamat pengujian']);
 
-        foreach ([
-            'po.view', 'po.create', 'po.update', 'po.submit', 'po.send', 'po.supplier-confirm',
-            'po.approve.hr', 'po.approve.gm', 'po.reject.hr', 'po.reject.gm',
-        ] as $name) {
+        foreach (
+            [
+                'po.view',
+                'po.create',
+                'po.update',
+                'po.submit',
+                'po.send',
+                'po.supplier-confirm',
+                'po.approve.hr',
+                'po.approve.gm',
+                'po.reject.hr',
+                'po.reject.gm',
+            ] as $name
+        ) {
             Permission::findOrCreate($name, 'web');
         }
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->department = Department::query()->create([
-            'code' => 'PO-DEPT', 'name' => 'PO Department', 'is_active' => true,
+            'code' => 'PO-DEPT',
+            'name' => 'PO Department',
+            'is_active' => true,
         ]);
         $this->employee = Employee::query()->create([
-            'employee_number' => 'PO-EMP-001', 'department_id' => $this->department->id,
-            'name' => 'Pemohon PO', 'is_active' => true,
+            'employee_number' => 'PO-EMP-001',
+            'department_id' => $this->department->id,
+            'name' => 'Pemohon PO',
+            'is_active' => true,
         ]);
         $this->supplier = Supplier::query()->create([
-            'code' => 'PO-SUP', 'name' => 'Supplier Uji',
-            'normalized_name' => 'supplier uji', 'is_active' => true,
+            'code' => 'PO-SUP',
+            'name' => 'Supplier Uji',
+            'normalized_name' => 'supplier uji',
+            'is_active' => true,
         ]);
         $category = Category::query()->create([
-            'code' => 'PO-CAT', 'name' => 'Kategori Pengadaan', 'is_active' => true,
+            'code' => 'PO-CAT',
+            'name' => 'Kategori Pengadaan',
+            'is_active' => true,
         ]);
         $this->item = Item::query()->create([
-            'category_id' => $category->id, 'sku' => 'PO-SKU-01',
-            'name' => 'Barang Pengujian', 'unit' => 'pcs',
-            'minimum_stock' => '5.000', 'is_active' => true,
+            'category_id' => $category->id,
+            'sku' => 'PO-SKU-01',
+            'name' => 'Barang Pengujian',
+            'unit' => 'pcs',
+            'minimum_stock' => '5.000',
+            'is_active' => true,
         ]);
     }
 
@@ -175,7 +196,8 @@ final class PurchaseOrderApiTest extends TestCase
         $this->getJson('/api/v1/orders')->assertOk()->assertJsonPath('data.0.purchase_order.invoice_upload_status', 'not_uploaded');
         $this->post($url, [
             'file' => UploadedFile::fake()->create('invoice-po.pdf', 12, 'application/pdf'),
-            'status' => 'cancelled', 'total_amount' => '1.00',
+            'status' => 'cancelled',
+            'total_amount' => '1.00',
         ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.invoice_upload_status', 'uploaded');
         $this->getJson("/api/v1/purchase-orders/{$po->id}")->assertOk()
             ->assertJsonPath('data.status', 'approved')->assertJsonPath('data.total_amount', '1000000.00')
@@ -186,8 +208,11 @@ final class PurchaseOrderApiTest extends TestCase
         $this->get($url)->assertOk()->assertDownload('invoice-po.pdf');
 
         $oldPath = $po->fresh()->invoice_file_path;
-        $this->post($url, ['file' => UploadedFile::fake()->create('revisi.pdf', 12, 'application/pdf')],
-            ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.invoice_file_name', 'revisi.pdf');
+        $this->post(
+            $url,
+            ['file' => UploadedFile::fake()->create('revisi.pdf', 12, 'application/pdf')],
+            ['Accept' => 'application/json']
+        )->assertOk()->assertJsonPath('data.invoice_file_name', 'revisi.pdf');
         $disk->assertMissing($oldPath);
         $this->assertCount(1, $disk->allFiles('purchase-order-invoices'));
 
@@ -211,14 +236,21 @@ final class PurchaseOrderApiTest extends TestCase
         $url = "/api/v1/purchase-orders/{$po->id}/invoice-document";
         $this->signIn($staff);
         $this->postJson($url, [])->assertUnprocessable()->assertJsonValidationErrors('file');
-        foreach ([UploadedFile::fake()->create('script.html', 1, 'text/html'),
-            UploadedFile::fake()->create('large.pdf', 5121, 'application/pdf')] as $invalid) {
+        foreach (
+            [
+                UploadedFile::fake()->create('script.html', 1, 'text/html'),
+                UploadedFile::fake()->create('large.pdf', 5121, 'application/pdf'),
+            ] as $invalid
+        ) {
             $this->post($url, ['file' => $invalid], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('file');
         }
         $this->assertSame([], $disk->allFiles('purchase-order-invoices'));
         $this->signIn($this->actor(['po.view']));
-        $this->post($url, ['file' => UploadedFile::fake()->create('invoice.pdf', 1, 'application/pdf')],
-            ['Accept' => 'application/json'])->assertForbidden();
+        $this->post(
+            $url,
+            ['file' => UploadedFile::fake()->create('invoice.pdf', 1, 'application/pdf')],
+            ['Accept' => 'application/json']
+        )->assertForbidden();
         $this->signIn($this->actor(['po.view', 'orders.view'], 'general_manager'));
         $this->getJson($url)->assertNotFound();
         $this->getJson("/api/v1/orders/{$order->id}/invoice-document")->assertNotFound();
@@ -235,8 +267,11 @@ final class PurchaseOrderApiTest extends TestCase
         $order = $po->fresh()->order;
         $disk->put('invoices/legacy.pdf', '%PDF-fixture');
         $values = [
-            'supplier_id' => $this->supplier->id, 'purchase_order_id' => $po->id,
-            'invoice_date' => '2026-11-18', 'total_amount' => '1000.00', 'created_by' => $staff->id,
+            'supplier_id' => $this->supplier->id,
+            'purchase_order_id' => $po->id,
+            'invoice_date' => '2026-11-18',
+            'total_amount' => '1000.00',
+            'created_by' => $staff->id,
         ];
         Invoice::query()->create($values + ['invoice_number' => 'LEGACY-FILE'])
             ->forceFill(['file_path' => 'invoices/legacy.pdf', 'file_name' => 'lama.pdf'])->save();
@@ -250,8 +285,11 @@ final class PurchaseOrderApiTest extends TestCase
         $this->getJson('/api/v1/orders')->assertOk()->assertJsonPath('data.0.purchase_order.invoice_upload_status', 'uploaded')
             ->assertJsonPath('data.0.purchase_order.invoice_file_name', 'lama.pdf');
         $this->get("/api/v1/orders/{$order->id}/invoice-document")->assertOk()->assertDownload('lama.pdf');
-        $this->post($url, ['file' => UploadedFile::fake()->create('baru.pdf', 12, 'application/pdf')],
-            ['Accept' => 'application/json'])->assertOk();
+        $this->post(
+            $url,
+            ['file' => UploadedFile::fake()->create('baru.pdf', 12, 'application/pdf')],
+            ['Accept' => 'application/json']
+        )->assertOk();
         $this->getJson('/api/v1/orders')->assertOk()->assertJsonPath('data.0.purchase_order.invoice_file_name', 'baru.pdf');
         $disk->assertExists('invoices/legacy.pdf');
     }
@@ -266,7 +304,7 @@ final class PurchaseOrderApiTest extends TestCase
             ->assertJsonPath('data.items.0.sku', 'PO-SKU-01')
             ->assertJsonPath('data.subtotal', '1000000.00')
             ->assertJsonPath('data.order', null);
-        $response->assertJsonPath('data.po_number', sprintf('PO-%06d', $response->json('data.id')));
+        $response->assertJsonPath('data.po_number', 'PO-000001');
         $this->assertDatabaseCount('purchase_orders', 1);
         $this->assertDatabaseCount('orders', 0);
         $this->assertSame('0.000', (string) $this->item->fresh()->stock_quantity);
@@ -346,14 +384,20 @@ final class PurchaseOrderApiTest extends TestCase
         $addition = TaxType::query()->create(['code' => 'PO-TADD', 'name' => 'Pajak Tambah Tes', 'direction' => 'addition', 'is_active' => true]);
         $withholding = TaxType::query()->create(['code' => 'PO-TWH', 'name' => 'Pajak Potong Tes', 'direction' => 'withholding', 'is_active' => true]);
         $addRate = TaxRate::query()->create([
-            'tax_type_id' => $addition->id, 'label' => '5% contoh',
-            'rate_percent' => '5.0000', 'taxable_base_factor' => '1.00000000',
-            'effective_from' => '2026-01-01', 'is_active' => true,
+            'tax_type_id' => $addition->id,
+            'label' => '5% contoh',
+            'rate_percent' => '5.0000',
+            'taxable_base_factor' => '1.00000000',
+            'effective_from' => '2026-01-01',
+            'is_active' => true,
         ]);
         $whRate = TaxRate::query()->create([
-            'tax_type_id' => $withholding->id, 'label' => '2% contoh',
-            'rate_percent' => '2.0000', 'taxable_base_factor' => '1.00000000',
-            'effective_from' => '2026-01-01', 'is_active' => true,
+            'tax_type_id' => $withholding->id,
+            'label' => '2% contoh',
+            'rate_percent' => '2.0000',
+            'taxable_base_factor' => '1.00000000',
+            'effective_from' => '2026-01-01',
+            'is_active' => true,
         ]);
         $this->signIn($this->actor(['po.create']));
         $payload = $this->payload('3000000.00');
@@ -863,13 +907,18 @@ final class PurchaseOrderApiTest extends TestCase
     public function test_po_rejects_tax_rate_outside_order_date(): void
     {
         $type = TaxType::query()->create([
-            'code' => 'PO-FUTURE', 'name' => 'Pajak Masa Depan',
-            'direction' => 'addition', 'is_active' => true,
+            'code' => 'PO-FUTURE',
+            'name' => 'Pajak Masa Depan',
+            'direction' => 'addition',
+            'is_active' => true,
         ]);
         $rate = TaxRate::query()->create([
-            'tax_type_id' => $type->id, 'label' => 'Tarif belum berlaku',
-            'rate_percent' => '5.0000', 'taxable_base_factor' => '1.00000000',
-            'effective_from' => '2026-11-05', 'is_active' => true,
+            'tax_type_id' => $type->id,
+            'label' => 'Tarif belum berlaku',
+            'rate_percent' => '5.0000',
+            'taxable_base_factor' => '1.00000000',
+            'effective_from' => '2026-11-05',
+            'is_active' => true,
         ]);
         $maker = $this->actor(['po.create']);
         $this->signIn($maker);
@@ -902,5 +951,75 @@ final class PurchaseOrderApiTest extends TestCase
         $this->signIn($maker);
         $this->getJson("/api/v1/purchase-orders/{$po->id}")
             ->assertOk()->assertJsonPath('data.supplier_name_snapshot', 'Supplier Uji');
+    }
+
+    public function test_po_company_filter_preserves_pagination_and_visibility(): void
+    {
+        $actor = $this->actor(['po.view']);
+
+        $companyB = Company::query()->create([
+            'name' => 'PT Filter Kedua',
+        ]);
+
+        $companyC = Company::query()->create([
+            'name' => 'PT Filter Ketiga',
+        ]);
+
+        $first = $this->draft($actor);
+        $second = $this->draft($actor);
+
+        $third = $this->draft($actor, payload: array_replace(
+            $this->payload(),
+            ['company_id' => $companyB->id]
+        ));
+
+        $fourth = $this->draft($actor, payload: array_replace(
+            $this->payload(),
+            ['company_id' => $companyC->id]
+        ));
+
+        $this->signIn($actor);
+
+        $path = '/api/v1/purchase-orders';
+
+        $this->getJson($path.'?company_id='.$this->company->id.'&per_page=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $second->id)
+            ->assertJsonPath('meta.pagination.total', 2)
+            ->assertJsonPath('meta.pagination.last_page', 2);
+
+        $this->getJson($path.'?company_id='.$this->company->id.'&per_page=1&page=2')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $first->id);
+
+        $this->getJson($path.'?company_id='.$companyB->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $third->id);
+
+        $this->getJson($path.'?company_id='.$companyC->id.'&status=draft')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $fourth->id);
+
+        $this->getJson($path.'?company_id='.$companyC->id.'&status=approved')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->getJson($path.'?company_id=invalid')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('company_id');
+
+        $this->signIn($this->actor(['po.view'], 'general_manager'));
+
+        $this->getJson($path.'?company_id='.$this->company->id)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->signIn($this->actor([]));
+
+        $this->getJson($path.'?company_id='.$companyB->id)
+            ->assertForbidden();
     }
 }

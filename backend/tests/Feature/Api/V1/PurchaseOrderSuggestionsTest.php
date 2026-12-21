@@ -184,6 +184,41 @@ final class PurchaseOrderSuggestionsTest extends TestCase
         $this->assertDatabaseCount('items', 2);
     }
 
+    public function test_same_two_items_can_be_purchased_by_three_companies_without_duplicate_masters(): void
+    {
+        $payload = $this->freePayload();
+        $payload['items'][] = [
+            'item_id' => null,
+            'name' => 'Barang Baru Kedua',
+            'unit' => 'pcs',
+            'category_id' => $this->category->id,
+            'quantity' => '1',
+            'unit_price' => '10000.00',
+        ];
+        $payload['items'][0]['item_id'] = null;
+        $before = DB::table('stock_movements')->count();
+
+        $first = $this->postJson('/api/v1/purchase-orders', $payload)->assertCreated()->json('data');
+        $this->assertNotSame($first['items'][0]['item_id'], $first['items'][1]['item_id']);
+
+        foreach (['PT Sugesti Kedua', 'PT Sugesti Ketiga'] as $name) {
+            $company = Company::query()->create(['name' => $name]);
+            $payload['company_id'] = $company->id;
+            $this->postJson('/api/v1/purchase-orders', $payload)->assertCreated()
+                ->assertJsonPath('data.company_id', $company->id)
+                ->assertJsonPath('data.items.0.item_id', $first['items'][0]['item_id'])
+                ->assertJsonPath('data.items.1.item_id', $first['items'][1]['item_id']);
+        }
+
+        $this->assertDatabaseCount('items', 3);
+        $this->assertSame($before, DB::table('stock_movements')->count());
+
+        $payload['items'][1] = $payload['items'][0];
+        $this->postJson('/api/v1/purchase-orders', $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->assertDatabaseCount('purchase_orders', 3);
+    }
+
     public function test_free_name_edit_changes_po_without_renaming_old_master_records(): void
     {
         $po = $this->postJson('/api/v1/purchase-orders', $this->payload())->assertCreated()->json('data.id');

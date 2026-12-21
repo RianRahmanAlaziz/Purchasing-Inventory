@@ -12,7 +12,6 @@ use App\Domain\Purchasing\Support\PoMoney;
 use App\Domain\Supplier\Support\SupplierName;
 use App\Domain\Tax\Models\TaxRate;
 use App\Models\User;
-use App\Support\ShortReference;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -28,8 +27,7 @@ final class SaveDraftPurchaseOrder
             $po->created_by = $actorId;
 
             $prefix = $this->writeDraft($po, $data, $actorId);
-            $po->po_number_prefix = $prefix;
-            ShortReference::assign($po, 'po_number', $prefix);
+            app(AssignPurchaseOrderNumber::class)->execute($po, $prefix);
             $this->event($po, $actorId, 'created', null, 'draft');
 
             return $this->load($po);
@@ -76,8 +74,7 @@ final class SaveDraftPurchaseOrder
                 && (int) $locked->company_id !== (int) ($merged['company_id'] ?? null);
             $prefix = $this->writeDraft($locked, $merged, $actorId);
             if ($numberingCompanyChanged) {
-                $locked->po_number_prefix = $prefix;
-                ShortReference::assign($locked, 'po_number', $prefix);
+                app(AssignPurchaseOrderNumber::class)->execute($locked, $prefix);
             }
             $this->event($locked, $actorId, 'updated', 'draft', 'draft');
 
@@ -140,9 +137,13 @@ final class SaveDraftPurchaseOrder
         foreach ($items as $index => $entry) {
             $item = $masters->item($entry, $actor, $index);
             if (isset($seenItems[$item->id])) {
-                throw ValidationException::withMessages(['items' => ['Barang yang sama cukup ditulis pada satu baris.']]);
+                $first = $seenItems[$item->id] + 1;
+                $second = $index + 1;
+                throw ValidationException::withMessages(['items' => [
+                    "Baris {$first} dan {$second} merujuk SKU {$item->sku} yang sama. Barang yang sama cukup ditulis pada satu baris.",
+                ]]);
             }
-            $seenItems[$item->id] = true;
+            $seenItems[$item->id] = $index;
             if (! $item->is_active || ! $item->category?->is_active) {
                 throw ValidationException::withMessages(['items' => ['Barang dan kategori harus aktif.']]);
             }
