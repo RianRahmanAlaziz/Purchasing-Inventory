@@ -1022,4 +1022,251 @@ final class PurchaseOrderApiTest extends TestCase
         $this->getJson($path.'?company_id='.$companyB->id)
             ->assertForbidden();
     }
+
+    public function test_po_summary_excludes_heavy_fields_and_preserves_detail(): void
+    {
+        $actor = $this->actor(['po.view', 'po.create']);
+
+        $po = $this->draft($actor);
+
+        $snapshot = $po->company_snapshot ?? [];
+
+        $snapshot['logo'] = 'data:image/png;base64,'.str_repeat('A', 50000);
+
+        $po->update([
+            'company_snapshot' => $snapshot,
+        ]);
+
+        $this->signIn($actor);
+
+        // Kontrak API lama tetap tersedia.
+        $full = $this->getJson('/api/v1/purchase-orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $po->id)
+            ->assertJsonPath('data.0.company_snapshot.logo', $snapshot['logo'])
+            ->assertJsonStructure([
+                'data' => [
+                    '*' => [
+                        'items',
+                        'taxes',
+                        'approvals',
+                    ],
+                ],
+            ]);
+
+        // Resource summary tidak membawa logo dan detail barang.
+        $summary = $this->getJson('/api/v1/purchase-orders?view=summary')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $po->id)
+            ->assertJsonPath('data.0.po_number', $po->po_number)
+            ->assertJsonMissingPath('data.0.company_snapshot.logo')
+            ->assertJsonMissingPath('data.0.items')
+            ->assertJsonMissingPath('data.0.taxes')
+            ->assertJsonMissingPath('data.0.events')
+            ->assertJsonStructure([
+                'data' => [
+                    '*' => [
+                        'id',
+                        'po_number',
+                        'status',
+                        'total_amount',
+                        'approvals',
+                        'cancellation',
+                    ],
+                ],
+                'meta' => [
+                    'pagination' => [
+                        'current_page',
+                        'last_page',
+                        'per_page',
+                        'total',
+                    ],
+                ],
+            ]);
+
+        $this->assertLessThan(
+            strlen($full->getContent()),
+            strlen($summary->getContent()),
+        );
+
+        // Detail PO tetap menggunakan data lengkap.
+        $this->getJson("/api/v1/purchase-orders/{$po->id}")
+            ->assertOk()
+            ->assertJsonPath('data.company_snapshot.logo', $snapshot['logo'])
+            ->assertJsonStructure([
+                'data' => [
+                    'items',
+                    'taxes',
+                    'approvals',
+                ],
+            ]);
+
+        // Snapshot asli tidak berubah.
+        $this->assertSame(
+            $snapshot['logo'],
+            $po->fresh()->company_snapshot['logo'],
+        );
+    }
+
+    public function test_po_summary_supports_server_side_pagination_and_search(): void
+    {
+        $actor = $this->actor(['po.view', 'po.create']);
+
+        $first = $this->draft($actor);
+        $second = $this->draft($actor);
+        $third = $this->draft($actor);
+
+        $this->signIn($actor);
+
+        $this->getJson('/api/v1/purchase-orders?view=summary&per_page=2&page=1')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $third->id)
+            ->assertJsonPath('data.1.id', $second->id)
+            ->assertJsonPath('meta.pagination.current_page', 1)
+            ->assertJsonPath('meta.pagination.per_page', 2);
+
+        $this->getJson('/api/v1/purchase-orders?view=summary&per_page=2&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $first->id);
+
+        $query = http_build_query([
+            'view' => 'summary',
+            'q' => $second->po_number,
+        ]);
+
+        $this->getJson('/api/v1/purchase-orders?'.$query)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $second->id);
+
+        $this->getJson('/api/v1/purchase-orders?view=summary&q=NON-EXISTENT-PO')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->getJson('/api/v1/purchase-orders?view=summary&status=draft')
+            ->assertOk()
+            ->assertJsonCount(3, 'data');
+    }
+
+    public function test_approval_mine_excludes_own_po(): void
+    {
+        $staff = $this->actor([
+            'po.view',
+            'po.create',
+            'po.submit',
+        ], 'staff_hr');
+
+        $hr = $this->actor([
+            'po.view',
+            'po.create',
+            'po.submit',
+            'po.approve.hr',
+            'po.reject.hr',
+        ], 'hr');
+
+        $eligible = $this->draft($staff);
+        $own = $this->draft($hr);
+
+        $this->submitAs($staff, $eligible);
+        $this->submitAs($hr, $own);
+
+        $this->signIn($hr);
+
+        $this->getJson(
+            '/api/v1/purchase-orders/approvals?view=summary&scope=mine'
+        )
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $eligible->id);
+
+        $all = $this->getJson(
+            '/api/v1/purchase-orders/approvals?view=summary&scope=all'
+        )->assertOk();
+
+        $ids = array_column($all->json('data'), 'id');
+
+        $this->assertContains($eligible->id, $ids);
+        $this->assertContains($own->id, $ids);
+    }
+
+    public function test_gm_approval_mine_requires_completed_hr_approval(): void
+    {
+        $staff = $this->actor([
+            'po.view',
+            'po.create',
+            'po.submit',
+        ], 'staff_hr');
+
+        $hr = $this->actor([
+            'po.view',
+            'po.approve.hr',
+        ], 'hr');
+
+        $gm = $this->actor([
+            'po.view',
+            'po.approve.gm',
+            'po.reject.gm',
+        ], 'general_manager');
+
+        $po = $this->draft($staff, '100000000.00');
+
+        $this->submitAs($staff, $po);
+
+        $this->signIn($gm);
+
+        $this->getJson(
+            '/api/v1/purchase-orders/approvals?view=summary&scope=mine'
+        )
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->approveAs($hr, $po, 'hr');
+
+        $this->signIn($gm);
+
+        $this->getJson(
+            '/api/v1/purchase-orders/approvals?view=summary&scope=mine'
+        )
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $po->id);
+    }
+
+    public function test_approval_summary_preserves_route_authorization(): void
+    {
+        $staff = $this->actor([
+            'po.view',
+        ], 'staff_hr');
+
+        $this->signIn($staff);
+
+        $this->getJson(
+            '/api/v1/purchase-orders/approvals?view=summary&scope=mine'
+        )->assertForbidden();
+    }
+
+    public function test_po_summary_rejects_invalid_filters(): void
+    {
+        $actor = $this->actor(['po.view']);
+
+        $this->signIn($actor);
+
+        $this->getJson('/api/v1/purchase-orders?view=invalid')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('view');
+
+        $this->getJson('/api/v1/purchase-orders?view=summary&per_page=101')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('per_page');
+
+        $this->getJson('/api/v1/purchase-orders?view=summary&page=0')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('page');
+
+        $this->getJson('/api/v1/purchase-orders?scope=mine')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('scope');
+    }
 }

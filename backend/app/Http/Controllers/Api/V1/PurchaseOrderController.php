@@ -8,10 +8,12 @@ use App\Domain\Purchasing\Actions\PurchaseOrderWorkflow;
 use App\Domain\Purchasing\Actions\SaveDraftPurchaseOrder;
 use App\Domain\Purchasing\Exceptions\PurchaseOrderConflict;
 use App\Domain\Purchasing\Models\PurchaseOrder;
+use App\Domain\Purchasing\Queries\PurchaseOrderListQuery;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Purchasing\PoDecisionRequest;
 use App\Http\Requests\V1\Purchasing\StorePurchaseOrderRequest;
 use App\Http\Requests\V1\Purchasing\UpdatePurchaseOrderRequest;
+use App\Http\Resources\Api\V1\PurchaseOrderListResource;
 use App\Http\Resources\Api\V1\PurchaseOrderResource;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -30,43 +32,111 @@ final class PurchaseOrderController extends Controller
         return $this->listOrders($request, approvalsOnly: true);
     }
 
-    private function listOrders(Request $request, bool $approvalsOnly): JsonResponse
-    {
+    private function listOrders(
+        Request $request,
+        bool $approvalsOnly,
+    ): JsonResponse {
         $filter = $request->validate([
-            'status' => ['sometimes', Rule::in(['draft', 'pending_approval', 'approved', 'sent', 'received_by_supplier', 'rejected', 'cancelled'])],
-            'supplier_id' => ['sometimes', 'integer', Rule::exists('suppliers', 'id')],
-            'company_id' => ['sometimes', 'integer', 'min:1', Rule::exists('companies', 'id')],
-            'without_goods_receipts' => ['sometimes', 'boolean'],
-            'per_page' => ['sometimes', 'integer', 'between:1,100'],
+            'status' => [
+                'sometimes',
+                Rule::in([
+                    'draft',
+                    'pending_approval',
+                    'approved',
+                    'sent',
+                    'received_by_supplier',
+                    'rejected',
+                    'cancelled',
+                ]),
+            ],
+
+            'supplier_id' => [
+                'sometimes',
+                'integer',
+                Rule::exists('suppliers', 'id'),
+            ],
+
+            'company_id' => [
+                'sometimes',
+                'integer',
+                'min:1',
+                Rule::exists('companies', 'id'),
+            ],
+
+            'without_goods_receipts' => [
+                'sometimes',
+                'boolean',
+            ],
+
+            'q' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:200',
+            ],
+
+            'view' => [
+                'sometimes',
+                Rule::in(['full', 'summary']),
+            ],
+
+            'scope' => [
+                'sometimes',
+                Rule::prohibitedIf(! $approvalsOnly),
+                Rule::in(['mine', 'all']),
+            ],
+
+            'per_page' => [
+                'sometimes',
+                'integer',
+                'between:1,100',
+            ],
+
+            'page' => [
+                'sometimes',
+                'integer',
+                'min:1',
+            ],
         ]);
-        $query = PurchaseOrder::query()->visibleTo($request->user())
-            ->with(['items', 'taxes', 'approvals.decider:id,name', 'order', 'employee:id,name', 'department:id,name', 'cancellation', 'legacyInvoiceDocument']);
-        if ($approvalsOnly) {
-            $query->where(fn ($orders) => $orders->has('approvals')->orHas('cancellations'));
-        }
-        if (isset($filter['status'])) {
-            $query->where('status', $filter['status']);
-        }
-        if (isset($filter['supplier_id'])) {
-            $query->where('supplier_id', $filter['supplier_id']);
-        }
-        if ($request->boolean('without_goods_receipts')) {
-            $query->withOutstandingReceipt();
-        }
-        if (isset($filter['company_id'])) {
-            $query->where('company_id', $filter['company_id']);
-        }
-        $page = $query->orderByDesc('id')->paginate((int) ($filter['per_page'] ?? 15));
+
+        $summary = ($filter['view'] ?? 'full') === 'summary';
+
+        $query = app(PurchaseOrderListQuery::class)->build(
+            actor: $request->user(),
+            filters: $filter,
+            approvalsOnly: $approvalsOnly,
+        );
+
+        $page = $query->paginate(
+            (int) ($filter['per_page'] ?? ($summary ? 20 : 15)),
+        );
+
+        $rows = $page->getCollection()
+            ->map(function (PurchaseOrder $po) use (
+                $request,
+                $summary,
+            ): array {
+                if ($summary) {
+                    return (new PurchaseOrderListResource($po))
+                        ->toArray($request);
+                }
+
+                return (new PurchaseOrderResource($po))
+                    ->toArray($request);
+            })
+            ->all();
 
         return ApiResponse::success(
-            data: $page->getCollection()->map(fn ($po): array => (new PurchaseOrderResource($po))->toArray($request))->all(),
+            data: $rows,
             message: 'Daftar PO berhasil diambil.',
-            meta: ['pagination' => [
-                'current_page' => $page->currentPage(),
-                'last_page' => $page->lastPage(),
-                'per_page' => $page->perPage(),
-                'total' => $page->total(),
-            ]],
+            meta: [
+                'pagination' => [
+                    'current_page' => $page->currentPage(),
+                    'last_page' => $page->lastPage(),
+                    'per_page' => $page->perPage(),
+                    'total' => $page->total(),
+                ],
+            ],
         );
     }
 
