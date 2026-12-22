@@ -2,6 +2,7 @@
 
 import { useApiData } from "@/features/modules/hooks/useApiData";
 import type { Row } from "@/features/modules/api-types";
+import { useSession } from "@/features/auth/Session";
 
 export function CompanySelect({
   value,
@@ -22,7 +23,14 @@ export function CompanySelect({
   placeholder?: string;
   source?: "inventory/companies" | "purchase-orders/suggestions/companies";
 }) {
-  const companies = useApiData<Row[]>(source, 0, true);
+  const user = useSession();
+
+  const companies = useApiData<Row[]>(
+    source,
+    0,
+    true,
+    user.id,
+  );
   const selectedCompany = companies.data?.find(
     company => String(company.id) === value
   );

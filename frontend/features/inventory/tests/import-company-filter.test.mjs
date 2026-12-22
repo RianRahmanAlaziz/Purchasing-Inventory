@@ -16,22 +16,30 @@ function component(source, href, permissions = ["items.create", "items.view", "i
   let cursor = 0;
   const exports = {};
   const jsx = (type, props) => ({ type, props });
-  const config = { endpoint: "items", title: "Stok Barang", description: "", fields: [],
-    mutations: { create: "items.create" }, columns: [{ key: "name", label: "Nama" }], status: "stock_level" };
+  const config = {
+    endpoint: "items", title: "Stok Barang", description: "", fields: [],
+    mutations: { create: "items.create" }, columns: [{ key: "name", label: "Nama" }], status: "stock_level"
+  };
   const code = ts.transpileModule(readFileSync(source, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   vm.runInNewContext(code, {
-    exports, URL, FormData, crypto: globalThis.crypto,
+    exports,
+    URL,
+    URLSearchParams,
+    FormData,
+    crypto: globalThis.crypto,
     window: { location, history: { replaceState(_state, _unused, url) { location.href = String(url); } } },
     require(name) {
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
-      if (name === "react") return { useState(initial) {
-        const index = cursor++;
-        if (!(index in state)) state[index] = typeof initial === "function" ? initial() : initial;
-        return [state[index], value => { state[index] = typeof value === "function" ? value(state[index]) : value; }];
-      } };
-      if (name === "next/navigation") return { useSearchParams: () => new URL(location.href).searchParams, useRouter: () => ({ replace() {} }) };
+      if (name === "react") return {
+        useState(initial) {
+          const index = cursor++;
+          if (!(index in state)) state[index] = typeof initial === "function" ? initial() : initial;
+          return [state[index], value => { state[index] = typeof value === "function" ? value(state[index]) : value; }];
+        }
+      };
+      if (name === "next/navigation") return { useSearchParams: () => new URL(location.href).searchParams, useRouter: () => ({ replace() { } }) };
       if (name === "@/features/auth/Session") return { useSession: () => ({ permissions, roles: ["staff_hr_ga"] }) };
       if (name === "@/features/dashboard/constants/navigation") return { canAccessModule: () => false, isSuperAdmin: () => false };
       if (name === "../constants/apiModules") return { apiModules: { items: config } };
@@ -40,13 +48,42 @@ function component(source, href, permissions = ["items.create", "items.view", "i
       if (name === "@/features/inventory/utils/item-type") return { inventoryItemType, inventoryListPath };
       if (name === "../api-types") return { get: (row, field) => row[field], records: value => value, datePart: value => value };
       if (name === "../utils/operations") return { permittedOperations: () => [] };
+      if (name === "../hooks/useDebouncedValue") {
+        return {
+          useDebouncedValue: value => value,
+        };
+      }
+
+      if (name === "../hooks/useServerPagination") {
+        return {
+          useServerPagination() {
+            return {
+              page: 1,
+              pageSize: 10,
+              setPage() { },
+              setPageSize() { },
+              result(items, total) {
+                return {
+                  items,
+                  total,
+                  page: 1,
+                  pageSize: 10,
+                  pageCount: Math.max(1, Math.ceil(total / 10)),
+                };
+              },
+            };
+          },
+        };
+      }
       return new Proxy({}, { get: (_target, property) => property });
     },
   });
-  return { location, loads, resets, render(props) {
-    cursor = 0;
-    return (exports.ApiModuleView ?? exports.ItemImportDialog)(props);
-  } };
+  return {
+    location, loads, resets, render(props) {
+      cursor = 0;
+      return (exports.ApiModuleView ?? exports.ItemImportDialog)(props);
+    }
+  };
 }
 
 function nodes(node) {
@@ -100,7 +137,7 @@ test("mengganti filter PT memperbarui URL tanpa menghapus pilihan jenis barang",
 
 test("pengimpor tanpa izin penyesuaian tetap dapat memilih PT untuk stok nol", () => {
   const dialog = component(dialogPath, "https://erp.test/items", ["items.create", "items.view"]);
-  const tree = dialog.render({ initialCompanyId: "3", close() {}, onImported() {} });
+  const tree = dialog.render({ initialCompanyId: "3", close() { }, onImported() { } });
   const company = nodes(tree).find(node => node.type === "CompanySelect");
   assert.equal(company.props.value, "3");
   assert.notEqual(company.props.disabled, true);

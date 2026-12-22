@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { api, apiList } from "@/lib/api";
+import { api, apiList, apiListShared } from "@/lib/api";
 import { useSession } from "@/features/auth/Session";
 import { isSuperAdmin } from "@/features/dashboard/constants/navigation";
 import type { Company } from "../types";
@@ -23,7 +23,7 @@ function browserProfiles(): { companies: Company[]; activeId: string } {
   if (!Array.isArray(saved.companies) || !saved.companies.every((company: Company) =>
     company && [company.id, company.name, company.address, company.phone, company.email, company.logo]
       .every(value => typeof value === "string") && company.name.trim()
-      && (company.po_prefix == null || typeof company.po_prefix === "string"))) {
+    && (company.po_prefix == null || typeof company.po_prefix === "string"))) {
     throw new Error("Profil lama tidak dapat dibaca. Data browser tetap disimpan.");
   }
   return saved;
@@ -45,7 +45,11 @@ export function CompaniesProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!canRead) return;
     const controller = new AbortController();
-    apiList<Company>(listPath, controller.signal).then(rows => {
+    apiListShared<Company>(
+      listPath,
+      user.id,
+      controller.signal,
+    ).then(rows => {
       if (controller.signal.aborted) return;
       const loaded = rows.map(normalizeCompany);
       setCompanies(loaded);
@@ -119,8 +123,10 @@ export function CompaniesProvider({ children }: { children: React.ReactNode }) {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Impor belum selesai. Profil lama tetap disimpan; ulangi untuk melanjutkan."); }
     finally { setBusy(false); }
   }
-  return <CompaniesContext value={{ companies, activeId, ready, busy, error, legacyCount, saveCompany, deleteCompany,
-    clearError: () => setError(""), activateCompany, importBrowserCompanies, refresh }}>{children}</CompaniesContext>;
+  return <CompaniesContext value={{
+    companies, activeId, ready, busy, error, legacyCount, saveCompany, deleteCompany,
+    clearError: () => setError(""), activateCompany, importBrowserCompanies, refresh
+  }}>{children}</CompaniesContext>;
 }
 export function useCompanies() {
   const context = useContext(CompaniesContext);

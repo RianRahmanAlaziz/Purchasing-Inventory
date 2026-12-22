@@ -14,7 +14,21 @@ export class ApiError extends Error {
   }
 }
 
-export type ApiResult<T> = { data: T; meta?: { pagination?: { last_page: number }; last_page?: number } };
+export type ApiPagination = {
+  current_page?: number;
+  last_page: number;
+  per_page?: number;
+  total?: number;
+};
+
+export type ApiResult<T> = {
+  data: T;
+  meta?: {
+    pagination?: ApiPagination;
+    last_page?: number;
+  };
+};
+
 type ApiOptions = Omit<RequestInit, "body"> & { body?: unknown };
 
 export async function api<T>(path: string, { body, ...options }: ApiOptions = {}): Promise<ApiResult<T>> {
@@ -49,3 +63,67 @@ export async function apiList<T>(path: string, signal?: AbortSignal): Promise<T[
   }
   return rows;
 }
+
+
+const pendingLists = new Map<string, Promise<unknown[]>>();
+
+export function apiListShared<T>(
+  path: string,
+  userId: number,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  if (signal?.aborted) {
+    return Promise.reject(
+      new DOMException("Request dibatalkan.", "AbortError"),
+    );
+  }
+
+  const key = `${userId}:${path}`;
+
+  let pending = pendingLists.get(key);
+
+  if (!pending) {
+    pending = apiList<unknown>(path);
+
+    pendingLists.set(key, pending);
+
+    const cleanup = () => {
+      if (pendingLists.get(key) === pending) {
+        pendingLists.delete(key);
+      }
+    };
+
+    void pending.then(cleanup, cleanup);
+  }
+
+  const request = pending as Promise<T[]>;
+
+  if (!signal) {
+    return request;
+  }
+
+  return new Promise<T[]>((resolve, reject) => {
+    const abort = () => {
+      reject(
+        new DOMException("Request dibatalkan.", "AbortError"),
+      );
+    };
+
+    signal.addEventListener("abort", abort, { once: true });
+
+    request.then(
+      data => {
+        signal.removeEventListener("abort", abort);
+
+        if (!signal.aborted) {
+          resolve(data);
+        }
+      },
+      error => {
+        signal.removeEventListener("abort", abort);
+        reject(error);
+      },
+    );
+  });
+}
+
