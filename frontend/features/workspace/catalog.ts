@@ -18,12 +18,12 @@ export function appList(entries: AppEntry[], groups: ReturnType<typeof visibleNa
     const [icon, color, ...slugs] = modules[entry.key as keyof typeof modules];
     const links = allowed.filter(item => slugs.includes(item.slug));
     if (!links.length) return [];
-    const href = entry.key === "reporting" ? "/dashboard" : "/apps/" + entry.key;
+    const href = entry.key === "reporting" ? "/dashboard" : ["documents", "administration"].includes(entry.key) ? "/" + links[0].slug : "/apps/" + entry.key;
     return [{ ...entry, icon, color, links, href }];
   });
 }
 
 export type WorkspaceApp = ReturnType<typeof appList>[number];
 export function activeApp(apps: WorkspaceApp[], path: string) {
-  return apps.find(app => app.href === path || app.links.some(item => "/" + item.slug === path));
+  return apps.find(app => app.href === path || "/apps/" + app.key === path || app.links.some(item => "/" + item.slug === path));
 }

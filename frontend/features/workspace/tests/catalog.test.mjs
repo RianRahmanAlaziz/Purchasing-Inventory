@@ -25,3 +25,15 @@ test("laporan tetap memakai bookmark dashboard dan hak tulis saja tidak membuka 
   const apps = appList(catalog,groups(["reports.view","inventory.transfer.send"]));
   assert.deepEqual(apps.map(app => app.href),["/dashboard"]);
 });
+
+const shortcuts = ["documents", "administration", "reporting"].map(key => ({key, name:key, description:key}));
+test("non-operational apps land on allowed pages while old bookmarks remain recognized", () => {
+  const apps = appList(shortcuts, groups(["documents.view", "users.view", "reports.view"]));
+  assert.deepEqual(apps.map(app => app.href), ["/receipts", "/users", "/dashboard"]);
+  for (const app of apps) {
+    assert.equal(activeApp(apps, "/apps/" + app.key), app);
+    assert.equal(activeApp(apps, app.href), app);
+  }
+  assert.equal(activeApp(apps, "/items"), undefined);
+  assert.deepEqual(appList(shortcuts, groups(["documents.manage", "users.create"])), []);
+});

@@ -8,6 +8,7 @@ import { visibleNavigation } from "@/features/dashboard/constants/navigation";
 import { useSession } from "@/features/auth/Session";
 
 import type { WorkspaceApp } from "@/features/workspace/catalog";
+import { supportsOverview } from "@/features/workspace/overview-data";
 import { Brand } from "./Brand";
 
 function subscribeMobile(change: () => void) {
@@ -57,15 +58,20 @@ export function Sidebar({ open, close, app, collapsed, toggle }: { open: boolean
     };
   }, [mobile, open, close]);
 
+  useEffect(() => {
+    const group = sidebar.current?.querySelector<HTMLDetailsElement>('[aria-current="page"]')?.closest("details");
+    if (group) group.open = true;
+  }, [path]);
+
   return <>
     <button className={"sidebar-overlay " + (open ? "visible" : "")} tabIndex={-1} aria-hidden={!mobile || !open} aria-label="Tutup navigasi" onClick={close}/>
     <aside id="workspace-navigation" ref={sidebar} className={"sidebar " + (open ? "open" : "")} inert={mobile && !open}
       aria-hidden={mobile && !open ? true : undefined} role={mobile && open ? "dialog" : undefined}
       aria-modal={mobile && open ? true : undefined} aria-label="Navigasi utama">
-      <Brand/>
+      {app?.key === "purchasing" ? <Link href={app.href} className="brand" aria-label="RIS Purchasing"><span className="brand-mark"><Icon name="box" size={25}/></span><span className="brand-name"><strong>RIS</strong><small>Purchasing</small></span></Link> : <Brand/>}
       <button className="erp-collapse" onClick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}><Icon name="menu" size={17}/></button>
       <button type="button" className="button secondary mobile-menu sidebar-close" onClick={close}><Icon name="close" size={16}/>Tutup menu</button>
-      <nav>{groups.map(group => <details open className="nav-group" key={group.title}><summary>{group.title}</summary>
+      <nav>{app && supportsOverview(app, user) && <Link onClick={close} className={"nav-link " + (path === "/apps/" + app.key ? "active" : "")} aria-current={path === "/apps/" + app.key ? "page" : undefined} title="Overview" aria-label="Overview" href={"/apps/" + app.key}><Icon name="dashboard" size={18}/><span>Overview</span></Link>}{groups.map(group => <details open className="nav-group" key={group.title}><summary>{group.title}</summary>
         {group.items.map(item => {
           const active = path === "/" + item.slug;
           return <Link onClick={close} aria-current={active ? "page" : undefined} className={"nav-link " + (active ? "active" : "")}

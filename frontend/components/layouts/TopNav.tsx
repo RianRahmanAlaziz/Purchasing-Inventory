@@ -11,7 +11,6 @@ import { NotificationMenu } from "./NotificationMenu";
 
 import { Switcher } from "@/features/workspace/Launcher";
 import type { WorkspaceApp } from "@/features/workspace/catalog";
-import { Brand } from "./Brand";
 
 export function TopNav({ onMenu, menuOpen, app, workspace }: { app?: WorkspaceApp; workspace: boolean; onMenu: () => void; menuOpen: boolean }) {
   const path = usePathname();
@@ -47,39 +46,72 @@ export function TopNav({ onMenu, menuOpen, app, workspace }: { app?: WorkspaceAp
     }
   }
 
-  return <header className="topnav">
-    <div className="breadcrumb">{workspace ? <Brand/> : <button id="workspace-menu-trigger" className="icon-button mobile-menu" onClick={onMenu}
-      aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} aria-controls="workspace-navigation"><Icon name="menu"/></button>}<Switcher/>
-      {!workspace && <><Link className="erp-crumb" href={app?.href ?? "/workspace"}>{app?.name ?? "Workspace"}</Link>
-        {path !== app?.href && <><Icon name="chevron" size={14}/><strong>{title}</strong></>}</>}</div>
-    <div className="topnav-actions">
-      {user.permissions.includes("po.view") && <NotificationMenu key={user.id}/>}
-      <details className="account-menu" ref={menu} onKeyDown={event => {
-        if (event.key === "Escape" && event.currentTarget.open) {
-          event.preventDefault();
-          event.currentTarget.open = false;
-          trigger.current?.focus();
-        }
-      }} onBlur={event => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
-          event.currentTarget.open = false;
-        }
-      }}>
-        <summary className="account-trigger" ref={trigger} aria-label={"Menu akun " + user.name}>
-          <span className="avatar" aria-hidden="true">{user.name.slice(0, 2).toUpperCase()}</span>
-          <strong className="account-name">{user.name}</strong>
-          <Icon name="down" size={15}/>
-        </summary>
-        <div className="account-dropdown">
-          <Link href="/profile" className="account-option" onClick={() => { if (menu.current) menu.current.open = false; }}>
-            <Icon name="users" size={17}/> Profil Saya
-          </Link>
-          <button type="button" className="account-option account-logout" disabled={busy} onClick={() => void logout()}>
-            <Icon name="logout" size={17}/> {busy ? "Sedang keluar..." : "Keluar"}
+  return (
+    <header className="topnav">
+      {workspace && <div className="breadcrumb"><Switcher/><span className="erp-workspace-title">ERP Workspace</span></div>}
+      {!workspace && (
+        <div className="breadcrumb">
+          <button
+            id="workspace-menu-trigger"
+            className="icon-button mobile-menu"
+            onClick={onMenu}
+            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+            aria-expanded={menuOpen}
+            aria-controls="workspace-navigation"
+          >
+            <Icon name="menu" />
           </button>
-          {error && <p className="account-error" role="alert">{error}</p>}
+
+          <Switcher />
+
+          <Link
+            className="erp-crumb"
+            href={app?.href ?? "/workspace"}
+          >
+            {app?.name ?? "Workspace"}
+          </Link>
+
+          {path !== app?.href && (
+            <>
+              <Icon name="chevron" size={14} />
+              <strong>{title}</strong>
+            </>
+          )}
         </div>
-      </details>
-    </div>
-  </header>;
+      )}
+
+      <div
+        className="topnav-actions"
+        style={workspace ? { marginInlineStart: "auto" } : undefined}
+      >
+        {user.permissions.includes("po.view") && <NotificationMenu key={user.id} />}
+        <details className="account-menu" ref={menu} onKeyDown={event => {
+          if (event.key === "Escape" && event.currentTarget.open) {
+            event.preventDefault();
+            event.currentTarget.open = false;
+            trigger.current?.focus();
+          }
+        }} onBlur={event => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+            event.currentTarget.open = false;
+          }
+        }}>
+          <summary className="account-trigger" ref={trigger} aria-label={"Menu akun " + user.name}>
+            <span className="avatar" aria-hidden="true">{user.name.slice(0, 2).toUpperCase()}</span>
+            <strong className="account-name">{user.name}</strong>
+            <Icon name="down" size={15} />
+          </summary>
+          <div className="account-dropdown">
+            <Link href="/profile" className="account-option" onClick={() => { if (menu.current) menu.current.open = false; }}>
+              <Icon name="users" size={17} /> Profil Saya
+            </Link>
+            <button type="button" className="account-option account-logout" disabled={busy} onClick={() => void logout()}>
+              <Icon name="logout" size={17} /> {busy ? "Sedang keluar..." : "Keluar"}
+            </button>
+            {error && <p className="account-error" role="alert">{error}</p>}
+          </div>
+        </details>
+      </div>
+    </header>
+  );
 }

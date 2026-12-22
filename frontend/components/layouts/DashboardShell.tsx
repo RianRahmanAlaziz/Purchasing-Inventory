@@ -59,12 +59,12 @@ export function DashboardShell({ user, apps, children }: {
   }
   const currentModule = navigation.flatMap(group => group.items).find(item => "/" + item.slug === path);
   const denied = currentModule && !canAccessModule(user, currentModule.slug);
-  const shell = <div className={"app-shell " + (workspace ? "erp-workspace" : collapsed ? "erp-compact" : "")}>
+  const shell = <div className={"app-shell " + (workspace ? "erp-workspace" : "erp-internal" + (collapsed ? " erp-compact" : ""))}>
     {!workspace && <Sidebar open={open} close={close} app={app} collapsed={collapsed} toggle={toggle}/>}
     <div className="main-shell">
       <TopNav menuOpen={open} onMenu={() => setOpen(!open)} app={app} workspace={workspace}/>
       <main className="page-content">{denied ? <p role="alert">Anda tidak memiliki akses ke halaman ini.</p> : children}</main>
-      <footer className="page-footer">{brand.footer}</footer>
+      <footer className="page-footer">{app?.key === "purchasing" ? <>© {new Date().getFullYear()} RIS Purchasing<span>v1.0.0</span></> : brand.footer}</footer>
     </div>
   </div>;
   return <Session value={user}><Catalog value={apps}>
