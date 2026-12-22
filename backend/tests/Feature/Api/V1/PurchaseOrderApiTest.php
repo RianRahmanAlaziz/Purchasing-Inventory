@@ -1327,4 +1327,205 @@ final class PurchaseOrderApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data');
     }
+
+    public function test_summary_search_cannot_bypass_gm_visibility(): void
+    {
+        Queue::fake([SendQueuedNotifications::class]);
+
+        $maker = $this->actor(
+            ['po.view', 'po.submit'],
+            'staff_hr'
+        );
+
+        $gm = $this->actor(
+            ['po.view', 'po.approve.gm'],
+            'general_manager'
+        );
+
+        $small = $this->draft($maker, '1000000.00');
+        $large = $this->draft($maker, '25000000.00');
+
+        $this->submitAs($maker, $small);
+        $this->submitAs($maker, $large);
+
+        $this->signIn($gm);
+
+        foreach (
+            [
+                '/api/v1/purchase-orders',
+                '/api/v1/purchase-orders/approvals',
+            ] as $path
+        ) {
+            $this->getJson($path.'?'.http_build_query([
+                'view' => 'summary',
+                'table_q' => $small->po_number,
+                'per_page' => 10,
+            ]))
+                ->assertOk()
+                ->assertJsonCount(0, 'data')
+                ->assertJsonPath('meta.pagination.total', 0);
+
+            $this->getJson($path.'?'.http_build_query([
+                'view' => 'summary',
+                'table_q' => $large->po_number,
+                'per_page' => 10,
+            ]))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $large->id);
+        }
+
+        $this->getJson("/api/v1/purchase-orders/{$small->id}")
+            ->assertNotFound();
+
+        $this->getJson("/api/v1/purchase-orders/{$large->id}")
+            ->assertOk();
+    }
+
+    public function test_paginated_approval_scope_follows_active_reviewer(): void
+    {
+        Queue::fake([SendQueuedNotifications::class]);
+
+        $maker = $this->actor(
+            ['po.view', 'po.submit'],
+            'staff_hr'
+        );
+
+        $hr = $this->actor(
+            ['po.view', 'po.approve.hr'],
+            'hr'
+        );
+
+        $gm = $this->actor(
+            ['po.view', 'po.approve.gm'],
+            'general_manager'
+        );
+
+        $po = $this->draft($maker, '25000000.00');
+
+        $this->submitAs($maker, $po);
+
+        $path = '/api/v1/purchase-orders/approvals'
+            .'?view=summary&scope=mine&per_page=10';
+
+        // Sebelum HR approve.
+        $this->signIn($hr);
+
+        $this->getJson($path)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $po->id)
+            ->assertJsonPath('meta.pagination.total', 1);
+
+        $this->signIn($gm);
+
+        $this->getJson($path)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Setelah HR approve, PO berpindah ke GM.
+        $this->approveAs($hr, $po, 'hr');
+
+        $this->getJson($path)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->assertDatabaseHas('purchase_orders', [
+            'id' => $po->id,
+            'status' => 'pending_approval',
+        ]);
+
+        $this->assertSame(0, $po->order()->count());
+
+        $this->signIn($gm);
+
+        $this->getJson($path)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $po->id);
+
+        // Setelah GM approve, proses selesai.
+        $this->approveAs($gm, $po, 'gm');
+
+        $this->getJson($path)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->assertDatabaseHas('purchase_orders', [
+            'id' => $po->id,
+            'status' => 'approved',
+        ]);
+
+        $this->assertSame(1, $po->order()->count());
+
+        // Replay approval tidak membuat Order baru.
+        $this->approveAs($gm, $po, 'gm');
+
+        $this->assertSame(1, $po->order()->count());
+
+        $this->assertSame(
+            1,
+            $po->events()
+                ->where('action', 'fully_approved')
+                ->count()
+        );
+
+        $this->assertSame(
+            '0.000',
+            (string) $this->item->fresh()->stock_quantity
+        );
+    }
+
+    public function test_summary_payload_excludes_large_logo_and_keeps_full_detail(): void
+    {
+        $maker = $this->actor(['po.view']);
+
+        $po = $this->draft($maker);
+
+        // Simulasi payload Base64 berukuran besar.
+        $logo = 'data:image/png;base64,'
+            .base64_encode(str_repeat('x', 100000));
+
+        $snapshot = $po->company_snapshot;
+
+        $snapshot['logo'] = $logo;
+
+        $po->update([
+            'company_snapshot' => $snapshot,
+        ]);
+
+        $this->signIn($maker);
+
+        $full = $this->getJson(
+            '/api/v1/purchase-orders?view=full&per_page=10'
+        )
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $po->id)
+            ->assertJsonPath('data.0.company_snapshot.logo', $logo)
+            ->assertJsonCount(1, 'data.0.items');
+
+        $summary = $this->getJson(
+            '/api/v1/purchase-orders?view=summary&per_page=10'
+        )
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $po->id)
+            ->assertJsonMissingPath('data.0.company_snapshot.logo')
+            ->assertJsonMissingPath('data.0.items')
+            ->assertJsonMissingPath('data.0.taxes');
+
+        $fullBytes = strlen($full->getContent());
+        $summaryBytes = strlen($summary->getContent());
+
+        $this->assertLessThan(
+            $fullBytes * 0.25,
+            $summaryBytes,
+            'Summary payload harus jauh lebih kecil daripada full payload.'
+        );
+
+        // Detail dan preview PO tetap memiliki informasi lengkap.
+        $this->getJson("/api/v1/purchase-orders/{$po->id}")
+            ->assertOk()
+            ->assertJsonPath('data.company_snapshot.logo', $logo)
+            ->assertJsonCount(1, 'data.items');
+    }
 }
