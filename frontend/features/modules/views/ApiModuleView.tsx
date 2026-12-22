@@ -55,6 +55,68 @@ const statuses: Record<string, string> = {
   assign: "Penugasan", reassign: "Ganti pemegang", return: "Pengembalian", condition: "Pemeriksaan kondisi", transfer_sent: "Transfer dikirim", transfer_received: "Transfer diterima", registered: "Registrasi aset",
 };
 
+
+const serverTableStatuses: Record<string, string[]> = {
+  "purchase-orders": [
+    "draft", "pending_approval", "approved", "sent",
+    "received_by_supplier", "rejected", "cancelled",
+  ],
+
+  approvals: [
+    "draft", "pending_approval", "approved", "sent",
+    "received_by_supplier", "rejected", "cancelled",
+  ],
+
+  orders: [
+    "pending", "confirmed", "partially_received",
+    "completed", "cancelled",
+  ],
+
+  "goods-receipts": [
+    "pending", "fully_received",
+    "partially_received", "discrepancy",
+  ],
+
+  invoices: [
+    "unpaid", "partially_paid", "pending_verification",
+    "paid", "overdue",
+  ],
+
+  payments: [
+    "pending_verification", "verified", "rejected",
+  ],
+
+  receipts: [
+    "not_uploaded", "uploaded", "sent",
+    "received", "verified",
+  ],
+
+  distributions: [
+    "requested", "approved", "preparing", "sent",
+    "completed", "received_by_employee", "cancelled",
+  ],
+
+  "stock-movements": [
+    "adjustment", "grn_in", "distribution_out",
+    "transfer_out", "transfer_in", "asset_assign",
+    "asset_return", "asset_condition",
+    "allocation_out", "allocation_in",
+  ],
+
+  "inventory-transfers": [
+    "draft", "sent", "received", "cancelled",
+  ],
+
+  items: [
+    "low_stock", "normal_stock", "overstock",
+  ],
+
+  assets: [
+    "available", "in_transit", "in_use", "damaged",
+  ],
+};
+
+
 function statusText(value: unknown, field: string, labels?: Column["statusLabels"]) {
   if (value == null) return "—";
   if (labels?.[String(value)]) return labels[String(value)];
@@ -432,9 +494,12 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const [importingPpn, setImportingPpn] = useState(false);
   const [importError, setImportError] = useState("");
 
-  const serverPaged =
-    slug === "purchase-orders" ||
-    slug === "approvals";
+  const isPurchaseOrderList = slug === "purchase-orders" || slug === "approvals";
+
+  const serverPaged = Object.hasOwn(
+    serverTableStatuses,
+    slug,
+  );
 
   const debouncedQuery = useDebouncedValue(
     query.trim(),
@@ -452,21 +517,28 @@ export function ApiModuleView({ slug }: { slug: string }) {
   const [resource, rawParams] = scopedPath.split("?", 2);
   const listParams = new URLSearchParams(rawParams);
 
+
   if (serverPaged) {
-    listParams.set("view", "summary");
+    if (isPurchaseOrderList) {
+      listParams.set("view", "summary");
+    }
 
     if (debouncedQuery) {
-      listParams.set("q", debouncedQuery);
+      listParams.set("table_q", debouncedQuery);
     }
 
     if (status) {
-      listParams.set("status", status);
+      listParams.set(
+        isPurchaseOrderList ? "status" : "table_status",
+        status,
+      );
     }
 
     if (slug === "approvals") {
       listParams.set("scope", approvalScope);
     }
   }
+
 
   const filteredListPath = resource
     + (listParams.size ? "?" + listParams.toString() : "");
@@ -530,18 +602,8 @@ export function ApiModuleView({ slug }: { slug: string }) {
     column => column.key === statusKey,
   )?.statusLabels;
 
-  const purchaseOrderStatuses = [
-    "draft",
-    "pending_approval",
-    "approved",
-    "sent",
-    "received_by_supplier",
-    "rejected",
-    "cancelled",
-  ];
-
   const choices = serverPaged
-    ? purchaseOrderStatuses
+    ? serverTableStatuses[slug]
     : statusKey
       ? [
         ...new Set(

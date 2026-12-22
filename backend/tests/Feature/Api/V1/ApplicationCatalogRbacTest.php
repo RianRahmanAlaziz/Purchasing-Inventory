@@ -39,7 +39,7 @@ final class ApplicationCatalogRbacTest extends TestCase
     private function createRole(array $permissions = []): Role
     {
         $role = Role::create([
-            'name' => 'erp_test_' . strtolower(Str::random(16)),
+            'name' => 'erp_test_'.strtolower(Str::random(16)),
             'guard_name' => 'web',
         ]);
 

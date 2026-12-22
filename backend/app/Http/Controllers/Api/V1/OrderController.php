@@ -11,6 +11,7 @@ use App\Domain\Purchasing\Services\OrderReceiptProgress;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\OrderResource;
 use App\Support\ApiResponse;
+use App\Support\OperationalTableSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,7 @@ final class OrderController extends Controller
             $query->whereHas('purchaseOrder', fn ($q) => $q->where('po_number', 'like', '%'.$number.'%'));
         }
 
+        OperationalTableSearch::apply($request, $query, 'orders');
         $page = $query->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 15));
 
         return ApiResponse::success(

@@ -43,20 +43,20 @@ final class InventoryTransferConcurrencyTest extends TestCase
         $this->assertSame('mysql', DB::getDefaultConnection());
         $this->assertSame('purchasing_test', DB::selectOne('SELECT DATABASE() AS name')->name);
         $suffix = substr((string) Str::uuid(), 0, 8);
-        $this->role = Role::findOrCreate('concurrent_transfer_' . $suffix, 'web');
+        $this->role = Role::findOrCreate('concurrent_transfer_'.$suffix, 'web');
         $this->role->givePermissionTo(['inventory.transfer.create', 'inventory.transfer.send']);
         $this->actor = User::factory()->create(['is_active' => true])->assignRole($this->role);
-        $this->source = Company::query()->create(['name' => 'PT Concurrent Source ' . $suffix, 'address' => 'Pengujian']);
-        $this->destination = Company::query()->create(['name' => 'PT Concurrent Destination ' . $suffix, 'address' => 'Pengujian']);
+        $this->source = Company::query()->create(['name' => 'PT Concurrent Source '.$suffix, 'address' => 'Pengujian']);
+        $this->destination = Company::query()->create(['name' => 'PT Concurrent Destination '.$suffix, 'address' => 'Pengujian']);
         $this->category = Category::query()->create([
-            'code' => 'CC-' . $suffix,
-            'name' => 'Concurrent Test ' . $suffix,
+            'code' => 'CC-'.$suffix,
+            'name' => 'Concurrent Test '.$suffix,
             'is_active' => true,
         ]);
         $this->item = Item::query()->create([
             'category_id' => $this->category->id,
-            'sku' => 'CC-' . $suffix,
-            'name' => 'Concurrent Test ' . $suffix,
+            'sku' => 'CC-'.$suffix,
+            'name' => 'Concurrent Test '.$suffix,
             'unit' => 'pcs',
             'item_type' => 'consumable',
             'is_active' => true,
@@ -129,7 +129,7 @@ final class InventoryTransferConcurrencyTest extends TestCase
             'QUEUE_CONNECTION' => 'sync',
             'CACHE_STORE' => 'array',
         ];
-        $processes = array_map(fn(InventoryTransfer $transfer): Process => new Process([
+        $processes = array_map(fn (InventoryTransfer $transfer): Process => new Process([
             PHP_BINARY,
             base_path('tests/Support/send_inventory_transfer.php'),
             (string) $transfer->id,
@@ -183,7 +183,7 @@ final class InventoryTransferConcurrencyTest extends TestCase
     {
         $connection = 'mysql_ledger_peer';
         $original = DB::getDefaultConnection();
-        config(['database.connections.' . $connection => config('database.connections.mysql')]);
+        config(['database.connections.'.$connection => config('database.connections.mysql')]);
         DB::purge($connection);
 
         try {

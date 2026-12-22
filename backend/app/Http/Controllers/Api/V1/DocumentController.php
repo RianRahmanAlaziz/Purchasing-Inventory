@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Document\SaveDocumentRequest;
 use App\Http\Resources\Api\V1\DocumentResource;
 use App\Support\ApiResponse;
+use App\Support\OperationalTableSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -19,11 +20,36 @@ final class DocumentController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->validate(['per_page' => ['sometimes', 'integer', 'between:1,100']]);
-        $page = Document::query()->with('supplier', 'purchaseOrder')->orderByDesc('id')->paginate($filters['per_page'] ?? 15);
+        $filters = $request->validate([
+            'per_page' => ['sometimes', 'integer', 'between:1,100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
 
-        return ApiResponse::success($page->getCollection()->map(fn ($row) => (new DocumentResource($row))->toArray($request))->all(),
-            meta: ['pagination' => ['last_page' => $page->lastPage(), 'current_page' => $page->currentPage(), 'total' => $page->total()]]);
+        $query = Document::query()
+            ->with('supplier', 'purchaseOrder');
+
+        OperationalTableSearch::apply(
+            $request,
+            $query,
+            'documents',
+        );
+
+        $page = $query->orderByDesc('id')
+            ->paginate((int) ($filters['per_page'] ?? 15));
+
+        return ApiResponse::success(
+            $page->getCollection()
+                ->map(fn ($row) => (new DocumentResource($row))->toArray($request))
+                ->all(),
+            meta: [
+                'pagination' => [
+                    'current_page' => $page->currentPage(),
+                    'last_page' => $page->lastPage(),
+                    'per_page' => $page->perPage(),
+                    'total' => $page->total(),
+                ],
+            ],
+        );
     }
 
     public function show(Request $request, Document $document): JsonResponse
@@ -59,7 +85,10 @@ final class DocumentController extends Controller
     {
         abort_unless($document->file_path && Storage::disk('local')->exists($document->file_path), 404);
 
-        return Storage::disk('local')->download($document->file_path, $document->file_name,
-            ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk('local')->download(
+            $document->file_path,
+            $document->file_name,
+            ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']
+        );
     }
 }

@@ -1269,4 +1269,62 @@ final class PurchaseOrderApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('scope');
     }
+
+    public function test_operational_po_search_supports_dates_and_amounts(): void
+    {
+        $actor = $this->actor(['po.view', 'po.create']);
+
+        $target = $this->draft($actor, '1234567.00');
+        $this->draft($actor, '9876543.00');
+
+        $this->signIn($actor);
+
+        $searches = [
+            $target->po_number,
+            '04/11/2026',
+            '1.234.567,00',
+            'Draft',
+        ];
+
+        foreach ($searches as $search) {
+            $query = http_build_query([
+                'view' => 'summary',
+                'table_q' => $search,
+            ]);
+
+            $response = $this
+                ->getJson('/api/v1/purchase-orders?'.$query)
+                ->assertOk();
+
+            $this->assertContains(
+                $target->id,
+                array_column($response->json('data'), 'id'),
+            );
+        }
+
+        $this->getJson(
+            '/api/v1/purchase-orders?view=summary&table_q=1.234.567%2C00'
+        )
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $target->id);
+    }
+
+    public function test_operational_search_treats_wildcards_as_literal_text(): void
+    {
+        $actor = $this->actor(['po.view', 'po.create']);
+
+        $this->draft($actor);
+
+        $this->signIn($actor);
+
+        $query = http_build_query([
+            'view' => 'summary',
+            'table_q' => '%',
+        ]);
+
+        $this->getJson('/api/v1/purchase-orders?'.$query)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
 }

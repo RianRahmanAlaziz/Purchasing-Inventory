@@ -18,6 +18,7 @@ use App\Http\Requests\V1\Distribution\StoreDistributionRequest;
 use App\Http\Requests\V1\Distribution\UpdateDistributionTransactionNumberRequest;
 use App\Http\Resources\Api\V1\DistributionResource;
 use App\Support\ApiResponse;
+use App\Support\OperationalTableSearch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -83,7 +84,7 @@ final class DistributionController extends Controller
                     ->orWhereHas('employee', static fn (Builder $employee): Builder => $employee->where('name', 'like', $search));
             });
         }
-
+        OperationalTableSearch::apply($request, $query, 'distributions');
         $page = $query->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 15));
 
         return ApiResponse::success(

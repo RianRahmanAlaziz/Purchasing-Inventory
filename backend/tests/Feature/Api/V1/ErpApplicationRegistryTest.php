@@ -22,7 +22,7 @@ final class ErpApplicationRegistryTest extends TestCase
     {
         $role = Role::create([
             'name' => 'erp_registry_'
-                . strtolower((string) Str::ulid()),
+                .strtolower((string) Str::ulid()),
             'guard_name' => 'web',
         ]);
 

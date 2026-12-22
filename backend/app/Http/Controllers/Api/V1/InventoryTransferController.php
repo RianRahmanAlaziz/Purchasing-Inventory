@@ -10,6 +10,7 @@ use App\Domain\Transfer\Models\InventoryTransfer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Inventory\StoreInventoryTransferRequest;
 use App\Support\ApiResponse;
+use App\Support\OperationalTableSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,8 @@ final class InventoryTransferController extends Controller
         $filters = $request->validate([
             'status' => ['sometimes', Rule::in(['draft', 'sent', 'received', 'cancelled'])],
             'company_id' => ['sometimes', 'integer', Rule::exists('companies', 'id')],
-            'per_page' => ['sometimes', 'integer', 'between:1,100'], 'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'between:1,100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $query = InventoryTransfer::query()->with(['fromCompany:id,name', 'toCompany:id,name', 'items.item:id,sku,name,unit,item_type']);
         if (isset($filters['status'])) {
@@ -30,11 +32,14 @@ final class InventoryTransferController extends Controller
         if (isset($filters['company_id'])) {
             $query->where(fn ($q) => $q->where('from_company_id', $filters['company_id'])->orWhere('to_company_id', $filters['company_id']));
         }
+        OperationalTableSearch::apply($request, $query, 'inventory-transfers');
         $page = $query->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 15));
 
         return ApiResponse::success($page->items(), 'Daftar transfer antar-PT.', meta: ['pagination' => [
-            'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(),
-            'per_page' => $page->perPage(), 'total' => $page->total(),
+            'current_page' => $page->currentPage(),
+            'last_page' => $page->lastPage(),
+            'per_page' => $page->perPage(),
+            'total' => $page->total(),
         ]]);
     }
 

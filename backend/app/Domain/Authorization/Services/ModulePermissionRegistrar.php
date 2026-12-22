@@ -17,7 +17,7 @@ final class ModulePermissionRegistrar
      * Example:
      * register(['maintenance.view', 'maintenance.work-orders.create'])
      *
-     * @param array<int, string> $names
+     * @param  array<int, string>  $names
      */
     public function register(array $names): void
     {

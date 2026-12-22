@@ -10,6 +10,7 @@ use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Inventory\AssetActionRequest;
 use App\Support\ApiResponse;
+use App\Support\OperationalTableSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,8 @@ final class OfficeAssetController extends Controller
             'item_id' => ['sometimes', 'integer', Rule::exists('items', 'id')],
             'status' => ['sometimes', Rule::in(['available', 'in_transit', 'in_use', 'damaged'])],
             'search' => ['sometimes', 'string', 'max:200'],
-            'per_page' => ['sometimes', 'integer', 'between:1,100'], 'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'between:1,100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $query = OfficeAsset::query()->whereHas('item', fn ($q) => $q->where('item_type', 'office_asset'))
             ->with(['item:id,category_id,sku,name,specification,unit,item_type', 'item.category:id,code,name', 'company:id,name']);
@@ -38,11 +40,15 @@ final class OfficeAssetController extends Controller
                 ->orWhereHas('item', fn ($item) => $item->where('name', 'like', '%'.$filters['search'].'%')
                     ->orWhere('sku', 'like', '%'.$filters['search'].'%')->orWhere('specification', 'like', '%'.$filters['search'].'%')));
         }
+
+        OperationalTableSearch::apply($request, $query, 'assets');
         $page = $query->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 15));
 
         return ApiResponse::success($page->items(), 'Daftar aset kantor.', meta: ['pagination' => [
-            'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(),
-            'per_page' => $page->perPage(), 'total' => $page->total(),
+            'current_page' => $page->currentPage(),
+            'last_page' => $page->lastPage(),
+            'per_page' => $page->perPage(),
+            'total' => $page->total(),
         ]]);
     }
 
@@ -52,7 +58,8 @@ final class OfficeAssetController extends Controller
             'company_id' => ['required', 'integer', Rule::exists('companies', 'id')->whereNull('deleted_at')],
             'item_id' => ['sometimes', 'integer', Rule::exists('items', 'id')],
             'status' => ['sometimes', Rule::in(['available'])],
-            'per_page' => ['sometimes', 'integer', 'between:1,100'], 'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'between:1,100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $query = OfficeAsset::query()->where('company_id', $filters['company_id'])->where('status', 'available')
             ->whereHas('item', fn ($q) => $q->where('item_type', 'office_asset')->where('is_active', true))
@@ -62,14 +69,20 @@ final class OfficeAssetController extends Controller
         }
         $page = $query->orderBy('id')->paginate((int) ($filters['per_page'] ?? 100));
         $rows = $page->getCollection()->map(fn ($asset): array => [
-            'id' => $asset->id, 'asset_code' => $asset->asset_code, 'item_id' => $asset->item_id,
-            'company_id' => $asset->company_id, 'item_name' => $asset->item?->name,
-            'company_name' => $asset->company?->name, 'status' => 'available',
+            'id' => $asset->id,
+            'asset_code' => $asset->asset_code,
+            'item_id' => $asset->item_id,
+            'company_id' => $asset->company_id,
+            'item_name' => $asset->item?->name,
+            'company_name' => $asset->company?->name,
+            'status' => 'available',
         ])->all();
 
         return ApiResponse::success($rows, meta: ['pagination' => [
-            'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(),
-            'per_page' => $page->perPage(), 'total' => $page->total(),
+            'current_page' => $page->currentPage(),
+            'last_page' => $page->lastPage(),
+            'per_page' => $page->perPage(),
+            'total' => $page->total(),
         ]]);
     }
 

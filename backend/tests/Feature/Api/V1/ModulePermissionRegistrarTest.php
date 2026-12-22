@@ -6,11 +6,11 @@ namespace Tests\Feature\Api\V1;
 
 use App\Domain\Authorization\Services\ModulePermissionRegistrar;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class ModulePermissionRegistrarTest extends TestCase
@@ -28,8 +28,8 @@ final class ModulePermissionRegistrarTest extends TestCase
     private function permissionName(): string
     {
         return 'erp_test.module_'
-            . strtolower((string) Str::ulid())
-            . '.view';
+            .strtolower((string) Str::ulid())
+            .'.view';
     }
 
     public function test_registers_permissions_with_web_guard(): void
@@ -65,7 +65,7 @@ final class ModulePermissionRegistrarTest extends TestCase
     public function test_registration_preserves_existing_role_access(): void
     {
         $role = Role::findOrCreate(
-            'erp-test-role-' . Str::ulid(),
+            'erp-test-role-'.Str::ulid(),
             'web'
         );
 

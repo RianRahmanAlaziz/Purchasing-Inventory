@@ -26,7 +26,7 @@ final class ApplicationCatalogApiTest extends TestCase
         ]);
 
         $role = Role::create([
-            'name' => 'erp-test-' . Str::ulid(),
+            'name' => 'erp-test-'.Str::ulid(),
             'guard_name' => 'web',
         ]);
 
@@ -97,7 +97,7 @@ final class ApplicationCatalogApiTest extends TestCase
         ]);
 
         $department = Department::create([
-            'code' => 'ERP-' . Str::ulid(),
+            'code' => 'ERP-'.Str::ulid(),
             'name' => 'Department ERP Test',
             'is_active' => true,
         ]);
@@ -105,7 +105,7 @@ final class ApplicationCatalogApiTest extends TestCase
         Employee::create([
             'department_id' => $department->id,
             'user_id' => $user->id,
-            'employee_number' => 'ERP-' . Str::ulid(),
+            'employee_number' => 'ERP-'.Str::ulid(),
             'name' => 'Employee ERP Test',
             'is_active' => true,
         ]);

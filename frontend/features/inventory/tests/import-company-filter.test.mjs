@@ -115,7 +115,21 @@ for (const destination of ["2", ""]) {
     assert.equal(nodes(tree).find(node => node.type === "ItemTypeTabs").props.value, "");
     assert.equal(nodes(tree).find(node => node.type === "input" && node.props["aria-label"] === "Cari Stok Barang").props.value, "");
     assert.equal(nodes(tree).find(node => node.type === "select" && node.props["aria-label"] === "Filter status").props.value, "");
-    assert.equal(view.loads.at(-1).path, destination ? "items?company_id=2" : "items");
+    const loadedUrl = new URL(
+      view.loads.at(-1).path,
+      "https://erp.test/",
+    );
+
+    assert.equal(
+      loadedUrl.searchParams.get("company_id"),
+      destination || null,
+    );
+
+    assert.equal(loadedUrl.searchParams.get("page"), "1");
+    assert.equal(loadedUrl.searchParams.get("per_page"), "10");
+
+    assert.equal(loadedUrl.searchParams.has("table_q"), false);
+    assert.equal(loadedUrl.searchParams.has("table_status"), false);
     assert.equal(view.loads.at(-1).revision, 1);
     assert.equal(JSON.parse(view.resets.at(-1))[3], destination);
     assert.equal(nodes(tree).some(node => node.type === "ItemImportDialog"), false);
@@ -132,7 +146,15 @@ test("mengganti filter PT memperbarui URL tanpa menghapus pilihan jenis barang",
   assert.equal(new URL(view.location.href).searchParams.get("company_id"), "3");
   assert.equal(new URL(view.location.href).searchParams.get("item_type"), "consumable");
   assert.equal(nodes(tree).find(node => node.type === "CompanySelect").props.value, "3");
-  assert.equal(view.loads.at(-1).path, "items?company_id=3&item_type=consumable");
+  const loadedUrl = new URL(
+    view.loads.at(-1).path,
+    "https://erp.test/",
+  );
+
+  assert.equal(loadedUrl.searchParams.get("company_id"), "3");
+  assert.equal(loadedUrl.searchParams.get("item_type"), "consumable");
+  assert.equal(loadedUrl.searchParams.get("page"), "1");
+  assert.equal(loadedUrl.searchParams.get("per_page"), "10");
 });
 
 test("pengimpor tanpa izin penyesuaian tetap dapat memilih PT untuk stok nol", () => {

@@ -12,6 +12,7 @@ use App\Http\Requests\V1\Item\StoreItemRequest;
 use App\Http\Requests\V1\Item\UpdateItemRequest;
 use App\Http\Resources\Api\V1\ItemResource;
 use App\Support\ApiResponse;
+use App\Support\OperationalTableSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -83,7 +84,7 @@ final class ItemController extends Controller
                 $query->whereRaw(Item::stockExpression(isset($filters['company_id']) ? (int) $filters['company_id'] : null).' > items.minimum_stock');
             }
         }
-
+        OperationalTableSearch::apply($request, $query, 'items', $companyId);
         $page = $query->orderByDesc('items.created_at')->orderByDesc('items.id')
             ->paginate((int) ($filters['per_page'] ?? 15));
 

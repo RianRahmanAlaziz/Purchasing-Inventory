@@ -16,6 +16,7 @@ use App\Http\Requests\V1\Purchasing\UpdatePurchaseOrderRequest;
 use App\Http\Resources\Api\V1\PurchaseOrderListResource;
 use App\Http\Resources\Api\V1\PurchaseOrderResource;
 use App\Support\ApiResponse;
+use App\Support\OperationalTableSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -105,6 +106,12 @@ final class PurchaseOrderController extends Controller
             actor: $request->user(),
             filters: $filter,
             approvalsOnly: $approvalsOnly,
+        );
+
+        OperationalTableSearch::apply(
+            $request,
+            $query,
+            'purchase-orders',
         );
 
         $page = $query->paginate(

@@ -34,8 +34,8 @@ final class ApplicationCatalog
                 $allowed = $allowed || (
                     $user->tokenCan('employee:self')
                     && $user->employee()
-                    ->where('is_active', true)
-                    ->exists()
+                        ->where('is_active', true)
+                        ->exists()
                 );
             }
 
@@ -54,12 +54,12 @@ final class ApplicationCatalog
 
         usort(
             $visible,
-            static fn(array $a, array $b): int => ($a['order'] <=> $b['order'])
+            static fn (array $a, array $b): int => ($a['order'] <=> $b['order'])
                 ?: strcmp($a['key'], $b['key'])
         );
 
         return array_map(
-            static fn(array $app): array => [
+            static fn (array $app): array => [
                 'key' => $app['key'],
                 'name' => $app['name'],
                 'description' => $app['description'],

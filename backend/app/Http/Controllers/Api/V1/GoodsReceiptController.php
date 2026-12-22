@@ -17,6 +17,7 @@ use App\Http\Requests\V1\Receiving\StoreGoodsReceiptRequest;
 use App\Http\Requests\V1\Receiving\UpdateGoodsReceiptRequest;
 use App\Http\Resources\Api\V1\GoodsReceiptResource;
 use App\Support\ApiResponse;
+use App\Support\OperationalTableSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -45,6 +46,7 @@ final class GoodsReceiptController extends Controller
         if (isset($filters['status'])) {
             $query->where('status', $filters['status']);
         }
+        OperationalTableSearch::apply($request, $query, 'goods-receipts');
         $page = $query->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 15));
 
         return ApiResponse::success(
@@ -106,8 +108,11 @@ final class GoodsReceiptController extends Controller
 
     public function correct(CorrectGoodsReceiptRequest $request, GoodsReceipt $goodsReceipt, CorrectGoodsReceipt $action): JsonResponse
     {
-        return $this->perform($request, fn () => $action->execute($goodsReceipt, $request->validated(), $request->user()),
-            'Koreksi penerimaan tersimpan. Stok dan progres Order diperbarui dengan audit.');
+        return $this->perform(
+            $request,
+            fn () => $action->execute($goodsReceipt, $request->validated(), $request->user()),
+            'Koreksi penerimaan tersimpan. Stok dan progres Order diperbarui dengan audit.'
+        );
     }
 
     /** @param \Closure(): GoodsReceipt $work */
