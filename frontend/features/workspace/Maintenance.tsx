@@ -7,12 +7,12 @@ import { Icon } from "@/components/ui/Icon";
 
 export function AvailabilityGuard() {
   const delay = useSyncExternalStore(onOutage, currentOutage, () => null);
-  return delay === null ? null : <Maintenance delay={delay} overlay/>;
+  return delay === null ? null : <Maintenance delay={delay} overlay />;
 }
 
 export function Maintenance({ delay = 0, overlay = false }: { delay?: number; overlay?: boolean }) {
   const modal = useRef<HTMLDialogElement>(null);
-  const checkNow = useRef<() => void>(() => {});
+  const checkNow = useRef<() => void>(() => { });
   const [checking, setChecking] = useState(false);
   const [blocked, setBlocked] = useState(delay > 0);
   const [last, setLast] = useState("");
@@ -23,7 +23,7 @@ export function Maintenance({ delay = 0, overlay = false }: { delay?: number; ov
     dialog?.showModal();
     let timer: ReturnType<typeof setTimeout>;
     let unlock: ReturnType<typeof setTimeout>;
-    let backoff = 30_000;
+    let backoff = 5_000;
     let busy = false;
     let earliest = 0;
     const controller = new AbortController();
@@ -33,7 +33,7 @@ export function Maintenance({ delay = 0, overlay = false }: { delay?: number; ov
       setBlocked(wait > 0);
       if (wait) unlock = setTimeout(() => setBlocked(false), wait);
       timer = setTimeout(check, Math.max(wait, backoff));
-      backoff = Math.min(300_000, backoff * 2);
+      backoff = Math.min(15_000, backoff * 2);
     }
     async function check() {
       if (busy || Date.now() < earliest || controller.signal.aborted) return;
@@ -82,7 +82,7 @@ export function Maintenance({ delay = 0, overlay = false }: { delay?: number; ov
 
   const content = <section className="erp-status">
     <strong>{brand.name}</strong>
-    <Icon name="settings" size={56}/>
+    <Icon name="settings" size={56} />
     <b>SYSTEM MAINTENANCE</b>
     <h1 id="maintenance-title">Sistem Sedang Dalam Pemeliharaan</h1>
     <p>Kami sedang melakukan pemeliharaan dan peningkatan sistem untuk memastikan layanan ERP tetap optimal, aman, dan andal.</p>
