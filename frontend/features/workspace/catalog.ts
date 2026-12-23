@@ -8,7 +8,12 @@ const modules = {
   finance: ["wallet", "#059669", "invoices", "payments"],
   documents: ["file", "#0284C7", "receipts"],
   reporting: ["trend", "#4F46E5", "dashboard"],
-  maintenance: ["settings", "#0891B2", "maintenance-dashboard"],
+  maintenance: [
+    "settings",
+    "#0891B2",
+    "maintenance-dashboard",
+    "maintenance-assets",
+  ],
   administration: ["shield", "#475569", "users", "access"],
 };
 

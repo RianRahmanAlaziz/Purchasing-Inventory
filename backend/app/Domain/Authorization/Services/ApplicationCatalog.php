@@ -39,6 +39,13 @@ final class ApplicationCatalog
                 );
             }
 
+            if ($key === 'maintenance') {
+                $allowed = $allowed || (
+                    $user->can('maintenance.assets.view')
+                    && $user->can('maintenance.assets.view-all-companies')
+                );
+            }
+
             if (! $allowed) {
                 continue;
             }

@@ -25,22 +25,43 @@ final class MaintenanceGaReportingController extends Controller
 {
     private const MAX_EXPORT_ROWS = 5000;
 
-    public function companies(Request $request, ResolveMaintenanceCompanyScope $scope): Response
-    {
+    public function companies(
+        Request $request,
+        ResolveMaintenanceCompanyScope $scope
+    ): Response {
         abort_unless($request->all() === [], 422);
 
-        $actor = User::query()->findOrFail($request->user()->id);
+        $actor = User::query()
+            ->findOrFail($request->user()->id);
+
+        $canViewAssets =
+            $actor->can('maintenance.assets.view')
+            && $actor->can('maintenance.assets.view-all-companies');
+
         abort_unless(
             $actor->is_active
-                && $actor->roles()->where('guard_name', 'web')->exists()
-                && $actor->can('maintenance.ga-dashboard.view'),
+                && $actor->roles()
+                ->where('guard_name', 'web')
+                ->exists()
+                && (
+                    $actor->can('maintenance.ga-dashboard.view')
+                    || $canViewAssets
+                ),
             403
         );
 
-        $companies = Company::query()->whereIn('id', $scope->companyIds($actor))
-            ->orderBy('name')->orderBy('id')->get(['id', 'name']);
+        $companies = Company::query()
+            ->whereIn('id', $scope->companyIds($actor))
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get(['id', 'name']);
 
-        return ApiResponse::success($companies, meta: ['maintenance_scope_mode' => $actor->hasRole('super_admin', 'web') ? 'all' : $scope->modeHistory((int) $actor->id)['mode']])->header('Cache-Control', 'private, no-store');
+        return ApiResponse::success(
+            $companies,
+            meta: [
+                'maintenance_scope_mode' => $scope->effectiveMode($actor),
+            ]
+        )->header('Cache-Control', 'private, no-store');
     }
 
     public function dashboard(
@@ -226,7 +247,7 @@ final class MaintenanceGaReportingController extends Controller
             return $this->csv(
                 'ga-audit-report.csv',
                 $headers,
-                $rows->map(static fn ($row) => array_map(static fn ($column) => $row->{$column}, $headers))->all()
+                $rows->map(static fn($row) => array_map(static fn($column) => $row->{$column}, $headers))->all()
             );
         }, attempts: 3);
     }
@@ -341,7 +362,7 @@ final class MaintenanceGaReportingController extends Controller
 
                 // Cegah CSV formula injection di aplikasi spreadsheet.
                 if (preg_match('/^[\s]*[=+\-@]|\A[\t\r\n]/u', $value)) {
-                    return "'".$value;
+                    return "'" . $value;
                 }
 
                 return $value;
@@ -358,7 +379,7 @@ final class MaintenanceGaReportingController extends Controller
 
         return new Response($content, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

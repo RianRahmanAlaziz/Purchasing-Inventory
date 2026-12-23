@@ -1,0 +1,478 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { Modal } from "@/components/ui/Modal";
+import { useSession } from "@/features/auth/Session";
+import { canAccessModule } from "@/features/dashboard/constants/navigation";
+import { useApiData } from "@/features/modules/hooks/useApiData";
+import type { MaintenanceCompany } from "./dashboard-data";
+import "./maintenance.css";
+
+type Asset = {
+    id: number;
+    asset_code: string;
+    asset_name: string;
+    asset_type: string;
+    serial_number: string | null;
+    company_id: number;
+    company: MaintenanceCompany | null;
+    location_company: MaintenanceCompany | null;
+    location: string | null;
+    location_source: string;
+    inventory_status: string | null;
+    notes: string | null;
+    is_active: boolean;
+    registration_source: string;
+    registered_at: string | null;
+    registrar: {
+        id: number;
+        name: string;
+    } | null;
+    item: {
+        id: number;
+        sku: string;
+        name: string;
+    } | null;
+};
+
+const assetTypes: Record<string, string> = {
+    vehicle: "Kendaraan",
+    heavy_equipment: "Alat Berat",
+    office_asset: "Aset Kantor",
+    office_equipment: "Peralatan Kantor",
+    facility: "Fasilitas",
+    building: "Gedung",
+};
+
+function typeLabel(value: string) {
+    return assetTypes[value] ?? value.replaceAll("_", " ");
+}
+
+function dateLabel(value: string | null) {
+    if (!value) return "—";
+
+    const date = new Date(value);
+
+    return Number.isNaN(date.valueOf())
+        ? "—"
+        : date.toLocaleDateString("id-ID", {
+            timeZone: "Asia/Jakarta",
+        });
+}
+
+export function MaintenanceAssets() {
+    const user = useSession();
+
+    if (!canAccessModule(user, "maintenance-assets")) {
+        return (
+            <p className="form-error" role="alert">
+                Anda tidak memiliki akses Manajemen Aset.
+            </p>
+        );
+    }
+
+    return <AssetList />;
+}
+
+function AssetList() {
+    const [revision, setRevision] = useState(0);
+    const [companyId, setCompanyId] = useState("all");
+    const [searchInput, setSearchInput] = useState("");
+    const [search, setSearch] = useState("");
+    const [status, setStatus] = useState("");
+    const [page, setPage] = useState(1);
+    const [perPage, setPerPage] = useState(15);
+    const [selected, setSelected] = useState<number | null>(null);
+
+    const lookup = useApiData<MaintenanceCompany[]>(
+        "maintenance/ga-dashboard/companies",
+        revision,
+    );
+
+    const companies =
+        !lookup.loading && !lookup.error
+            ? lookup.data ?? []
+            : [];
+
+    const validCompany =
+        companies.length > 0 &&
+        (
+            companyId === "all" ||
+            companies.some(
+                company => String(company.id) === companyId
+            )
+        );
+
+    const params = new URLSearchParams({
+        page: String(page),
+        per_page: String(perPage),
+    });
+
+    if (companyId !== "all") {
+        params.set("company_id", companyId);
+    }
+
+    if (search.trim()) {
+        params.set("search", search.trim());
+    }
+
+    if (status !== "") {
+        params.set("is_active", status);
+    }
+
+    const result = useApiData<Asset[]>(
+        validCompany
+            ? `maintenance/assets?${params.toString()}`
+            : null,
+        revision,
+    );
+
+    const rows =
+        !result.loading && !result.error
+            ? result.data ?? []
+            : [];
+
+    const total = result.paginationTotal;
+    const lastPage = result.lastPage ?? 1;
+
+    function resetPage() {
+        setPage(1);
+        setSelected(null);
+    }
+
+    function reload() {
+        setSelected(null);
+        setRevision(value => value + 1);
+    }
+
+    return (
+        <div className="ga-dashboard maintenance-assets">
+            <div className="page-heading">
+                <div>
+                    <div className="eyebrow">
+                        <span className="status-dot" />
+                        MAINTENANCE &amp; GA
+                    </div>
+
+                    <h1>Manajemen Aset</h1>
+
+                    <p>
+                        Daftar aset berdasarkan perusahaan pemilik
+                        dan cakupan akses Anda.
+                    </p>
+                </div>
+
+                <Button
+                    variant="secondary"
+                    onClick={reload}
+                    disabled={lookup.loading || result.loading}
+                >
+                    Muat ulang
+                </Button>
+            </div>
+
+            <form
+                className="panel ga-filters"
+                onSubmit={event => {
+                    event.preventDefault();
+                    resetPage();
+                    setSearch(searchInput.trim());
+                }}
+            >
+                <label>
+                    PT pemilik
+
+                    <select
+                        value={companyId}
+                        disabled={lookup.loading || !companies.length}
+                        onChange={event => {
+                            resetPage();
+                            setCompanyId(event.target.value);
+                        }}
+                    >
+                        <option value="all">Semua PT</option>
+
+                        {companies.map(company => (
+                            <option key={company.id} value={company.id}>
+                                {company.name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+
+                <label>
+                    Status
+
+                    <select
+                        value={status}
+                        onChange={event => {
+                            resetPage();
+                            setStatus(event.target.value);
+                        }}
+                    >
+                        <option value="">Semua status</option>
+                        <option value="1">Aktif</option>
+                        <option value="0">Nonaktif</option>
+                    </select>
+                </label>
+
+                <label>
+                    Cari aset
+
+                    <input
+                        type="search"
+                        maxLength={100}
+                        placeholder="Nama, kode, atau serial number"
+                        value={searchInput}
+                        onChange={event => {
+                            setSearchInput(event.target.value);
+                        }}
+                    />
+                </label>
+
+                <div className="ma-search-action">
+                    <Button type="submit" disabled={!validCompany}>
+                        <Icon name="search" size={16} />
+                        Cari
+                    </Button>
+                </div>
+            </form>
+
+            {lookup.loading && (
+                <p className="loading-state" role="status">
+                    Memuat perusahaan...
+                </p>
+            )}
+
+            {lookup.error && (
+                <p className="form-error" role="alert">
+                    {lookup.error}
+                </p>
+            )}
+
+            {!lookup.loading &&
+                !lookup.error &&
+                !companies.length && (
+                    <section className="panel ga-message">
+                        <h2>Belum ada akses PT Maintenance</h2>
+                        <p>Hubungi administrator untuk pengaturan akses.</p>
+                    </section>
+                )}
+
+            {companies.length > 0 && !validCompany && (
+                <p className="form-error" role="alert">
+                    PT yang dipilih sudah tidak tersedia. Pilih PT lain.
+                </p>
+            )}
+
+            {result.error && (
+                <p className="form-error" role="alert">
+                    {result.error}
+                </p>
+            )}
+
+            {validCompany && (
+                <section className="panel module-panel">
+                    <div className="panel-header">
+                        <div>
+                            <h2>Daftar Aset</h2>
+                            <p>
+                                {result.loading
+                                    ? "Memuat data..."
+                                    : typeof total === "number"
+                                        ? `${total.toLocaleString("id-ID")} aset`
+                                        : "Daftar aset Maintenance"}
+                            </p>
+                        </div>
+                    </div>
+
+                    {result.loading && (
+                        <p className="loading-state" role="status">
+                            Memuat aset...
+                        </p>
+                    )}
+
+                    {!result.loading && !result.error && (
+                        <div className="table-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Kode Aset</th>
+                                        <th>Nama Aset</th>
+                                        <th>Jenis Aset</th>
+                                        <th>PT Pemilik</th>
+                                        <th>PT Lokasi</th>
+                                        <th>Status</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    {rows.map(asset => (
+                                        <tr key={asset.id}>
+                                            <td>{asset.asset_code}</td>
+                                            <td>
+                                                <strong>{asset.asset_name}</strong>
+                                                <small className="ma-serial">
+                                                    {asset.serial_number ?? "—"}
+                                                </small>
+                                            </td>
+                                            <td>{typeLabel(asset.asset_type)}</td>
+                                            <td>{asset.company?.name ?? "—"}</td>
+                                            <td>
+                                                {asset.location_company?.name ?? "—"}
+                                            </td>
+                                            <td>
+                                                <span
+                                                    className={
+                                                        "ma-status " +
+                                                        (asset.is_active
+                                                            ? "ma-active"
+                                                            : "ma-inactive")
+                                                    }
+                                                >
+                                                    {asset.is_active ? "Aktif" : "Nonaktif"}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <Button
+                                                    variant="secondary"
+                                                    onClick={() => setSelected(asset.id)}
+                                                >
+                                                    Rincian
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    ))}
+
+                                    {!rows.length && (
+                                        <tr>
+                                            <td colSpan={7} className="ma-empty">
+                                                Tidak ada aset yang ditemukan.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    <div className="ma-pagination">
+                        <label>
+                            Tampilkan{" "}
+                            <select
+                                value={perPage}
+                                onChange={event => {
+                                    resetPage();
+                                    setPerPage(Number(event.target.value));
+                                }}
+                            >
+                                {[15, 25, 50, 100].map(size => (
+                                    <option key={size} value={size}>
+                                        {size}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <div className="ma-page-actions">
+                            <Button
+                                variant="secondary"
+                                disabled={page <= 1 || result.loading}
+                                onClick={() => setPage(value => value - 1)}
+                            >
+                                Sebelumnya
+                            </Button>
+
+                            <span>
+                                {page} / {lastPage}
+                            </span>
+
+                            <Button
+                                variant="secondary"
+                                disabled={
+                                    page >= lastPage ||
+                                    result.loading ||
+                                    !!result.error
+                                }
+                                onClick={() => setPage(value => value + 1)}
+                            >
+                                Berikutnya
+                            </Button>
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {selected !== null && validCompany && (
+                <AssetDetail
+                    key={selected}
+                    id={selected}
+                    onClose={() => setSelected(null)}
+                />
+            )}
+        </div>
+    );
+}
+
+function AssetDetail({
+    id,
+    onClose,
+}: {
+    id: number;
+    onClose: () => void;
+}) {
+    const result = useApiData<Asset>(
+        `maintenance/assets/${id}`
+    );
+
+    const asset =
+        !result.loading && !result.error
+            ? result.data
+            : null;
+
+    return (
+        <Modal title="Rincian Aset" onClose={onClose}>
+            <div className="po-form-body">
+                {result.loading && (
+                    <p className="loading-state">Memuat rincian...</p>
+                )}
+
+                {result.error && (
+                    <p className="form-error" role="alert">
+                        {result.error}
+                    </p>
+                )}
+
+                {asset && (
+                    <dl className="ma-detail">
+                        {[
+                            ["Kode Aset", asset.asset_code],
+                            ["Nama Aset", asset.asset_name],
+                            ["Jenis", typeLabel(asset.asset_type)],
+                            ["Serial Number", asset.serial_number],
+                            ["PT Pemilik", asset.company?.name],
+                            ["PT Lokasi", asset.location_company?.name],
+                            ["Deskripsi Lokasi", asset.location],
+                            ["Status Inventaris", asset.inventory_status],
+                            ["Status Aset", asset.is_active ? "Aktif" : "Nonaktif"],
+                            ["SKU", asset.item?.sku],
+                            ["Barang", asset.item?.name],
+                            ["Sumber Registrasi", asset.registration_source],
+                            ["Didaftarkan Oleh", asset.registrar?.name],
+                            ["Tanggal Registrasi", dateLabel(asset.registered_at)],
+                            ["Catatan", asset.notes],
+                        ].map(([label, value]) => (
+                            <div key={label}>
+                                <dt>{label}</dt>
+                                <dd>{value ?? "—"}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+            </div>
+        </Modal>
+    );
+}

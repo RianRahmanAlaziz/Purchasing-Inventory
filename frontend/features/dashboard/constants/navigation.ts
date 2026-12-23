@@ -6,38 +6,71 @@ type NavigationItem = { slug: string; name: string; icon: string; permission?: s
 
 export const navigation: { title: string; items: NavigationItem[]; masterData?: boolean }[] = [
   { title: "UTAMA", items: [{ slug: "dashboard", name: "Dashboard", icon: "dashboard", permission: "reports.view" }] },
-  { title: "PURCHASING", items: [
-    { slug: "purchase-orders", name: "Purchase Order", icon: "cart", permission: "po.view", alsoRequires: ["po.create"] },
-    { slug: "approvals", name: "Persetujuan PO", icon: "approval", permission: "po.view", roles: ["hr", "general_manager", "super_admin"] },
-    { slug: "orders", name: "Order Management", icon: "order", permission: "orders.view" },
-    { slug: "goods-receipts", name: "Penerimaan Barang", icon: "receiving", permission: "grn.view" },
-    { slug: "invoices", name: "Tagihan Supplier", icon: "invoice", permission: "invoices.view" },
-    { slug: "payments", name: "Pembayaran", icon: "payment", permission: "payments.view" },
-    { slug: "receipts", name: "Kuitansi & Dokumen", icon: "document-signed", permission: "documents.view" },
-  ] },
-  { title: "INVENTORY", items: [
-    { slug: "items", name: "Stok Barang", icon: "stock", permission: "items.view", alsoRequires: ["inventory.view"] },
-    { slug: "stock-movements", name: "Mutasi Stok", icon: "arrows", permission: "inventory.view" },
-    { slug: "inventory-transfers", name: "Transfer Antar-PT", icon: "arrows", permission: "inventory.transfer.view" },
-    { slug: "assets", name: "Aset Kantor", icon: "stock", permission: "assets.view" },
-    { slug: "distributions", name: "Distribusi Barang", icon: "truck", permission: "distribution.view" },
-  ] },
-  { title: "MAINTENANCE & GA", items: [
-    { slug: "maintenance-dashboard", name: "Dashboard GA", icon: "settings", permission: "maintenance.ga-dashboard.view" },
-  ] },
-  { title: "MASTER DATA", masterData: true, items: [
-    { slug: "companies", name: "Profil Perusahaan", icon: "company", permission: "companies.view" },
-    { slug: "suppliers", name: "Supplier", icon: "supplier", permission: "suppliers.view" },
-    { slug: "categories", name: "Kategori Produk", icon: "tag", permission: "categories.view" },
-    { slug: "tax-types", name: "Jenis Pajak", icon: "tax", permission: "taxes.view" },
-    { slug: "tax-rates", name: "Tarif Pajak", icon: "percent", permission: "taxes.view" },
-    { slug: "departments", name: "Departemen", icon: "department", permission: "departments.view" },
-    { slug: "employees", name: "Karyawan", icon: "employee", permission: "employees.view" },
-  ] },
-  { title: "ADMINISTRASI", items: [
-    { slug: "users", name: "Pengguna", icon: "users", permission: "users.view" },
-    { slug: "access", name: "Role & Izin", icon: "shield", permission: "roles.manage" },
-  ] },
+  {
+    title: "PURCHASING", items: [
+      { slug: "purchase-orders", name: "Purchase Order", icon: "cart", permission: "po.view", alsoRequires: ["po.create"] },
+      { slug: "approvals", name: "Persetujuan PO", icon: "approval", permission: "po.view", roles: ["hr", "general_manager", "super_admin"] },
+      { slug: "orders", name: "Order Management", icon: "order", permission: "orders.view" },
+      { slug: "goods-receipts", name: "Penerimaan Barang", icon: "receiving", permission: "grn.view" },
+      { slug: "invoices", name: "Tagihan Supplier", icon: "invoice", permission: "invoices.view" },
+      { slug: "payments", name: "Pembayaran", icon: "payment", permission: "payments.view" },
+      { slug: "receipts", name: "Kuitansi & Dokumen", icon: "document-signed", permission: "documents.view" },
+    ]
+  },
+  {
+    title: "INVENTORY", items: [
+      { slug: "items", name: "Stok Barang", icon: "stock", permission: "items.view", alsoRequires: ["inventory.view"] },
+      { slug: "stock-movements", name: "Mutasi Stok", icon: "arrows", permission: "inventory.view" },
+      { slug: "inventory-transfers", name: "Transfer Antar-PT", icon: "arrows", permission: "inventory.transfer.view" },
+      { slug: "assets", name: "Aset Kantor", icon: "stock", permission: "assets.view" },
+      { slug: "distributions", name: "Distribusi Barang", icon: "truck", permission: "distribution.view" },
+    ]
+  },
+  {
+    title: "MAINTENANCE & GA",
+    items: [
+      {
+        slug: "maintenance-dashboard",
+        name: "Dashboard GA",
+        icon: "settings",
+        permission: "maintenance.ga-dashboard.view",
+      },
+      {
+        slug: "maintenance-assets",
+        name: "Manajemen Aset",
+        icon: "stock",
+        permission: "maintenance.assets.view",
+        alsoRequires: ["maintenance.assets.view-all-companies"],
+      },
+    ],
+  },
+  {
+    title: "MASTER DATA", masterData: true, items: [
+      { slug: "companies", name: "Profil Perusahaan", icon: "company", permission: "companies.view" },
+      { slug: "suppliers", name: "Supplier", icon: "supplier", permission: "suppliers.view" },
+      { slug: "categories", name: "Kategori Produk", icon: "tag", permission: "categories.view" },
+      { slug: "tax-types", name: "Jenis Pajak", icon: "tax", permission: "taxes.view" },
+      { slug: "tax-rates", name: "Tarif Pajak", icon: "percent", permission: "taxes.view" },
+      { slug: "departments", name: "Departemen", icon: "department", permission: "departments.view" },
+      { slug: "employees", name: "Karyawan", icon: "employee", permission: "employees.view" },
+    ]
+  },
+  {
+    title: "ADMINISTRASI", items: [
+      {
+        slug: "users",
+        name: "Pengguna",
+        icon: "users",
+        permission: "users.view"
+      },
+      {
+        slug: "access",
+        name: "Role & Izin",
+        icon: "shield",
+        permission: "roles.manage"
+      },
+    ]
+  },
 ];
 
 export function isSuperAdmin(user: ApiUser) {
