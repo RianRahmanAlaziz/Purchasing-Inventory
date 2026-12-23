@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { appList, activeApp } from "../catalog.ts";
-import { visibleNavigation } from "../../dashboard/constants/navigation.ts";
+import { navigation, visibleNavigation } from "../../dashboard/constants/navigation.ts";
 
 function load(file, dependencies) {
   const exports = {};
@@ -91,23 +91,72 @@ test("hook instances never share another account's results",async()=>{
 });
 
 const treeNodes = node => Array.isArray(node) ? node.flatMap(treeNodes) : node && typeof node === "object" ? [node,...treeNodes(node.props?.children)] : [];
-test("sidebar keeps application links isolated and reopens the active route group",()=>{
-  const user={...baseUser,permissions:["items.view","inventory.view","po.view","po.create"]};
-  const app=appList([{key:"inventory",name:"Inventory",description:"Stock"}],visibleNavigation(user))[0];
-  const group={open:false};
+function sidebarView({user,app,path="/items",mobile=false,collapsed=false,open=false}) {
   const effects=[];
+  const group={open:false};
+  const calls=[];
   const {Sidebar}=load("../../../components/layouts/Sidebar.tsx",{
     "react/jsx-runtime":{jsx,jsxs:jsx},
-    react:{useEffect:effect=>effects.push(effect),useRef:()=>({current:{querySelector:selector=>selector==='[aria-current="page"]'?{closest:()=>group}:null}}),useSyncExternalStore:()=>false},
-    "next/link":{default:"Link",__esModule:true},"next/navigation":{usePathname:()=>"/items"},
+    react:{useEffect:effect=>effects.push(effect),useRef:()=>({current:{querySelector:selector=>selector==='[aria-current="page"]'?{closest:()=>group}:null}}),useSyncExternalStore:()=>mobile},
+    "next/link":{default:"Link",__esModule:true},"next/navigation":{usePathname:()=>path},
     "@/components/ui/Icon":{Icon:"Icon"},"@/features/auth/Session":{useSession:()=>user},
     "@/features/dashboard/constants/navigation":{visibleNavigation},
-    "@/features/workspace/overview-data":{supportsOverview:()=>true},"./Brand":{Brand:"Brand"},
+    "@/features/workspace/overview-data":{supportsOverview:()=>true},
   });
-  const all=treeNodes(Sidebar({open:false,close(){},app,collapsed:false,toggle(){}}));
+  const all=treeNodes(Sidebar({open,close:()=>calls.push("close"),app,collapsed,toggle:()=>calls.push("toggle")}));
+  return {all,effects,group,calls};
+}
+const sidebarUser={...baseUser,permissions:["items.view","inventory.view","po.view","po.create"]};
+const inventoryApp=appList([{key:"inventory",name:"Inventory",description:"Stock"}],visibleNavigation(sidebarUser))[0];
+test("app sidebar exposes direct isolated links without redundant headings or branding",()=>{
+  const {all}=sidebarView({user:sidebarUser,app:inventoryApp});
   const links=all.filter(node=>node.type==="Link");
   assert.ok(links.some(node=>node.props.href==="/apps/inventory"));
   assert.ok(!links.some(node=>node.props.href==="/purchase-orders"));
   assert.equal(links.find(node=>node.props.href==="/items").props["aria-current"],"page");
+  assert.ok(!all.some(node=>["details","summary","Brand","img"].includes(node.type)));
+  assert.ok(!all.some(node=>["brand","erp-brand"].includes(node.props?.className)));
+  assert.equal(all.filter(node=>node.type==="button" && node.props.className==="erp-collapse").length,1);
+});
+test("functional master-data groups remain collapsible and open on the active route",()=>{
+  const {all,effects,group}=sidebarView({user:{...baseUser,roles:["super_admin"],permissions:["companies.view"]},path:"/companies"});
+  assert.equal(all.filter(node=>node.type==="details").length,1);
+  assert.ok(all.some(node=>node.type==="summary" && node.props.children==="MASTER DATA"));
   effects.forEach(effect=>effect()); assert.equal(group.open,true);
+});
+test("collapsed navigation retains labels, tooltips and a working single hamburger",()=>{
+  const {all,calls}=sidebarView({user:sidebarUser,app:inventoryApp,collapsed:true});
+  const button=all.find(node=>node.type==="button" && node.props.className==="erp-collapse");
+  assert.equal(button.props["aria-label"],"Perluas navigasi");
+  assert.equal(button.props["aria-expanded"],false);
+  button.props.onClick(); assert.deepEqual(calls,["toggle"]);
+  for(const link of all.filter(node=>node.type==="Link")) {
+    assert.ok(link.props.title); assert.ok(link.props["aria-label"]);
+    assert.ok(treeNodes(link).some(node=>node.type==="span"));
+  }
+});
+test("the same sidebar hamburger closes mobile drawer without changing desktop preference",()=>{
+  const {all,calls}=sidebarView({user:sidebarUser,app:inventoryApp,mobile:true,collapsed:true,open:true});
+  const button=all.find(node=>node.type==="button" && node.props.className==="erp-collapse");
+  assert.equal(button.props["aria-label"],"Tutup menu");
+  assert.equal(button.props["aria-expanded"],true);
+  button.props.onClick(); assert.deepEqual(calls,["close"]);
+  assert.ok(all.some(node=>node.type==="aside" && node.props["aria-modal"]===true && node.props.inert===false));
+});
+
+test("workspace header keeps Switcher, notifications and account without left branding",()=>{
+  const {TopNav}=load("../../../components/layouts/TopNav.tsx",{
+    "react/jsx-runtime":{jsx,jsxs:jsx},react:{useEffect(){},useRef:()=>({current:null}),useState:initial=>[initial,()=>{}]},
+    "next/link":{default:"Link",__esModule:true},"next/navigation":{usePathname:()=>"/workspace"},
+    "@/components/ui/Icon":{Icon:"Icon"},"@/features/dashboard/constants/navigation":{navigation},
+    "@/features/auth/Session":{useSession:()=>sidebarUser},"@/lib/api":{api(){}},
+    "./NotificationMenu":{NotificationMenu:"NotificationMenu"},"@/features/workspace/Launcher":{Switcher:"Switcher"},
+  });
+  const all=treeNodes(TopNav({workspace:true,onMenu(){},menuOpen:false}));
+  const breadcrumb=all.find(node=>node.props?.className==="breadcrumb");
+  assert.equal(treeNodes(breadcrumb).filter(node=>node.type==="Switcher").length,1);
+  assert.equal(treeNodes(breadcrumb).length,2);
+  assert.ok(all.some(node=>node.type==="NotificationMenu"));
+  assert.ok(all.some(node=>node.props?.className==="account-menu"));
+  assert.ok(!all.some(node=>node.type==="img" || node.props?.className==="erp-workspace-title"));
 });

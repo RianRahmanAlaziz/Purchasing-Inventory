@@ -48,7 +48,7 @@ export function TopNav({ onMenu, menuOpen, app, workspace }: { app?: WorkspaceAp
 
   return (
     <header className="topnav">
-      {workspace && <div className="breadcrumb"><Switcher/><span className="erp-workspace-title">ERP Workspace</span></div>}
+      {workspace && <div className="breadcrumb"><Switcher/></div>}
       {!workspace && (
         <div className="breadcrumb">
           <button
