@@ -8,6 +8,10 @@ import { useSession } from "@/features/auth/Session";
 import { canAccessModule } from "@/features/dashboard/constants/navigation";
 import { useApiData } from "@/features/modules/hooks/useApiData";
 import type { MaintenanceCompany } from "./dashboard-data";
+import {
+    AssetRegistration,
+    AssetMetadataEditor,
+} from "./AssetActions";
 import "./maintenance.css";
 
 type Asset = {
@@ -35,6 +39,7 @@ type Asset = {
         sku: string;
         name: string;
     } | null;
+    office_asset_id: number | null;
 };
 
 const assetTypes: Record<string, string> = {
@@ -77,6 +82,18 @@ export function MaintenanceAssets() {
 }
 
 function AssetList() {
+    const user = useSession();
+    const [registering, setRegistering] = useState(false);
+    const canRegister = user.roles.some(role =>
+        ["super_admin", "hr"].includes(role)
+    ) &&
+        [
+            "maintenance.assets.candidates.view",
+            "maintenance.assets.view-all-companies",
+            "maintenance.assets.register-from-receipt",
+            "maintenance.assets.manage-all-companies",
+        ].every(permission => user.permissions.includes(permission));
+
     const [revision, setRevision] = useState(0);
     const [companyId, setCompanyId] = useState("all");
     const [searchInput, setSearchInput] = useState("");
@@ -164,13 +181,25 @@ function AssetList() {
                     </p>
                 </div>
 
-                <Button
-                    variant="secondary"
-                    onClick={reload}
-                    disabled={lookup.loading || result.loading}
-                >
-                    Muat ulang
-                </Button>
+                <div className="ga-actions">
+                    <Button
+                        variant="secondary"
+                        onClick={reload}
+                        disabled={lookup.loading || result.loading}
+                    >
+                        Muat ulang
+                    </Button>
+
+                    {canRegister && (
+                        <Button
+                            disabled={!validCompany}
+                            onClick={() => setRegistering(true)}
+                        >
+                            <Icon name="plus" size={16} />
+                            Registrasi Aset
+                        </Button>
+                    )}
+                </div>
             </div>
 
             <form
@@ -411,6 +440,20 @@ function AssetList() {
                     key={selected}
                     id={selected}
                     onClose={() => setSelected(null)}
+                    onSaved={reload}
+                />
+            )}
+
+            {registering && validCompany && (
+                <AssetRegistration
+                    companies={companies}
+                    initialCompany={companyId}
+                    onClose={() => setRegistering(false)}
+                    onSaved={() => {
+                        setRegistering(false);
+                        setPage(1);
+                        reload();
+                    }}
                 />
             )}
         </div>
@@ -420,10 +463,20 @@ function AssetList() {
 function AssetDetail({
     id,
     onClose,
+    onSaved,
 }: {
     id: number;
     onClose: () => void;
+    onSaved: () => void;
 }) {
+    const user = useSession();
+    const [editing, setEditing] = useState(false);
+
+    const canEdit = [
+        "maintenance.assets.manage",
+        "maintenance.assets.manage-all-companies",
+    ].every(permission => user.permissions.includes(permission));
+
     const result = useApiData<Asset>(
         `maintenance/assets/${id}`
     );
@@ -432,6 +485,16 @@ function AssetDetail({
         !result.loading && !result.error
             ? result.data
             : null;
+
+    if (asset && editing && canEdit) {
+        return (
+            <AssetMetadataEditor
+                asset={asset}
+                onClose={() => setEditing(false)}
+                onSaved={onSaved}
+            />
+        );
+    }
 
     return (
         <Modal title="Rincian Aset" onClose={onClose}>
@@ -470,6 +533,14 @@ function AssetDetail({
                                 <dd>{value ?? "—"}</dd>
                             </div>
                         ))}
+                        {asset && canEdit && (
+                            <div className="modal-actions">
+                                <Button onClick={() => setEditing(true)}>
+                                    <Icon name="edit" size={16} />
+                                    Edit Metadata
+                                </Button>
+                            </div>
+                        )}
                     </dl>
                 )}
             </div>
