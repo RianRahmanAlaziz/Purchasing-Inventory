@@ -71,3 +71,20 @@ test("Maintenance asset access requires both read permissions", () => {
     []
   );
 });
+
+test("Maintenance vehicle access requires both read permissions", () => {
+  const apps = appList(catalog, groups([
+    "maintenance.vehicles.view",
+    "maintenance.vehicles.view-all-companies",
+  ]));
+
+  assert.equal(apps.length, 1);
+  assert.equal(apps[0].href, "/maintenance-vehicles");
+
+  for (const permission of [
+    "maintenance.vehicles.view",
+    "maintenance.vehicles.view-all-companies",
+  ]) {
+    assert.deepEqual(appList(catalog, groups([permission])), []);
+  }
+});

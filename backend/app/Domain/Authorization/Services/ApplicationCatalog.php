@@ -43,6 +43,9 @@ final class ApplicationCatalog
                 $allowed = $allowed || (
                     $user->can('maintenance.assets.view')
                     && $user->can('maintenance.assets.view-all-companies')
+                ) || (
+                    $user->can('maintenance.vehicles.view')
+                    && $user->can('maintenance.vehicles.view-all-companies')
                 );
             }
 

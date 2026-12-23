@@ -34,9 +34,8 @@ final class MaintenanceGaReportingController extends Controller
         $actor = User::query()
             ->findOrFail($request->user()->id);
 
-        $canViewAssets =
-            $actor->can('maintenance.assets.view')
-            && $actor->can('maintenance.assets.view-all-companies');
+        $canViewAssets = $actor->can('maintenance.assets.view')   && $actor->can('maintenance.assets.view-all-companies');
+        $canViewVehicles =  $actor->can('maintenance.vehicles.view')   && $actor->can('maintenance.vehicles.view-all-companies');
 
         abort_unless(
             $actor->is_active
@@ -45,7 +44,7 @@ final class MaintenanceGaReportingController extends Controller
                 ->exists()
                 && (
                     $actor->can('maintenance.ga-dashboard.view')
-                    || $canViewAssets
+                    || $canViewAssets || $canViewVehicles
                 ),
             403
         );

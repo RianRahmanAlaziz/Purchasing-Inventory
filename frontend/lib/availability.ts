@@ -1,6 +1,10 @@
-export function retryDelay(value: string | null, now = Date.now()) {
+export function retryDelay(value: string | null, now?: number) {
   if (!value) return 0;
-  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+
+  const ms = /^\d+$/.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - (now ?? Date.now());
+
   return Number.isFinite(ms) ? Math.max(0, ms) : 0;
 }
 

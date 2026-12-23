@@ -159,4 +159,39 @@ final class ApplicationCatalogApiTest extends TestCase
         $this->getJson('/api/v1/maintenance/ga-dashboard')
             ->assertForbidden();
     }
+
+    public function test_vehicle_reader_can_open_maintenance_app(): void
+    {
+        Sanctum::actingAs($this->userWithPermissions([
+            'maintenance.vehicles.view',
+            'maintenance.vehicles.view-all-companies',
+        ]), ['*']);
+
+        $this->getJson('/api/v1/erp/apps')
+            ->assertOk()
+            ->assertJsonPath('data.0.key', 'maintenance');
+
+        $this->getJson('/api/v1/maintenance/ga-dashboard/companies')
+            ->assertOk();
+
+        $this->getJson('/api/v1/maintenance/ga-dashboard')
+            ->assertForbidden();
+    }
+
+    public function test_incomplete_vehicle_permission_is_forbidden(): void
+    {
+        Sanctum::actingAs($this->userWithPermissions([
+            'maintenance.vehicles.view',
+        ]), ['*']);
+
+        $this->getJson('/api/v1/erp/apps')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->getJson('/api/v1/maintenance/ga-dashboard/companies')
+            ->assertForbidden();
+
+        $this->getJson('/api/v1/maintenance/vehicle-profiles')
+            ->assertForbidden();
+    }
 }

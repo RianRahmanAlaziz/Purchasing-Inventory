@@ -12,6 +12,7 @@ import {
     AssetRegistration,
     AssetMetadataEditor,
 } from "./AssetActions";
+import { VehicleProfileForm } from "./MaintenanceVehicles";
 import "./maintenance.css";
 
 type Asset = {
@@ -477,14 +478,35 @@ function AssetDetail({
         "maintenance.assets.manage-all-companies",
     ].every(permission => user.permissions.includes(permission));
 
+    const [creatingProfile, setCreatingProfile] = useState(false);
+
+    const canCreateProfile = [
+        "maintenance.vehicles.view",
+        "maintenance.vehicles.view-all-companies",
+        "maintenance.vehicles.manage",
+        "maintenance.vehicles.manage-all-companies",
+    ].every(permission => user.permissions.includes(permission));
+
     const result = useApiData<Asset>(
         `maintenance/assets/${id}`
     );
 
-    const asset =
-        !result.loading && !result.error
-            ? result.data
-            : null;
+    const asset = !result.loading && !result.error
+        ? result.data
+        : null;
+
+    if (asset && creatingProfile && canCreateProfile) {
+        return (
+            <VehicleProfileForm
+                asset={asset}
+                onClose={() => setCreatingProfile(false)}
+                onSaved={() => {
+                    onSaved();
+                    onClose();
+                }}
+            />
+        );
+    }
 
     if (asset && editing && canEdit) {
         return (
@@ -541,6 +563,18 @@ function AssetDetail({
                                 </Button>
                             </div>
                         )}
+                        {asset?.is_active &&
+                            canCreateProfile &&
+                            ["vehicle", "heavy_equipment"].includes(asset.asset_type) && (
+                                <div className="modal-actions">
+                                    <Button
+                                        variant="secondary"
+                                        onClick={() => setCreatingProfile(true)}
+                                    >
+                                        Buat Profil Kendaraan
+                                    </Button>
+                                </div>
+                            )}
                     </dl>
                 )}
             </div>

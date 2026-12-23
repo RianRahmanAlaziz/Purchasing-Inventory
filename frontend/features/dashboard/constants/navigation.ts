@@ -42,6 +42,15 @@ export const navigation: { title: string; items: NavigationItem[]; masterData?: 
         permission: "maintenance.assets.view",
         alsoRequires: ["maintenance.assets.view-all-companies"],
       },
+      {
+        slug: "maintenance-vehicles",
+        name: "Manajemen Kendaraan",
+        icon: "truck",
+        permission: "maintenance.vehicles.view",
+        alsoRequires: [
+          "maintenance.vehicles.view-all-companies",
+        ],
+      },
     ],
   },
   {

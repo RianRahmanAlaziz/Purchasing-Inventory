@@ -13,6 +13,7 @@ const modules = {
     "#0891B2",
     "maintenance-dashboard",
     "maintenance-assets",
+    "maintenance-vehicles",
   ],
   administration: ["shield", "#475569", "users", "access"],
 };
