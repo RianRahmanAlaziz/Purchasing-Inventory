@@ -20,11 +20,12 @@ final class ListVehicleCompliance
         ?string $status,
         int $perPage,
         int $page,
-        ?callable $observe = null
+        ?callable $observe = null,
+        ?array $allowedCompanyIds = null
     ): LengthAwarePaginator {
         $end = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Asia/Jakarta')->addDay()->utc()->format('Y-m-d H:i:s');
 
-        return DB::transaction(function () use ($date, $asOf, $companyId, $status, $perPage, $page, $end, $observe): LengthAwarePaginator {
+        return DB::transaction(function () use ($date, $asOf, $companyId, $status, $perPage, $page, $end, $observe, $allowedCompanyIds): LengthAwarePaginator {
             $query = MaintenanceVehicleProfile::query()->with('asset.company')
                 ->where(function ($q): void {
                     // Keep historical participants even if the current master is inactive or has changed.
@@ -59,7 +60,8 @@ final class ListVehicleCompliance
             // Exact total requires scanning candidates; benchmark at release gate F.
             foreach ($query->lazyById(100) as $profile) {
                 $row = $this->resolve->resolve($profile, $date, $asOf, reportCache: $calendarCache);
-                if (($companyId !== null && $row['obligation_company_id'] !== $companyId)
+                if (($allowedCompanyIds !== null && ! in_array($row['obligation_company_id'], $allowedCompanyIds, true))
+                    || ($companyId !== null && $row['obligation_company_id'] !== $companyId)
                     || ($status !== null && $row['obligation_status'] !== $status)
                 ) {
                     continue;

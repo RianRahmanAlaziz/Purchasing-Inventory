@@ -16,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-export type ApiResult<T> = { data: T; meta?: { pagination?: { last_page: number; total?: number }; last_page?: number } };
+export type ApiResult<T> = { data: T; meta?: { maintenance_scope_mode?: "all" | "selected" | "none"; pagination?: { last_page: number; total?: number }; last_page?: number } };
 type ApiOptions = Omit<RequestInit, "body"> & { body?: unknown };
 
 export async function api<T>(path: string, { body, ...options }: ApiOptions = {}): Promise<ApiResult<T>> {

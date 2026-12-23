@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Actions;
 
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Category\Models\Category;
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Exceptions\StockConflictException;
@@ -11,6 +12,7 @@ use App\Domain\Inventory\Services\StockService;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Models\Item;
 use App\Domain\Maintenance\Models\MaintenanceAtkCount;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,6 +22,7 @@ use Illuminate\Support\Str;
 final class RecordMaintenanceAtkCount
 {
     public const WRITE = ['inventory.adjust', 'maintenance.atk.opname', 'maintenance.atk.opname-all-companies'];
+
     public const READ = ['inventory.view', 'maintenance.atk.view', 'maintenance.atk.view-all-companies'];
 
     public static function authorize(User $actor, array $permissions): void
@@ -51,11 +54,12 @@ final class RecordMaintenanceAtkCount
         $adjustmentKey = (string) Str::uuid();
         $write = function (bool $replayOnly) use ($actorId, $itemId, $companyId, $expected, $counted, $type, $reason, $key, $hash, $adjustmentKey): ?array {
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                app(AssetTransactionCoordinator::class)->acquire();
             }
             $fresh = User::query()->lockForUpdate()->find($actorId);
             abort_if($fresh === null, 403);
             self::authorize($fresh, self::WRITE);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, $companyId);
             $item = Item::query()->lockForUpdate()->findOrFail($itemId);
             $prior = MaintenanceAtkCount::query()->where('idempotency_key', $key)->lockForUpdate()->first();
             if ($prior !== null) {
@@ -96,7 +100,7 @@ final class RecordMaintenanceAtkCount
                     throw new StockConflictException('Identitas adjustment internal sudah digunakan.');
                 }
             }
-            $row = new MaintenanceAtkCount();
+            $row = new MaintenanceAtkCount;
             $row->forceFill([
                 'item_id' => $itemId, 'company_id' => $companyId, 'counted_by' => $actorId,
                 'count_type' => $type, 'unit_snapshot' => $item->unit,
@@ -130,6 +134,7 @@ final class RecordMaintenanceAtkCount
                 throw new StockConflictException('Histori stock opname tidak konsisten.');
             }
             $row->setRelation('adjustment', null);
+
             return;
         }
         $query = $row->adjustment();

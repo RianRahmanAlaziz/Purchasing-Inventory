@@ -47,6 +47,7 @@ final class MaintenanceOperationalReminderApiTest extends TestCase
     {
         $actor = User::factory()->create(['is_active' => $active]);
         $actor->assignRole(Role::findOrCreate('compliance_test_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($actor);
         $actor->givePermissionTo($permissions ?? array_merge(self::VIEW, self::EXTRA));
         Sanctum::actingAs($actor, ['*']);
 

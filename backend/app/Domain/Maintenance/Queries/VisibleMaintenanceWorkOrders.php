@@ -15,6 +15,6 @@ final class VisibleMaintenanceWorkOrders
     {
         Gate::forUser($actor)->authorize('viewAny', MaintenanceWorkOrder::class);
 
-        return MaintenanceWorkOrder::query();
+        return MaintenanceWorkOrder::query()->whereIn('company_id', app(ResolveMaintenanceCompanyScope::class)->requireIds($actor));
     }
 }

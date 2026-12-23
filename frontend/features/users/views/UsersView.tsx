@@ -13,9 +13,10 @@ import { roleLabel } from "../utils/role-label";
 import { datePart } from "@/features/modules/api-types";
 import { useApiData } from "@/features/modules/hooks/useApiData";
 import { AccountEditor, RoleAssignment } from "../components/UserEditors";
+import { MaintenanceScopeEditor } from "../components/MaintenanceScopeEditor";
 import type { Account, Role } from "../types";
 
-type Selection = { mode: "create" } | { mode: "edit" | "roles"; account: Account };
+type Selection = { mode: "create" } | { mode: "edit" | "roles" | "scope"; account: Account };
 const columns = ["ID", "Nama", "Email", "Role", "Status"];
 
 export function UsersView() {
@@ -23,6 +24,7 @@ export function UsersView() {
   const router = useRouter();
   const params = useSearchParams();
   const canView = user.permissions.includes("users.view");
+  const canScope = user.permissions.includes("maintenance.company-scopes.manage");
   const canAssign = user.permissions.includes("roles.manage");
   const canEdit = canAssign && user.permissions.includes("users.manage");
   const [revision, setRevision] = useState(0);
@@ -79,16 +81,17 @@ export function UsersView() {
         : accounts.error ? <p className="form-error" role="alert">{accounts.error}</p>
         : filtered.length ? <>
           <div className="table-scroll"><table>
-            <thead><tr>{columns.map(column => <th key={column}>{column}</th>)}{canAssign && <th>Aksi</th>}</tr></thead>
+            <thead><tr>{columns.map(column => <th key={column}>{column}</th>)}{(canAssign||canScope) && <th>Aksi</th>}</tr></thead>
             <tbody>{pagination.items.map(account => <tr key={account.id}>
               <td>#{account.id}</td>
               <td><strong>{account.name}</strong>{account.id === user.id && <span className="access-self">Anda</span>}</td>
               <td>{account.email}</td>
               <td>{account.roles.map(roleLabel).join(", ") || "Belum ada kelompok akses"}</td>
               <td><Badge tone={account.is_active ? "green" : "gray"}>{account.is_active ? "Aktif" : "Nonaktif"}</Badge></td>
-              {canAssign && <td><div className="access-row-actions">
+              {(canAssign||canScope) && <td><div className="access-row-actions">
                 {canEdit && <Button variant="secondary" aria-label={"Edit " + account.name} onClick={() => open({ mode: "edit", account })}>Edit</Button>}
-                <Button variant="secondary" aria-label={"Atur role " + account.name} disabled={!roles.data || roles.loading} onClick={() => open({ mode: "roles", account })}>Atur role</Button>
+                {canScope && <Button variant="secondary" aria-label={"Akses PT Maintenance " + account.name} onClick={() => open({mode:"scope",account})}>Akses PT Maintenance</Button>}
+                {canAssign && <Button variant="secondary" aria-label={"Atur role " + account.name} disabled={!roles.data || roles.loading} onClick={() => open({ mode: "roles", account })}>Atur role</Button>}
               </div></td>}
             </tr>)}</tbody>
           </table></div>
@@ -97,6 +100,7 @@ export function UsersView() {
     </section>
     {canEdit && selection?.mode === "create" && <AccountEditor roles={roles.data ?? []} selfId={user.id} close={() => setSelection(null)} saved={saved}/>}
     {canEdit && selection?.mode === "edit" && <AccountEditor account={selection.account} roles={[]} selfId={user.id} close={() => setSelection(null)} saved={saved}/>}
+    {canScope && selection?.mode === "scope" && <MaintenanceScopeEditor account={selection.account} close={() => setSelection(null)} saved={saved}/>}
     {canAssign && selection?.mode === "roles" && <RoleAssignment account={selection.account} roles={roles.data ?? []} selfId={user.id} close={() => setSelection(null)} saved={saved}/>}
   </>;
 }

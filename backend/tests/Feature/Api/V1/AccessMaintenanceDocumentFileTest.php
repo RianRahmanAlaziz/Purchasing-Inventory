@@ -66,6 +66,7 @@ final class AccessMaintenanceDocumentFileTest extends TestCase
             for ($i = 0; $i < 3; $i++) {
                 $user = User::factory()->create(['is_active' => true]);
                 $user->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($user);
                 $user->givePermissionTo(self::PERMISSIONS);
                 $users[] = (int) $user->id;
             }
@@ -125,6 +126,7 @@ final class AccessMaintenanceDocumentFileTest extends TestCase
                         $user = User::query()->findOrFail($id);
                         $user->syncRoles([]);
                         $user->syncPermissions([]);
+                        $this->forgetMaintenanceScopeFixture((int) $id);
                         DB::table('users')->where('id', $id)->delete();
                     }
                     Role::query()->findOrFail($f['role'])->delete();
@@ -284,6 +286,7 @@ final class AccessMaintenanceDocumentFileTest extends TestCase
         $reader->syncRoles([]);
         $this->assertForbidden(fn () => $this->download(actor: $reader->fresh()));
         $reader->assignRole(Role::query()->findOrFail($this->fixture['role']));
+        $this->maintenanceAllCompaniesFixture($reader);
         // Stale initially authorized actor is rechecked from the DB under lock.
         $stale = $reader->fresh();
         DB::table('users')->where('id', $reader->id)->update(['is_active' => false]);

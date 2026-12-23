@@ -25,6 +25,24 @@ final class MaintenanceGaReportingController extends Controller
 {
     private const MAX_EXPORT_ROWS = 5000;
 
+    public function companies(Request $request, ResolveMaintenanceCompanyScope $scope): Response
+    {
+        abort_unless($request->all() === [], 422);
+
+        $actor = User::query()->findOrFail($request->user()->id);
+        abort_unless(
+            $actor->is_active
+                && $actor->roles()->where('guard_name', 'web')->exists()
+                && $actor->can('maintenance.ga-dashboard.view'),
+            403
+        );
+
+        $companies = Company::query()->whereIn('id', $scope->companyIds($actor))
+            ->orderBy('name')->orderBy('id')->get(['id', 'name']);
+
+        return ApiResponse::success($companies, meta: ['maintenance_scope_mode' => $actor->hasRole('super_admin', 'web') ? 'all' : $scope->modeHistory((int) $actor->id)['mode']])->header('Cache-Control', 'private, no-store');
+    }
+
     public function dashboard(
         Request $request,
         BuildMaintenanceGaDashboard $query
@@ -53,7 +71,7 @@ final class MaintenanceGaReportingController extends Controller
 
             [$actor, $allowed] = $this->authorizeCompany(
                 $request,
-                (int) $filters['company_id'],
+                isset($filters['company_id']) ? (int) $filters['company_id'] : null,
                 'maintenance.ga-dashboard.view',
                 $export
             );
@@ -71,8 +89,8 @@ final class MaintenanceGaReportingController extends Controller
 
             [$from, $to] = $this->period($filters);
 
-            return $query->execute(
-                (int) $filters['company_id'],
+            return $query->aggregate(
+                isset($filters['company_id']) ? (int) $filters['company_id'] : null,
                 $allowed,
                 $kmDate,
                 $from,
@@ -95,6 +113,7 @@ final class MaintenanceGaReportingController extends Controller
         Log::info('GA dashboard exported.', [
             'actor_id' => $request->user()->id,
             'company_id' => $result['company_id'],
+            'company_ids' => $result['company_ids'],
         ]);
 
         return $this->csv(
@@ -214,11 +233,13 @@ final class MaintenanceGaReportingController extends Controller
 
     private function authorizeCompany(
         Request $request,
-        int $companyId,
+        ?int $companyId,
         string $permission,
         bool $export
     ): array {
-        Company::query()->sharedLock()->findOrFail($companyId);
+        if ($companyId !== null) {
+            Company::query()->sharedLock()->findOrFail($companyId);
+        }
 
         $actor = User::query()
             ->sharedLock()
@@ -230,7 +251,7 @@ final class MaintenanceGaReportingController extends Controller
             $actor->is_active
                 && $actor->roles()->where('guard_name', 'web')->exists()
                 && $actor->can($permission)
-                && $scope->allows($actor, $companyId),
+                && ($companyId === null ? $scope->companyIds($actor) !== [] : $scope->allows($actor, $companyId)),
             403
         );
 
@@ -241,14 +262,7 @@ final class MaintenanceGaReportingController extends Controller
             );
         }
 
-        $allowed = DB::table('maintenance_user_company_scopes')
-            ->where('user_id', $actor->id)
-            ->distinct()
-            ->pluck('company_id')
-            ->filter(fn ($id) => $scope->allows($actor, (int) $id))
-            ->map(fn ($id) => (int) $id)
-            ->values()
-            ->all();
+        $allowed = $scope->companyIds($actor);
 
         return [$actor, $allowed];
     }
@@ -258,7 +272,7 @@ final class MaintenanceGaReportingController extends Controller
         abort_unless($request->all() === $request->query(), 422);
 
         return OperationalCalendarInput::validate($request->query(), [
-            'company_id' => ['required', 'integer', 'min:1'],
+            'company_id' => [$dashboard ? 'sometimes' : 'required', 'integer', 'min:1'],
             'date_from' => ['sometimes', 'date_format:Y-m-d'],
             'date_to' => ['sometimes', 'date_format:Y-m-d'],
             ...($dashboard ? [
@@ -323,7 +337,7 @@ final class MaintenanceGaReportingController extends Controller
                     return $value ? '1' : '0';
                 }
 
-                $value = (string) $value;
+                $value = is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : (string) $value;
 
                 // Cegah CSV formula injection di aplikasi spreadsheet.
                 if (preg_match('/^[\s]*[=+\-@]|\A[\t\r\n]/u', $value)) {

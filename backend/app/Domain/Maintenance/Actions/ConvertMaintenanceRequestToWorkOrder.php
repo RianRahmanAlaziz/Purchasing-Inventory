@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Actions;
 
+use App\Domain\Asset\Services\AssetConflictGuard;
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Company\Models\Company;
+use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceRequestTransition;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
@@ -26,7 +30,7 @@ final class ConvertMaintenanceRequestToWorkOrder
     {
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($fresh)->authorize('convertToWorkOrder', MaintenanceRequest::class);
         foreach (['reason', 'scope_description'] as $field) {
@@ -43,7 +47,9 @@ final class ConvertMaintenanceRequestToWorkOrder
         $actorId = (int) $fresh->id;
 
         $write = function (bool $replayOnly) use ($requestId, $data, $key, $actorId): ?array {
-            if (config('asset_integration.conflict_guard_enabled', false)) { app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire(); }
+            if (config('asset_integration.conflict_guard_enabled', false)) {
+                app(AssetTransactionCoordinator::class)->acquire();
+            }
             // Immutable review is only a lock-order hint.
             $hint = MaintenanceRequestTransition::query()->where('request_id', $requestId)
                 ->where('sequence_no', 1)->first();
@@ -55,22 +61,26 @@ final class ConvertMaintenanceRequestToWorkOrder
             // Asset -> company -> actor -> request -> request ledger -> WO.
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize('convertToWorkOrder', MaintenanceRequest::class);
             $row = MaintenanceRequest::query()->lockForUpdate()->findOrFail($requestId);
+            if ($asset !== null) {
+                app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $asset->company_id);
+            }
             if ($row->source_system !== 'local' || $row->requester_id === null
                 || (int) $row->requester_id !== (int) $row->recorded_by) {
                 throw new MaintenanceRequestConflict('Pengajuan tidak dapat dikonversi.');
             }
             if (in_array($actorId, [(int) $row->requester_id, (int) $row->recorded_by], true)) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             $at = CarbonImmutable::now('UTC')->startOfSecond();
             $state = app(ResolveMaintenanceRequestState::class)->resolve($row, $at, lockForUpdate: true);
             if ($state['status'] === 'unknown') {
                 throw new MaintenanceRequestConflict('Histori pengajuan tidak konsisten.');
             }
+            app(ResolveMaintenanceCompanyScope::class)->requireRequestCompany($fresh, $state['reviewed_company_id'] === null ? null : (int) $state['reviewed_company_id']);
             $fingerprint = hash('sha256', json_encode([
                 'maintenance-request:convert-to-work-order:v1', (string) $row->id, $actorId,
                 $data['reason'], $data['scope_description'],
@@ -94,6 +104,7 @@ final class ConvertMaintenanceRequestToWorkOrder
                     || ! hash_equals($wo->fingerprint, $fingerprint)) {
                     throw new MaintenanceRequestConflict('Identitas konversi sudah digunakan atau tidak konsisten.');
                 }
+
                 return ['event' => $event, 'work_order' => $wo, 'replayed' => true];
             }
             if ($replayOnly) {
@@ -109,10 +120,13 @@ final class ConvertMaintenanceRequestToWorkOrder
             }
 
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                try { app(\App\Domain\Asset\Services\AssetConflictGuard::class)->assertWorkOrderInventoryAllowed((int) $asset->id); }
-                catch (\App\Domain\Inventory\Exceptions\StockConflictException $e) { throw new MaintenanceRequestConflict($e->getMessage()); }
+                try {
+                    app(AssetConflictGuard::class)->assertWorkOrderInventoryAllowed((int) $asset->id);
+                } catch (StockConflictException $e) {
+                    throw new MaintenanceRequestConflict($e->getMessage());
+                }
             }
-            $wo = new MaintenanceWorkOrder();
+            $wo = new MaintenanceWorkOrder;
             $wo->forceFill([
                 'work_order_no' => 'WO-'.Str::ulid(),
                 'request_id' => $row->id, 'asset_id' => $asset->id,
@@ -121,7 +135,7 @@ final class ConvertMaintenanceRequestToWorkOrder
                 'created_by' => $actorId, 'created_at' => $at,
                 'idempotency_key' => $key, 'fingerprint' => $fingerprint,
             ])->save();
-            $event = new MaintenanceRequestTransition();
+            $event = new MaintenanceRequestTransition;
             $event->forceFill([
                 'request_id' => $row->id, 'sequence_no' => $state['sequence_no'] + 1,
                 'from_status' => 'approved', 'to_status' => 'converted_to_work_order',
@@ -134,6 +148,7 @@ final class ConvertMaintenanceRequestToWorkOrder
             if ($after['status'] !== 'converted_to_work_order') {
                 throw new MaintenanceRequestConflict('Histori konversi tidak konsisten.');
             }
+
             return ['event' => $event->refresh(), 'work_order' => $wo->refresh(), 'replayed' => false];
         };
 

@@ -9,6 +9,7 @@ use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceRequestTransition;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
@@ -17,7 +18,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 
 final class ResolveMaintenanceRequestWithoutWorkOrder
 {
@@ -26,7 +26,7 @@ final class ResolveMaintenanceRequestWithoutWorkOrder
         $ability = 'resolveWithoutWorkOrder';
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($fresh)->authorize($ability, MaintenanceRequest::class);
         if (isset($data['reason']) && is_string($data['reason'])) {
@@ -56,22 +56,26 @@ final class ResolveMaintenanceRequestWithoutWorkOrder
             // Asset -> company -> actor -> request -> transition ledger.
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize($ability, MaintenanceRequest::class);
             $row = MaintenanceRequest::query()->lockForUpdate()->findOrFail($requestId);
+            if ($asset !== null) {
+                app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $asset->company_id);
+            }
             if ($row->source_system !== 'local' || $row->requester_id === null
                 || (int) $row->requester_id !== (int) $row->recorded_by) {
                 throw new MaintenanceRequestConflict('Pengajuan tidak dapat ditutup tanpa WO.');
             }
             if (in_array($actorId, [(int) $row->requester_id, (int) $row->recorded_by], true)) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             $at = CarbonImmutable::now('UTC')->startOfSecond();
             $state = app(ResolveMaintenanceRequestState::class)->resolve($row, $at, lockForUpdate: true);
             if ($state['status'] === 'unknown') {
                 throw new MaintenanceRequestConflict('Histori pengajuan tidak konsisten.');
             }
+            app(ResolveMaintenanceCompanyScope::class)->requireRequestCompany($fresh, $state['reviewed_company_id'] === null ? null : (int) $state['reviewed_company_id']);
             $fingerprint = hash('sha256', json_encode([
                 'maintenance-request:resolve-without-wo:v1', (string) $row->id, $actorId,
                 $data['reason'], $data['resolution_note'],
@@ -87,6 +91,7 @@ final class ResolveMaintenanceRequestWithoutWorkOrder
                     || ! hash_equals($existing->fingerprint, $fingerprint)) {
                     throw new MaintenanceRequestConflict('Identitas penyelesaian sudah digunakan atau tidak konsisten.');
                 }
+
                 // Acknowledge the recorded closure, not a new validation of current asset scope.
                 return ['event' => $existing, 'replayed' => true];
             }
@@ -103,7 +108,7 @@ final class ResolveMaintenanceRequestWithoutWorkOrder
             }
 
             // Current ledger projection excludes converted requests and orphan WO headers.
-            $event = new MaintenanceRequestTransition();
+            $event = new MaintenanceRequestTransition;
             $event->forceFill([
                 'request_id' => $row->id,
                 'sequence_no' => $state['sequence_no'] + 1,

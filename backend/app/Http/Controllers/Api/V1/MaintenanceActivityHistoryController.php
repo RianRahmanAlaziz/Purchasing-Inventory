@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
 use App\Domain\Maintenance\Queries\VisibleMaintenanceRequests;
@@ -38,6 +39,8 @@ final class MaintenanceActivityHistoryController extends Controller
             if ($state['status'] === 'unknown') {
                 return $this->inconsistent();
             }
+            $companyId = $state['reviewed_company_id'] ?? $row->reported_company_id;
+            app(ResolveMaintenanceCompanyScope::class)->requireRequestCompany($actor, $companyId === null ? null : (int) $companyId);
             // Request audit does not grant Work Order access. Mask its ID
             // unless the actor already holds full WO read scope.
             $showWorkOrder = $gate->allows('viewAny', MaintenanceWorkOrder::class);

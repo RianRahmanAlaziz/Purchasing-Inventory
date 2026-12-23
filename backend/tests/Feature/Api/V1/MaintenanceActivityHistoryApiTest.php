@@ -95,6 +95,7 @@ final class MaintenanceActivityHistoryApiTest extends TestCase
 
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole(Role::findOrCreate('activity_history_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         $user->givePermissionTo($permissions);
         return $user;
     }

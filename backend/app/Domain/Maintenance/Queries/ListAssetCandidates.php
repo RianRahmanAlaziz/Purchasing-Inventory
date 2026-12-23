@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 final class ListAssetCandidates
 {
     /** Satu baris adalah satu unit fisik; company_id adalah PT penerbit PO. */
-    public function paginate(?int $companyId, int $perPage = 15): LengthAwarePaginator
+    public function paginate(?int $companyId, int $perPage = 15, ?array $allowedCompanies = null): LengthAwarePaginator
     {
         $query = DB::table('office_assets as oa')
             ->join('goods_receipt_items as gri', 'gri.id', '=', 'oa.source_id')
@@ -66,6 +66,9 @@ final class ListAssetCandidates
                 'i.unit', 'gri.qty_received', 'gri.qty_damaged',
             ]);
 
+        if ($allowedCompanies !== null) {
+            $query->whereIn('po.company_id', $allowedCompanies)->whereIn('oa.company_id', $allowedCompanies);
+        }
         if ($companyId !== null) {
             $query->where('po.company_id', $companyId);
         }

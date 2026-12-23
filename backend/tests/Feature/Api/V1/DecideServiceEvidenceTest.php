@@ -175,6 +175,7 @@ final class DecideServiceEvidenceTest extends TestCase
     private function actor(bool $allowed = true, bool $active = true): User
     {
         $user = User::factory()->create(['is_active' => $active]);
+        $this->maintenanceAllCompaniesFixture($user);
         if ($allowed) {
             $user->givePermissionTo(self::PERMISSIONS);
         }

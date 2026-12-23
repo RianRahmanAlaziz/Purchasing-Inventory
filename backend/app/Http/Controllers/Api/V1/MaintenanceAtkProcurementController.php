@@ -10,6 +10,7 @@ use App\Domain\Item\Models\Item;
 use App\Domain\Maintenance\Actions\ProposeMaintenanceAtkProcurement;
 use App\Domain\Maintenance\Actions\RecordMaintenanceAtkCount;
 use App\Domain\Maintenance\Models\MaintenanceAtkProcurementProposal;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -29,6 +30,7 @@ final class MaintenanceAtkProcurementController extends Controller
             $this->authorizeRead($request);
             $filters = $this->filters($request, false);
             $company = Company::query()->findOrFail((int) $filters['company_id']);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $company->id);
             $stock = Item::stockExpression((int) $company->id);
             $query = Item::query()->atk()->inInventory()
                 ->where('items.is_active', true)
@@ -91,7 +93,8 @@ final class MaintenanceAtkProcurementController extends Controller
         return DB::transaction(function () use ($request, $action): JsonResponse {
             $this->authorizeRead($request);
             $filters = $this->filters($request, true);
-            $company = Company::withTrashed()->findOrFail((int) $filters['company_id']);
+            $company = Company::query()->findOrFail((int) $filters['company_id']);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $company->id);
             $from = CarbonImmutable::parse($filters['month'].'-01', 'Asia/Jakarta')->startOfDay();
             if ($from->year < 1970 || $from->year > 9998) {
                 throw ValidationException::withMessages(['month' => ['Bulan di luar rentang yang didukung.']]);
@@ -125,6 +128,7 @@ final class MaintenanceAtkProcurementController extends Controller
         if ($request->all() !== $request->query()) {
             throw ValidationException::withMessages(['input' => ['Gunakan query parameter.']]);
         }
+
         return OperationalCalendarInput::validate($request->query(), [
             'company_id' => ['required', 'integer', 'min:1'],
             'item_id' => ['sometimes', 'integer', 'min:1'],

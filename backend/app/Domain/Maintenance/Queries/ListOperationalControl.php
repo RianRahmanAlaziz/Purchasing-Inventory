@@ -22,7 +22,8 @@ final class ListOperationalControl
         CarbonImmutable $asOf,
         ?int $companyId,
         ?string $status,
-        int $perPage
+        int $perPage,
+        ?array $allowedCompanies = null
     ): LengthAwarePaginator {
         $startUtc = $start->utc()->format('Y-m-d H:i:s');
         $endUtc = $end->utc()->format('Y-m-d H:i:s');
@@ -63,6 +64,9 @@ final class ListOperationalControl
             ])
             ->selectRaw("CASE WHEN mr.measured_at >= ? THEN 'recorded' ELSE 'not_recorded' END AS coverage_status", [$startUtc]);
 
+        if ($allowedCompanies !== null) {
+            $query->whereIn('ma.company_id', $allowedCompanies);
+        }
         if ($companyId !== null) {
             $query->where('ma.company_id', $companyId);
         }

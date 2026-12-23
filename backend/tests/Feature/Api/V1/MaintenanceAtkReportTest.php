@@ -46,6 +46,7 @@ final class MaintenanceAtkReportTest extends TestCase
     {
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole(Role::findOrCreate('atk_report_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         $user->givePermissionTo($permissions);
         Sanctum::actingAs($user);
         return $user;
@@ -177,7 +178,7 @@ final class MaintenanceAtkReportTest extends TestCase
         }
     }
 
-    public function test_current_mapping_includes_inactive_history_and_soft_deleted_company(): void
+    public function test_current_mapping_includes_inactive_history_but_denies_soft_deleted_company(): void
     {
         $actor = $this->actor(self::READ);
         $company = $this->company();
@@ -187,8 +188,10 @@ final class MaintenanceAtkReportTest extends TestCase
         $url = $this->url('summary', $company);
         $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
         $category->update(['is_atk' => true, 'is_active' => false]);
-        $company->delete();
         $this->getJson($url)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.is_active', false);
+        $company->delete();
+        $this->getJson($url)->assertForbidden();
+        $company->restore();
         $category->update(['is_atk' => false]);
         $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
     }

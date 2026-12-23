@@ -429,6 +429,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
             Route::get('/{lease}/files/{file}/download', [MaintenanceLeaseController::class, 'download'])->whereNumber(['lease', 'file'])->name('files.download');
         });
 
+        Route::get('/ga-dashboard/companies', [MaintenanceGaReportingController::class, 'companies'])->name('ga-dashboard.companies');
         Route::get('/ga-dashboard', [MaintenanceGaReportingController::class, 'dashboard'])->name('ga-dashboard.show');
         Route::get('/ga-dashboard/export', [MaintenanceGaReportingController::class, 'dashboardExport'])->name('ga-dashboard.export');
         Route::get('/ga-reports/audit', [MaintenanceGaReportingController::class, 'audit'])->name('ga-reports.audit');
@@ -453,6 +454,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
     });
 
     Route::prefix('users')->name('users.')->group(function (): void {
+        Route::get('/{user}/maintenance-scope', [\App\Http\Controllers\Api\V1\MaintenanceCompanyScopeController::class, 'show'])->whereNumber('user')->middleware('can:maintenance.company-scopes.manage');
+        Route::put('/{user}/maintenance-scope', [\App\Http\Controllers\Api\V1\MaintenanceCompanyScopeController::class, 'update'])->whereNumber('user')->middleware('can:maintenance.company-scopes.manage');
         Route::get('/', [UserController::class, 'index'])->middleware('can:users.view')->name('index');
         Route::post('/', [UserController::class, 'store'])->middleware(['can:users.manage', 'can:roles.manage'])->name('store');
         Route::patch('/{user}', [UserController::class, 'update'])->whereNumber('user')

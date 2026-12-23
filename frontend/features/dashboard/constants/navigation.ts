@@ -22,6 +22,9 @@ export const navigation: { title: string; items: NavigationItem[]; masterData?: 
     { slug: "assets", name: "Aset Kantor", icon: "stock", permission: "assets.view" },
     { slug: "distributions", name: "Distribusi Barang", icon: "truck", permission: "distribution.view" },
   ] },
+  { title: "MAINTENANCE & GA", items: [
+    { slug: "maintenance-dashboard", name: "Dashboard GA", icon: "settings", permission: "maintenance.ga-dashboard.view" },
+  ] },
   { title: "MASTER DATA", masterData: true, items: [
     { slug: "companies", name: "Profil Perusahaan", icon: "company", permission: "companies.view" },
     { slug: "suppliers", name: "Supplier", icon: "supplier", permission: "suppliers.view" },

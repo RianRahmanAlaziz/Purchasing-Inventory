@@ -79,6 +79,7 @@ final class CreateLocalMaintenanceRequestTest extends TestCase
         $user = User::factory()->create(['is_active' => $active]);
         if ($role) {
             $user->assignRole(Role::findOrCreate('req_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         }
         $user->givePermissionTo($permissions);
 

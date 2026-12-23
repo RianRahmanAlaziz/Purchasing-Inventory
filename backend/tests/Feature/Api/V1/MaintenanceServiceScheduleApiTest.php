@@ -170,6 +170,7 @@ final class MaintenanceServiceScheduleApiTest extends TestCase
         $actor = User::factory()->create(['is_active' => true]);
         // An empty web role is required by EnsureActiveAccount; permissions remain explicit.
         $actor->assignRole(Role::findOrCreate('schedule_test_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($actor);
         $actor->givePermissionTo($permissions ?? self::PERMISSIONS);
         Sanctum::actingAs($actor, ['*']);
 

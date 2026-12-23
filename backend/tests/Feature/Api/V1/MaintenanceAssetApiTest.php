@@ -73,6 +73,7 @@ final class MaintenanceAssetApiTest extends TestCase
         ]);
 
         $user->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($user);
 
         Sanctum::actingAs($user, ['*']);
 

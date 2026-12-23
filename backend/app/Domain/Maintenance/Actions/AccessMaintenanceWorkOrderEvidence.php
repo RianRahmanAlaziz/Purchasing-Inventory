@@ -9,6 +9,7 @@ use App\Domain\Maintenance\Models\MaintenanceDocumentFile;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrderEvidence;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
 use App\Domain\Maintenance\Queries\VisibleAssignedMaintenanceWorkOrders;
@@ -71,7 +72,7 @@ final class AccessMaintenanceWorkOrderEvidence
                     $this->conflict('Batas jumlah bukti pekerjaan tercapai.');
                 }
                 $this->storage->write($storageKey, $payload['bytes'], $created);
-                $file = new MaintenanceWorkOrderEvidence();
+                $file = new MaintenanceWorkOrderEvidence;
                 $file->forceFill([
                     'work_order_id' => $wo->id, 'sequence_no' => $expectedSequence, 'uploaded_by' => $fresh->id,
                     'storage_key' => $storageKey, 'mime_type' => $payload['mime_type'],
@@ -113,6 +114,7 @@ final class AccessMaintenanceWorkOrderEvidence
     {
         return DB::transaction(function () use ($id, $actor): array {
             [$wo] = $this->locked($id, $actor, 'viewEvidence');
+
             // New uploads are bounded per WO, no unbounded file collection.
             return MaintenanceWorkOrderEvidence::query()->where('work_order_id', $wo->id)
                 ->orderBy('id')->limit(self::MAX_FILES + 1)->get()->map(fn ($file) => $this->metadata($file))->all();
@@ -125,6 +127,7 @@ final class AccessMaintenanceWorkOrderEvidence
             [$wo, , $fresh] = $this->locked($id, $actor, 'viewEvidence');
             $file = MaintenanceWorkOrderEvidence::query()->where('work_order_id', $wo->id)->findOrFail($evidence);
             $bytes = $this->storage->verifiedBytes($file);
+
             return ['bytes' => $bytes, 'file' => $file, 'actor_id' => $fresh->id];
         }, attempts: 1);
         $file = $result['file'];
@@ -168,14 +171,15 @@ final class AccessMaintenanceWorkOrderEvidence
         $requestState = app(ResolveMaintenanceRequestState::class)->resolve($parent, $at, lockForUpdate: true);
         $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($id);
         $state = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at, lockForUpdate: true);
-        $global = $ability === 'viewEvidence' && $gate->allows('viewAny', MaintenanceWorkOrder::class);
+        $global = $ability === 'viewEvidence' && $gate->allows('viewAny', MaintenanceWorkOrder::class)
+            && app(ResolveMaintenanceCompanyScope::class)->allows($fresh, (int) $wo->company_id);
         if ($parent->source_system !== 'local' || $parent->requester_id === null
             || (int) $parent->requester_id !== (int) $parent->recorded_by
             || (int) $wo->request_id !== (int) $parent->id || $wo->work_type !== 'corrective'
             || $requestState['status'] === 'unknown' || $state['status'] === 'unknown') {
             abort(404);
         }
-        if (! $global && (! in_array($state['status'], VisibleAssignedMaintenanceWorkOrders::ACTIVE_STATUSES, true)
+        if (! $global && (! $gate->allows('viewAssigned', MaintenanceWorkOrder::class) || ! in_array($state['status'], VisibleAssignedMaintenanceWorkOrders::ACTIVE_STATUSES, true)
             || $state['assignee_id'] !== (int) $fresh->id)) {
             abort(404);
         }

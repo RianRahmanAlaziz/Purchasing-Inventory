@@ -73,6 +73,7 @@ final class MaintenanceVehicleProfileApiTest extends TestCase
         ]);
 
         $actor->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($actor);
 
         if ($permissions !== []) {
             $actor->givePermissionTo($permissions);

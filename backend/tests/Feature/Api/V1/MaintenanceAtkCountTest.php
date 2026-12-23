@@ -50,6 +50,7 @@ final class MaintenanceAtkCountTest extends TestCase
     {
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole(Role::findOrCreate('atk_count_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         $user->givePermissionTo($permissions);
         Sanctum::actingAs($user);
         return $user;
@@ -203,7 +204,7 @@ final class MaintenanceAtkCountTest extends TestCase
         $this->postJson(self::BASE, $this->payload($item, $company))->assertConflict();
         $category->update(['is_active' => true]);
         $company->delete();
-        $this->postJson(self::BASE, $this->payload($item, $company))->assertConflict();
+        $this->postJson(self::BASE, $this->payload($item, $company))->assertForbidden();
     }
 
     public function test_strict_input_and_cross_actor_key_conflict(): void

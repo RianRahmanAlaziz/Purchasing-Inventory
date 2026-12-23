@@ -8,6 +8,7 @@ use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Maintenance\Actions\RecordMaintenanceAtkCount;
 use App\Domain\Maintenance\Models\MaintenanceAtkCount;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -74,7 +75,8 @@ final class MaintenanceAtkCountController extends Controller
                 if ($from->year < 1970 || $from->year > 9998) {
                     throw ValidationException::withMessages(['month' => ['Bulan di luar rentang yang didukung.']]);
                 }
-                $company = Company::withTrashed()->findOrFail((int) $filters['company_id']);
+                $company = Company::query()->findOrFail((int) $filters['company_id']);
+                app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $company->id);
                 $query = MaintenanceAtkCount::query()->where('company_id', $company->id)
                     ->where('created_at', '>=', $from->utc()->toDateTimeString())
                     ->where('created_at', '<', $from->addMonth()->utc()->toDateTimeString());
@@ -88,6 +90,7 @@ final class MaintenanceAtkCountController extends Controller
                     ->paginate((int) ($filters['per_page'] ?? 15), ['*'], 'page', (int) ($filters['page'] ?? 1));
                 $data = $rows->getCollection()->map(function (MaintenanceAtkCount $row) use ($action): array {
                     $action->verify($row);
+
                     return $action->receipt($row);
                 })->values()->all();
 

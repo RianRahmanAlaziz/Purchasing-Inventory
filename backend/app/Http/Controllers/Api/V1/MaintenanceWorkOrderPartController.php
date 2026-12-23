@@ -11,6 +11,7 @@ use App\Domain\Maintenance\Actions\AuthorizeMaintenanceWorkOrderPart;
 use App\Domain\Maintenance\Models\MaintenancePartIssue;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrderPart;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenancePartHistory;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
@@ -35,6 +36,7 @@ final class MaintenanceWorkOrderPartController extends Controller
         try {
             $result = $action->execute((int) $maintenanceWorkOrder, $data['item_id'], $data['quantity'],
                 $data['expected_sequence_no'], $data['reason'], $data['idempotency_key'], $request->user());
+
             return ApiResponse::success($this->part($result['part']), status: $result['replayed'] ? 200 : 201,
                 meta: ['replayed' => $result['replayed']])->header('Cache-Control', 'private, no-store');
         } catch (StockConflictException $e) {
@@ -49,6 +51,7 @@ final class MaintenanceWorkOrderPartController extends Controller
         try {
             $result = $stock->issueMaintenancePart((int) $part, $data['quantity'], $data['expected_sequence_no'],
                 $data['reason'], (int) $request->user()->id, $data['idempotency_key'], expectedWorkOrderId: (int) $maintenanceWorkOrder);
+
             return ApiResponse::success($this->receipt($result['issue'], $result['movement']), status: $result['replayed'] ? 200 : 201,
                 meta: ['replayed' => $result['replayed']])->header('Cache-Control', 'private, no-store');
         } catch (StockConflictException $e) {
@@ -64,6 +67,7 @@ final class MaintenanceWorkOrderPartController extends Controller
             $result = $stock->returnMaintenancePart((int) $part, $data['original_issue_id'], $data['quantity'],
                 $data['expected_sequence_no'], $data['reason'], (int) $request->user()->id, $data['idempotency_key'],
                 expectedWorkOrderId: (int) $maintenanceWorkOrder);
+
             return ApiResponse::success($this->receipt($result['issue'], $result['movement']), status: $result['replayed'] ? 200 : 201,
                 meta: ['replayed' => $result['replayed']])->header('Cache-Control', 'private, no-store');
         } catch (StockConflictException $e) {
@@ -100,8 +104,9 @@ final class MaintenanceWorkOrderPartController extends Controller
                 $parent = $wo->request()->first();
                 $at = CarbonImmutable::now('UTC');
                 $state = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at);
-                $global = $gate->allows('viewAny', MaintenanceWorkOrder::class);
-                if (! $global && (! in_array($state['status'], ['assigned', 'in_progress', 'completed'], true)
+                $global = $gate->allows('viewAny', MaintenanceWorkOrder::class)
+            && app(ResolveMaintenanceCompanyScope::class)->allows($actor, (int) $wo->company_id);
+                if (! $global && (! $gate->allows('viewAssigned', MaintenanceWorkOrder::class) || ! in_array($state['status'], ['assigned', 'in_progress', 'completed'], true)
                     || $state['assignee_id'] !== (int) $actor->id)) {
                     abort(404);
                 }
@@ -119,6 +124,7 @@ final class MaintenanceWorkOrderPartController extends Controller
                     $rows = $wo->parts()->paginate($perPage, ['*'], 'page', $page);
                     $data = $rows->getCollection()->map(function ($part) use ($wo, $at, $history, $global): array {
                         $h = $history->resolve($part, $wo, $at);
+
                         return $this->part($part, $global) + [
                             'qty_issued' => StockDecimal::format($h['issued']),
                             'qty_returned' => StockDecimal::format($h['returned']),
@@ -135,6 +141,7 @@ final class MaintenanceWorkOrderPartController extends Controller
                         return $this->receipt($event, $event->movement, $global);
                     })->values()->all();
                 }
+
                 return ApiResponse::success($data, meta: ['pagination' => ['current_page' => $page,
                     'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))]])
                     ->header('Cache-Control', 'private, no-store');
@@ -165,11 +172,12 @@ final class MaintenanceWorkOrderPartController extends Controller
         try {
             $qty = StockDecimal::parse($data['quantity']);
             if ($qty <= 0) {
-                throw new InvalidArgumentException();
+                throw new InvalidArgumentException;
             }
         } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['quantity' => ['Gunakan string desimal positif dengan maksimal tiga angka pecahan.']]);
         }
+
         return $data;
     }
 

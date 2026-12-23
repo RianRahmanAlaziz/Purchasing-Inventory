@@ -231,6 +231,7 @@ final class MaintenanceServiceEvidenceApiTest extends TestCase
         $actor = User::factory()->create(['is_active' => $active]);
         if ($role) {
             $actor->assignRole(Role::findOrCreate('evidence_test_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($actor);
         }
         $actor->givePermissionTo($permissions ?? self::PERMISSIONS);
         Sanctum::actingAs($actor, ['*']);

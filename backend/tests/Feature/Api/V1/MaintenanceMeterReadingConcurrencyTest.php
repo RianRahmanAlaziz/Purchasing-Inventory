@@ -57,6 +57,7 @@ final class MaintenanceMeterReadingConcurrencyTest extends TestCase
             app(PermissionRegistrar::class)->forgetCachedPermissions();
             $actor = User::factory()->create(['is_active' => true]);
             $actor->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($actor);
             $actor->givePermissionTo($permissions);
 
             $company = Company::query()->create(['name' => 'PT Meter Race '.Str::random(12)]);
@@ -102,6 +103,7 @@ final class MaintenanceMeterReadingConcurrencyTest extends TestCase
                     $actor = User::query()->findOrFail($f['actor']);
                     $actor->syncRoles([]);
                     $actor->syncPermissions([]);
+                    $this->forgetMaintenanceScopeFixture((int) $f['actor']);
                     DB::table('users')->where('id', $f['actor'])->delete();
                     Role::query()->findOrFail($f['role'])->delete();
                     foreach ($f['created_permissions'] as $id) {

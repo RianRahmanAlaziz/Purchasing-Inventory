@@ -81,6 +81,7 @@ final class MaintenanceRequestReadApiTest extends TestCase
                     'web'
                 )
             );
+        $this->maintenanceAllCompaniesFixture($user);
         }
 
         foreach ($permissions as $permission) {

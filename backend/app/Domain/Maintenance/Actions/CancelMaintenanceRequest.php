@@ -7,6 +7,7 @@ namespace App\Domain\Maintenance\Actions;
 use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceRequestTransition;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
@@ -22,7 +23,7 @@ final class CancelMaintenanceRequest
     {
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         $this->authorizeAny($fresh);
         if (isset($data['reason']) && is_string($data['reason'])) {
@@ -39,7 +40,7 @@ final class CancelMaintenanceRequest
             // Actor -> request -> ledger is a subset of the common lock order.
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             $this->authorizeAny($fresh);
             $gate = Gate::forUser($fresh);
@@ -56,12 +57,21 @@ final class CancelMaintenanceRequest
             }
             $isOwner = (int) $row->requester_id === $actorId;
             if ($isOwner ? ! $ownAllowed : ! $globalAllowed) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             $at = CarbonImmutable::now('UTC')->startOfSecond();
             $state = app(ResolveMaintenanceRequestState::class)->resolve($row, $at, lockForUpdate: true);
             if ($state['status'] === 'unknown') {
                 throw new MaintenanceRequestConflict('Histori pengajuan tidak konsisten.');
+            }
+            if (! $isOwner) {
+                $companyId = $state['reviewed_company_id'] ?? $row->reported_company_id;
+                $scope = app(ResolveMaintenanceCompanyScope::class);
+                if ($companyId === null) {
+                    abort_unless($scope->effectiveMode($fresh) === 'all', 403);
+                } else {
+                    $scope->requireCompany($fresh, (int) $companyId);
+                }
             }
             $fingerprint = hash('sha256', json_encode([
                 'maintenance-request:cancel:v1', (string) $row->id, $actorId, $data['reason'],
@@ -77,8 +87,9 @@ final class CancelMaintenanceRequest
                     throw new MaintenanceRequestConflict('Identitas pembatalan sudah digunakan atau tidak konsisten.');
                 }
                 if ($isOwner && $existing->from_status !== 'requested') {
-                    throw new AuthorizationException();
+                    throw new AuthorizationException;
                 }
+
                 return ['event' => $existing, 'replayed' => true];
             }
             if ($replayOnly) {
@@ -88,10 +99,10 @@ final class CancelMaintenanceRequest
                 throw new MaintenanceRequestConflict('Status pengajuan tidak dapat dibatalkan.');
             }
             if ($isOwner && $state['status'] !== 'requested') {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             // Converted requests must be cancelled through the future WO workflow.
-            $event = new MaintenanceRequestTransition();
+            $event = new MaintenanceRequestTransition;
             $event->forceFill([
                 'request_id' => $row->id,
                 'sequence_no' => $state['sequence_no'] + 1,
@@ -103,6 +114,7 @@ final class CancelMaintenanceRequest
                 'idempotency_key' => $key,
                 'fingerprint' => $fingerprint,
             ])->save();
+
             return ['event' => $event->refresh(), 'replayed' => false];
         };
 
@@ -122,7 +134,7 @@ final class CancelMaintenanceRequest
         $gate = Gate::forUser($actor);
         if (! $gate->allows('cancelOwn', MaintenanceRequest::class)
             && ! $gate->allows('cancel', MaintenanceRequest::class)) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
     }
 }

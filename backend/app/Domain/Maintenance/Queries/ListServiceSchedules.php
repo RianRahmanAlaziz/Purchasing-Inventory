@@ -46,6 +46,10 @@ final class ListServiceSchedules
                 }
             }
 
+            if (isset($filters['allowed_company_ids'])) {
+                $query->whereHas('vehicleProfile.asset', fn ($asset) => $asset->whereIn('company_id', $filters['allowed_company_ids']));
+            }
+
             if (isset($filters['company_id'])) {
                 $query->whereHas(
                     'vehicleProfile.asset',

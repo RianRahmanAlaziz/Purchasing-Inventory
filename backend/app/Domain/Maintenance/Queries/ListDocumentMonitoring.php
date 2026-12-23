@@ -35,6 +35,10 @@ final class ListDocumentMonitoring
                         $asset->where('is_active', (bool) $filters['asset_active']);
                     }
                 });
+            if (isset($filters['allowed_company_ids'])) {
+                $query->whereHas('asset', fn ($asset) => $asset->whereIn('company_id', $filters['allowed_company_ids']));
+            }
+
             if (isset($filters['vehicle_profile_id'])) {
                 $query->whereKey($filters['vehicle_profile_id']);
             }

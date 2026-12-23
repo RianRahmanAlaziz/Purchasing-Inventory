@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Queries;
 
+use App\Domain\Company\Models\Company;
 use App\Domain\Item\Models\Item;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceAssetDisposal;
@@ -15,6 +16,47 @@ use Illuminate\Support\Facades\DB;
 
 final class BuildMaintenanceGaDashboard
 {
+    /** Compose existing evaluators by their authoritative PT, never average percentages. */
+    public function aggregate(?int $companyId, array $allowedCompanies, string $kmDate, string $from, string $to, CarbonImmutable $asOf): array
+    {
+        $ids = $companyId === null ? $allowedCompanies : [$companyId];
+        $reports = array_map(fn (int $id): array => $this->execute($id, $allowedCompanies, $kmDate, $from, $to, $asOf), $ids);
+        $result = array_shift($reports);
+        foreach ($reports as $report) {
+            foreach (['km_compliance.statuses', 'service.plan_statuses', 'documents.validity_statuses', 'documents.check_statuses', 'requests.statuses', 'work_orders.statuses', 'assets.active_by_type', 'vehicle_loans.statuses', 'disposals.statuses'] as $path) {
+                $counts = data_get($result, $path);
+                foreach (data_get($report, $path) as $status => $count) {
+                    $counts[$status] = ($counts[$status] ?? 0) + $count;
+                }
+                data_set($result, $path, $counts);
+            }
+            foreach (['km_compliance.evaluated_obligations', 'service.assets_due_or_overdue', 'work_orders.open', 'assets.total', 'assets.active', 'facility.scheduled', 'facility.completed', 'facility.cancelled', 'facility.overdue', 'leases.terms_in_period', 'leases.due_today', 'leases.date_passed', 'leases.checked_in_period'] as $path) {
+                data_set($result, $path, data_get($result, $path) + data_get($report, $path));
+            }
+        }
+        $denominator = $result['km_compliance']['evaluated_obligations'];
+        $result['km_compliance']['on_time_percent'] = $denominator === 0 ? null : round(($result['km_compliance']['statuses']['on_time'] ?? 0) / $denominator * 100, 2);
+        // One SKU can have balances at several PTs; count distinct SKUs, not balances or quantities.
+        $atk = Item::query()->atk()->inInventory()->where('items.is_active', true)
+            ->whereHas('category', fn ($query) => $query->where('is_active', true))
+            ->whereHas('balances', fn ($query) => $query->whereIn('company_id', $ids));
+        $low = (clone $atk)->where(function ($query) use ($ids): void {
+            foreach ($ids as $id) {
+                $query->orWhere(function ($pt) use ($id): void {
+                    $pt->whereHas('balances', fn ($balance) => $balance->where('company_id', $id))
+                        ->whereRaw(Item::stockExpression($id).' <= items.minimum_stock');
+                });
+            }
+        });
+        $result['atk'] = ['total_skus' => $atk->count(), 'low_stock_skus' => $low->count()];
+        $result['company_id'] = $companyId;
+        $result['company_ids'] = $ids;
+        $result['companies'] = Company::query()->whereIn('id', $ids)->orderBy('id')->get(['id', 'name'])->toArray();
+        $result['basis']['atk'] = 'distinct_skus_low_in_any_selected_company';
+
+        return $result;
+    }
+
     public function execute(
         int $companyId,
         array $allowedCompanies,

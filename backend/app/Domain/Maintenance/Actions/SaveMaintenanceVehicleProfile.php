@@ -7,12 +7,12 @@ namespace App\Domain\Maintenance\Actions;
 use App\Domain\Company\Models\Company;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use RuntimeException;
 
 final class SaveMaintenanceVehicleProfile
 {
@@ -47,6 +47,9 @@ final class SaveMaintenanceVehicleProfile
                     ->findOrFail((int) $data['asset_id']);
 
                 $this->assertEligibleAsset($asset);
+                if ($asset !== null) {
+                    app(ResolveMaintenanceCompanyScope::class)->requireCompany($actor, (int) $asset->company_id);
+                }
 
                 if ($asset->vehicleProfile()->exists()) {
                     throw new VehicleProfileConflict(
@@ -54,7 +57,7 @@ final class SaveMaintenanceVehicleProfile
                     );
                 }
 
-                $profile = new MaintenanceVehicleProfile();
+                $profile = new MaintenanceVehicleProfile;
 
                 $profile->asset_id = $asset->id;
 
@@ -143,6 +146,9 @@ final class SaveMaintenanceVehicleProfile
                 );
 
                 $this->assertEligibleAsset($asset);
+                if ($asset !== null) {
+                    app(ResolveMaintenanceCompanyScope::class)->requireCompany($actor, (int) $asset->company_id);
+                }
 
                 $changes = Arr::only(
                     $data,

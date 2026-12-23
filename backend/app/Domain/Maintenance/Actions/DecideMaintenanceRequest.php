@@ -9,6 +9,7 @@ use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceRequestTransition;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
@@ -17,7 +18,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 final class DecideMaintenanceRequest
@@ -31,7 +31,7 @@ final class DecideMaintenanceRequest
         };
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($fresh)->authorize($ability, MaintenanceRequest::class);
         if (isset($data['reason']) && is_string($data['reason'])) {
@@ -57,16 +57,19 @@ final class DecideMaintenanceRequest
             // Asset -> company -> actor -> request -> transition ledger.
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize($ability, MaintenanceRequest::class);
+            if ($asset !== null) {
+                app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $asset->company_id);
+            }
             $row = MaintenanceRequest::query()->lockForUpdate()->findOrFail($requestId);
             if ($row->source_system !== 'local' || $row->requester_id === null
                 || (int) $row->requester_id !== (int) $row->recorded_by) {
                 throw new MaintenanceRequestConflict('Pengajuan tidak dapat diputuskan.');
             }
             if (in_array($actorId, [(int) $row->requester_id, (int) $row->recorded_by], true)) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             $at = CarbonImmutable::now('UTC')->startOfSecond();
             $state = app(ResolveMaintenanceRequestState::class)->resolve($row, $at, lockForUpdate: true);
@@ -74,8 +77,9 @@ final class DecideMaintenanceRequest
                 throw new MaintenanceRequestConflict('Histori pengajuan tidak konsisten.');
             }
             if ($state['reviewed_by'] !== null && $actorId === $state['reviewed_by']) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
+            app(ResolveMaintenanceCompanyScope::class)->requireRequestCompany($fresh, $state['reviewed_company_id'] === null ? null : (int) $state['reviewed_company_id']);
             $fingerprint = hash('sha256', json_encode([
                 'maintenance-request:decision:v1', (string) $row->id, $actorId,
                 $decision, $data['reason'],
@@ -90,6 +94,7 @@ final class DecideMaintenanceRequest
                     || ! hash_equals($existing->fingerprint, $fingerprint)) {
                     throw new MaintenanceRequestConflict('Identitas keputusan sudah digunakan atau tidak konsisten.');
                 }
+
                 // Acknowledge the recorded decision, not a new approval of current asset scope.
                 return ['event' => $existing, 'replayed' => true];
             }
@@ -105,7 +110,7 @@ final class DecideMaintenanceRequest
                 throw new MaintenanceRequestConflict('Aset atau kepemilikan hasil review tidak lagi valid.');
             }
 
-            $event = new MaintenanceRequestTransition();
+            $event = new MaintenanceRequestTransition;
             $event->forceFill([
                 'request_id' => $row->id,
                 'sequence_no' => 2,

@@ -10,6 +10,7 @@ use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Models\Item;
 use App\Domain\Maintenance\Models\MaintenanceAtkProcurementProposal;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -19,6 +20,7 @@ use Illuminate\Support\Str;
 final class ProposeMaintenanceAtkProcurement
 {
     public const READ = RecordMaintenanceAtkCount::READ;
+
     public const WRITE = [...self::READ, 'maintenance.atk.procurement.propose', 'maintenance.atk.procurement.propose-all-companies'];
 
     public function execute(int $itemId, int $companyId, string $expectedStock, string $quantity,
@@ -41,6 +43,7 @@ final class ProposeMaintenanceAtkProcurement
             $fresh = User::query()->lockForUpdate()->find($actorId);
             abort_if($fresh === null, 403);
             RecordMaintenanceAtkCount::authorize($fresh, self::WRITE);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, $companyId);
             $item = Item::query()->lockForUpdate()->findOrFail($itemId);
             $prior = MaintenanceAtkProcurementProposal::query()->where('idempotency_key', $key)->lockForUpdate()->first();
             if ($prior !== null) {
@@ -50,6 +53,7 @@ final class ProposeMaintenanceAtkProcurement
                     || StockDecimal::parse($prior->quantity) !== $qty || $prior->proposal_type !== $type || $prior->reason !== $reason) {
                     throw new StockConflictException('Identitas usulan pengadaan sudah digunakan.');
                 }
+
                 return ['row' => $prior, 'replayed' => true];
             }
             if ($replayOnly) {
@@ -77,7 +81,7 @@ final class ProposeMaintenanceAtkProcurement
             }
             // This is a request for manual Purchasing review, not a stock
             // reservation, purchase order, or authorization to spend.
-            $row = new MaintenanceAtkProcurementProposal();
+            $row = new MaintenanceAtkProcurementProposal;
             $row->forceFill([
                 'item_id' => $itemId, 'company_id' => $companyId, 'proposed_by' => $actorId,
                 'proposal_type' => $type, 'sku_snapshot' => $item->sku, 'unit_snapshot' => $item->unit,

@@ -62,6 +62,7 @@ final class PublishPreventiveReminderConfigTest extends TestCase
         $user = User::factory()->create(['is_active' => $active]);
         if ($role) {
             $user->assignRole(Role::findOrCreate('rem_cfg_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         }
         $user->givePermissionTo(array_merge(self::VIEW, $permissions));
 

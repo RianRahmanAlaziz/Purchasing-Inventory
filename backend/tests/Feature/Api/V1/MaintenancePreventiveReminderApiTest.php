@@ -192,6 +192,7 @@ final class MaintenancePreventiveReminderApiTest extends TestCase
     {
         $user = User::factory()->create(['is_active' => $active]);
         $user->assignRole(Role::findOrCreate('rem_scan_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         $user->givePermissionTo(['maintenance.vehicles.view', 'maintenance.vehicles.view-all-companies',
             'maintenance.meters.view', 'maintenance.plans.view', 'maintenance.documents.view',
             'maintenance.preventive-reminders.receive']);

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Maintenance\Actions\PublishOperationalCalendar;
 use App\Domain\Maintenance\Exceptions\OperationalCalendarConflict;
 use App\Domain\Maintenance\Models\MaintenanceOperationalCalendar;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Maintenance\SaveOperationalCalendarRequest;
 use App\Http\Resources\Api\V1\MaintenanceOperationalCalendarVersionResource;
@@ -27,6 +28,8 @@ final class MaintenanceOperationalCalendarController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $query = MaintenanceOperationalCalendar::query()->with('company:id,name')->withCount('versions');
+        $allowed = app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['company_id']) ? (int) $filters['company_id'] : null);
+        $query->whereIn('company_id', $allowed);
         if (isset($filters['company_id'])) {
             $query->where('company_id', $filters['company_id']);
         }

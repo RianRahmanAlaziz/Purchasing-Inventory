@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Maintenance\Actions\RegisterAssetsFromConfirmedGrn;
 use App\Domain\Maintenance\Exceptions\AssetRegistrationConflict;
 use App\Domain\Maintenance\Queries\ListAssetCandidates;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Maintenance\RegisterAssetsFromGrnRequest;
 use App\Support\ApiResponse;
@@ -48,11 +49,16 @@ final class MaintenanceAssetRegistrationController extends Controller
             ],
         ]);
 
+        $scope = app(ResolveMaintenanceCompanyScope::class);
+        if (isset($filters['company_id'])) {
+            $scope->requireCompany($request->user(), (int) $filters['company_id']);
+        }
         $page = $query->paginate(
             isset($filters['company_id'])
                 ? (int) $filters['company_id']
                 : null,
-            (int) ($filters['per_page'] ?? 15)
+            (int) ($filters['per_page'] ?? 15),
+            $scope->requireIds($request->user())
         );
 
         return ApiResponse::success(

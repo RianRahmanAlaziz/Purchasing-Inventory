@@ -26,7 +26,7 @@ final class ApplicationCatalogApiTest extends TestCase
         ]);
 
         $role = Role::create([
-            'name' => 'erp-test-' . Str::ulid(),
+            'name' => 'erp-test-'.Str::ulid(),
             'guard_name' => 'web',
         ]);
 
@@ -97,7 +97,7 @@ final class ApplicationCatalogApiTest extends TestCase
         ]);
 
         $department = Department::create([
-            'code' => 'ERP-' . Str::ulid(),
+            'code' => 'ERP-'.Str::ulid(),
             'name' => 'Department ERP Test',
             'is_active' => true,
         ]);
@@ -105,7 +105,7 @@ final class ApplicationCatalogApiTest extends TestCase
         Employee::create([
             'department_id' => $department->id,
             'user_id' => $user->id,
-            'employee_number' => 'ERP-' . Str::ulid(),
+            'employee_number' => 'ERP-'.Str::ulid(),
             'name' => 'Employee ERP Test',
             'is_active' => true,
         ]);
@@ -127,5 +127,15 @@ final class ApplicationCatalogApiTest extends TestCase
 
         $this->getJson('/api/v1/erp/apps')
             ->assertForbidden();
+    }
+
+    public function test_only_implemented_maintenance_dashboard_permission_opens_the_app(): void
+    {
+        Sanctum::actingAs($this->userWithPermissions(['maintenance.ga-dashboard.view']));
+        $this->getJson('/api/v1/erp/apps')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.key', 'maintenance')->assertJsonPath('data.0.name', 'Maintenance & GA')
+            ->assertJsonPath('data.0.icon', 'settings');
+        Sanctum::actingAs($this->userWithPermissions(['maintenance.ga-reports.export', 'maintenance.assets.view']));
+        $this->getJson('/api/v1/erp/apps')->assertOk()->assertJsonCount(0, 'data');
     }
 }

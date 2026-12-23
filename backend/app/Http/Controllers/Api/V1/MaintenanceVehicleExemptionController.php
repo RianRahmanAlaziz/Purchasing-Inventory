@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Maintenance\Actions\SaveVehicleExemption;
 use App\Domain\Maintenance\Exceptions\OperationalCalendarConflict;
 use App\Domain\Maintenance\Models\MaintenanceVehicleExemption;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Maintenance\DecideVehicleExemptionRequest;
 use App\Http\Requests\V1\Maintenance\StoreVehicleExemptionRequest;
@@ -31,6 +32,8 @@ final class MaintenanceVehicleExemptionController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $query = MaintenanceVehicleExemption::query();
+        $allowed = app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['company_id']) ? (int) $filters['company_id'] : null);
+        $query->whereHas('vehicleProfile.asset', fn ($asset) => $asset->whereIn('company_id', $allowed));
         foreach (['vehicle_profile_id', 'status'] as $key) {
             if (isset($filters[$key])) {
                 $query->where($key, $filters[$key]);

@@ -278,4 +278,39 @@ final class MaintenanceGaReportingApiTest extends TestCase
             'status' => 'scheduled',
         ]);
     }
+
+    public function test_company_lookup_requires_authentication_and_dashboard_permission(): void
+    {
+        $this->getJson(self::DASHBOARD.'/companies')->assertUnauthorized();
+        Sanctum::actingAs($this->actor([]));
+        $this->getJson(self::DASHBOARD.'/companies')->assertForbidden();
+    }
+
+    public function test_company_lookup_uses_scope_ledger_and_permission_revocation(): void
+    {
+        [$company, $other, $manager, $admin] = $this->fixture();
+        Sanctum::actingAs($manager);
+        $this->getJson(self::DASHBOARD.'/companies')->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertExactJson(['success' => true, 'message' => 'Request successful', 'data' => [
+                ['id' => $company->id, 'name' => $company->name],
+            ], 'meta' => ['maintenance_scope_mode' => 'selected']]);
+        app(ChangeMaintenanceCompanyScope::class)->execute(
+            $manager->id, $company->id, false, 'Revoke reporting access', (string) Str::uuid(), $admin
+        );
+        $this->getJson(self::DASHBOARD.'/companies')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson(self::DASHBOARD.$this->params($company))->assertForbidden();
+        $manager->revokePermissionTo('maintenance.ga-dashboard.view');
+        Sanctum::actingAs($manager->fresh());
+        $this->getJson(self::DASHBOARD.'/companies')->assertForbidden();
+    }
+
+    public function test_super_admin_without_explicit_maintenance_scope_sees_active_companies(): void
+    {
+        $manager = $this->actor(['maintenance.ga-dashboard.view']);
+        $manager->assignRole(Role::findOrCreate('super_admin', 'web'));
+        $company = Company::create(['name' => 'Super Admin default scope']);
+        Sanctum::actingAs($manager);
+        $this->getJson(self::DASHBOARD.'/companies')->assertOk()->assertJsonFragment(['id' => $company->id, 'name' => $company->name]);
+    }
 }

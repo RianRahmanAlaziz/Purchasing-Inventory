@@ -59,6 +59,7 @@ final class MaintenanceServiceConcurrencyTest extends TestCase
             foreach (range(1, 3) as $i) {
                 $user = User::factory()->create(['is_active' => true]);
                 $user->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($user);
                 $user->givePermissionTo($names);
                 $users[] = (int) $user->id;
             }
@@ -130,6 +131,7 @@ final class MaintenanceServiceConcurrencyTest extends TestCase
                         $user = User::query()->findOrFail($id);
                         $user->syncRoles([]);
                         $user->syncPermissions([]);
+                        $this->forgetMaintenanceScopeFixture((int) $id);
                         DB::table('users')->where('id', $id)->delete();
                     }
                     Role::query()->findOrFail($f['role'])->delete();

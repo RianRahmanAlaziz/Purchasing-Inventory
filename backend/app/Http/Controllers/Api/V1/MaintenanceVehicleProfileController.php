@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Maintenance\Actions\SaveMaintenanceVehicleProfile;
 use App\Domain\Maintenance\Actions\VehicleProfileConflict;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Maintenance\SaveMaintenanceVehicleProfileRequest;
 use App\Http\Resources\Api\V1\MaintenanceVehicleProfileResource;
@@ -67,6 +68,9 @@ final class MaintenanceVehicleProfileController extends Controller
                 'updater:id,name',
             ]);
 
+        $allowed = app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['company_id']) ? (int) $filters['company_id'] : null);
+        $query->whereHas('asset', fn ($asset) => $asset->whereIn('company_id', $allowed));
+
         if (
             isset($filters['search'])
             && trim($filters['search']) !== ''
@@ -93,8 +97,7 @@ final class MaintenanceVehicleProfileController extends Controller
                         )
                         ->orWhereHas(
                             'asset',
-                            static fn(Builder $assetQuery) =>
-                            $assetQuery->where(
+                            static fn (Builder $assetQuery) => $assetQuery->where(
                                 'asset_code',
                                 'like',
                                 "%{$search}%"
@@ -107,8 +110,7 @@ final class MaintenanceVehicleProfileController extends Controller
         if (isset($filters['company_id'])) {
             $query->whereHas(
                 'asset',
-                static fn(Builder $assetQuery) =>
-                $assetQuery->where(
+                static fn (Builder $assetQuery) => $assetQuery->where(
                     'company_id',
                     $filters['company_id']
                 )
@@ -118,8 +120,7 @@ final class MaintenanceVehicleProfileController extends Controller
         if (isset($filters['asset_type'])) {
             $query->whereHas(
                 'asset',
-                static fn(Builder $assetQuery) =>
-                $assetQuery->where(
+                static fn (Builder $assetQuery) => $assetQuery->where(
                     'asset_type',
                     $filters['asset_type']
                 )
@@ -142,7 +143,7 @@ final class MaintenanceVehicleProfileController extends Controller
         return ApiResponse::success(
             data: $page->getCollection()
                 ->map(
-                    static fn(
+                    static fn (
                         MaintenanceVehicleProfile $profile
                     ): array => (new MaintenanceVehicleProfileResource($profile))
                         ->toArray($request)

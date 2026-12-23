@@ -8,6 +8,7 @@ use App\Domain\Asset\Models\OfficeAsset;
 use App\Domain\Asset\Services\AssetConflictGuard;
 use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Company\Models\Company;
+use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Inventory\Services\InventoryLedger;
 use App\Domain\Item\Models\Item;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
@@ -56,7 +57,7 @@ final class ManageMaintenanceAssetDisposal
             }
             abort_unless($asset->is_active, 409, 'Aset tidak aktif.');
             $this->assertNoOtherReservation((int) $asset->id);
-            $row = new MaintenanceAssetDisposal();
+            $row = new MaintenanceAssetDisposal;
             $row->forceFill([
                 'disposal_no' => 'DSP-'.Str::ulid(),
                 'asset_id' => $asset->id, 'company_id' => $owner,
@@ -125,7 +126,7 @@ final class ManageMaintenanceAssetDisposal
                 }
             }
 
-            $event = new MaintenanceAssetDisposalEvent();
+            $event = new MaintenanceAssetDisposalEvent;
             $event->forceFill([
                 'disposal_id' => $row->id, 'sequence_no' => $state['sequence_no'] + 1,
                 'event_type' => $operation, 'from_status' => $from, 'to_status' => $to,
@@ -161,7 +162,7 @@ final class ManageMaintenanceAssetDisposal
             && $user->can('maintenance.asset-disposals.'.$operation), 403);
         $scope = app(ResolveMaintenanceCompanyScope::class);
         foreach ($companyIds as $companyId) {
-            abort_unless($scope->history((int) $user->id, $companyId, $lock)['granted'], 403);
+            abort_unless($scope->allows($user, $companyId), 403);
         }
     }
 
@@ -210,7 +211,7 @@ final class ManageMaintenanceAssetDisposal
         $this->assertNoOtherReservation((int) $asset->id, (int) $row->id);
         try {
             app(AssetConflictGuard::class)->assertNoOpenActivity((int) $asset->id);
-        } catch (\App\Domain\Inventory\Exceptions\StockConflictException $e) {
+        } catch (StockConflictException $e) {
             abort(409, $e->getMessage());
         }
         $office = $this->linkedOffice($asset);
@@ -235,7 +236,7 @@ final class ManageMaintenanceAssetDisposal
                 try {
                     app(InventoryLedger::class)->change($item, (int) $office->company_id, -1000, (int) $actor->id,
                         'asset_disposal', ['asset_id' => $office->id, 'operation_key' => $key], 'Disposal '.$row->disposal_no);
-                } catch (\App\Domain\Inventory\Exceptions\StockConflictException $e) {
+                } catch (StockConflictException $e) {
                     abort(409, $e->getMessage());
                 }
             }

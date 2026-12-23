@@ -65,6 +65,7 @@ final class MaintenanceAssetRegistrationConcurrencyTest extends TestCase
             app(PermissionRegistrar::class)->forgetCachedPermissions();
             $actor = User::factory()->create(['is_active' => true]);
             $actor->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($actor);
             // Direct permissions: never alter grants of the shared HR role.
             $actor->givePermissionTo($permissions);
 
@@ -165,6 +166,7 @@ final class MaintenanceAssetRegistrationConcurrencyTest extends TestCase
                     $actor = User::query()->findOrFail($f['actor']);
                     $actor->syncRoles([]);
                     $actor->syncPermissions([]);
+                    $this->forgetMaintenanceScopeFixture((int) $f['actor']);
                     DB::table('users')->where('id', $f['actor'])->delete();
                     DB::table('companies')->where('id', $f['company'])->delete();
 

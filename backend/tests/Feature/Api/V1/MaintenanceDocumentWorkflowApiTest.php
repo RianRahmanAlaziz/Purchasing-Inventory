@@ -78,6 +78,7 @@ final class MaintenanceDocumentWorkflowApiTest extends TestCase
             for ($i = 0; $i < 3; $i++) {
                 $user = User::factory()->create(['is_active' => true]);
                 $user->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($user);
                 $user->givePermissionTo(self::PERMISSIONS);
                 $users[] = (int) $user->id;
             }
@@ -133,6 +134,7 @@ final class MaintenanceDocumentWorkflowApiTest extends TestCase
                         $user = User::query()->findOrFail($id);
                         $user->syncRoles([]);
                         $user->syncPermissions([]);
+                        $this->forgetMaintenanceScopeFixture((int) $id);
                         DB::table('users')->where('id', $id)->delete();
                     }
                     Role::query()->findOrFail($f['role'])->delete();
@@ -322,6 +324,7 @@ final class MaintenanceDocumentWorkflowApiTest extends TestCase
         $this->signIn();
         $this->getJson($this->reqPath())->assertForbidden();
         $actor->assignRole(Role::query()->findOrFail($this->fixture['role']));
+        $this->maintenanceAllCompaniesFixture($actor);
         DB::table('users')->where('id', $actor->id)->update(['is_active' => false]);
         $this->signIn();
         $this->getJson($this->reqPath())->assertForbidden();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Maintenance\Policies;
 
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Models\User;
 
 final class MaintenanceVehicleProfilePolicy
@@ -21,7 +22,7 @@ final class MaintenanceVehicleProfilePolicy
         User $user,
         MaintenanceVehicleProfile $profile
     ): bool {
-        return $this->viewAny($user);
+        return $this->viewAny($user) && app(ResolveMaintenanceCompanyScope::class)->allows($user, (int) $profile->asset->company_id);
     }
 
     public function create(User $user): bool
@@ -36,7 +37,7 @@ final class MaintenanceVehicleProfilePolicy
         User $user,
         MaintenanceVehicleProfile $profile
     ): bool {
-        return $this->create($user);
+        return $this->create($user) && app(ResolveMaintenanceCompanyScope::class)->allows($user, (int) $profile->asset->company_id);
     }
 
     public function viewMeterCoverage(User $user): bool

@@ -46,6 +46,7 @@ final class MaintenanceComplianceApiTest extends TestCase
     {
         $actor = User::factory()->create(['is_active' => $active]);
         $actor->assignRole(Role::findOrCreate('compliance_test_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($actor);
         $actor->givePermissionTo($permissions);
         Sanctum::actingAs($actor, ['*']);
 

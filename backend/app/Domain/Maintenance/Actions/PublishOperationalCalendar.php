@@ -9,6 +9,7 @@ use App\Domain\Maintenance\Exceptions\OperationalCalendarConflict;
 use App\Domain\Maintenance\Models\MaintenanceOperationalCalendar;
 use App\Domain\Maintenance\Models\MaintenanceOperationalCalendarEvent;
 use App\Domain\Maintenance\Models\MaintenanceOperationalCalendarVersion;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -28,13 +29,14 @@ final class PublishOperationalCalendar
                 throw ValidationException::withMessages(['company_id' => ['PT tidak tersedia.']]);
             }
             Gate::forUser($actor->fresh())->authorize('create', MaintenanceOperationalCalendar::class);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($actor, (int) $company->id);
             OperationalCalendarInput::assertFuture($data['effective_from']);
 
             if (MaintenanceOperationalCalendar::query()->where('company_id', $company->id)->lockForUpdate()->first() !== null) {
                 throw new OperationalCalendarConflict('Kalender PT sudah tersedia.');
             }
 
-            $calendar = new MaintenanceOperationalCalendar();
+            $calendar = new MaintenanceOperationalCalendar;
             $calendar->company_id = $company->id;
             $calendar->created_by = $actor->id;
             $calendar->created_at = now();
@@ -77,7 +79,7 @@ final class PublishOperationalCalendar
         $days = array_map('intval', $data['working_days'] ?? MaintenanceOperationalCalendarVersion::INITIAL_WORKING_DAYS);
         sort($days, SORT_NUMERIC);
 
-        $version = new MaintenanceOperationalCalendarVersion();
+        $version = new MaintenanceOperationalCalendarVersion;
         $version->calendar_id = $calendar->id;
         $version->effective_from = $data['effective_from'];
         $version->working_days = $days;
@@ -86,7 +88,7 @@ final class PublishOperationalCalendar
         $version->reason = $data['reason'];
         $version->save();
 
-        $event = new MaintenanceOperationalCalendarEvent();
+        $event = new MaintenanceOperationalCalendarEvent;
         $event->calendar_id = $calendar->id;
         $event->version_id = $version->id;
         $event->actor_id = $actor->id;

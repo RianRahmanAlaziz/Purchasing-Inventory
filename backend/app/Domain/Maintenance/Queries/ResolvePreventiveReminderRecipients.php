@@ -43,7 +43,7 @@ final class ResolvePreventiveReminderRecipients
         $users = User::query()->whereIn('id', array_keys($sources))->orderBy('id')->sharedLock()->get()->keyBy('id');
         foreach ($sources as $id => $source) {
             $user = $users->get($id);
-            if ($user === null || ! Gate::forUser($user)->allows('receivePreventiveReminders', MaintenanceVehicleProfile::class)) {
+            if ($user === null || ! app(ResolveMaintenanceCompanyScope::class)->allows($user, (int) $config->company_id) || ! Gate::forUser($user)->allows('receivePreventiveReminders', MaintenanceVehicleProfile::class)) {
                 unset($sources[$id]);
             }
         }

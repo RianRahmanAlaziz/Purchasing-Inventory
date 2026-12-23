@@ -92,6 +92,15 @@ return [
             ],
         ],
 
+        'maintenance' => [
+            'name' => 'Maintenance & GA',
+            'description' => 'Ringkasan operasional Maintenance dan General Affairs.',
+            'icon' => 'settings',
+            'order' => 80,
+            'enabled' => true,
+            'permissions' => ['maintenance.ga-dashboard.view'],
+        ],
+
         'administration' => [
             'name' => 'Administration',
             'description' => 'Pengguna dan hak akses.',

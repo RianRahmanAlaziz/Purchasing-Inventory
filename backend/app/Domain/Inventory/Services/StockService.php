@@ -5,28 +5,30 @@ declare(strict_types=1);
 namespace App\Domain\Inventory\Services;
 
 use App\Domain\Asset\Actions\AssetWorkflow;
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Company\Models\Company;
-use App\Domain\Maintenance\Models\MaintenanceAsset;
-use App\Domain\Maintenance\Models\MaintenancePartIssue;
-use App\Domain\Maintenance\Models\MaintenanceRequest;
-use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
-use App\Domain\Maintenance\Models\MaintenanceWorkOrderPart;
-use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
-use App\Domain\Maintenance\Queries\ResolveMaintenancePartHistory;
-use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
-use App\Models\User;
-use Carbon\CarbonImmutable;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Inventory\Models\StockAdjustment;
 use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Models\Item;
+use App\Domain\Maintenance\Models\MaintenanceAsset;
+use App\Domain\Maintenance\Models\MaintenancePartIssue;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
+use App\Domain\Maintenance\Models\MaintenanceWorkOrderPart;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
+use App\Domain\Maintenance\Queries\ResolveMaintenancePartHistory;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * Seluruh mutasi saldo HARUS melalui layanan ini. Tidak membuka API generik
@@ -68,9 +70,9 @@ final class StockService
                 $itemId, $expected, $target, $reason, $actorId,
                 $idempotencyKey, $fingerprint, $companyId,
             ): StockAdjustment {
-            if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
-            }
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                    app(AssetTransactionCoordinator::class)->acquire();
+                }
                 // Cek replay di awal, tetapi tetap andalkan UNIQUE DB untuk race.
                 $prior = StockAdjustment::query()
                     ->where('idempotency_key', $idempotencyKey)
@@ -167,7 +169,7 @@ final class StockService
     {
         return DB::transaction(function () use ($grnItemId, $actorId): ?StockMovement {
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                app(AssetTransactionCoordinator::class)->acquire();
             }
             $source = DB::table('goods_receipt_items')->where('id', $grnItemId)->first();
 
@@ -241,7 +243,7 @@ final class StockService
     {
         return DB::transaction(function () use ($distributionItemId, $actorId): StockMovement {
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                app(AssetTransactionCoordinator::class)->acquire();
             }
             $source = DB::table('distribution_items')->where('id', $distributionItemId)->first();
 
@@ -324,6 +326,7 @@ final class StockService
         if ($originalIssueId < 1) {
             throw new StockConflictException('Identitas pengeluaran asal tidak valid.');
         }
+
         return $this->transactMaintenancePart($partId, $quantity, $expectedSequence, $reason,
             $actorId, $idempotencyKey, $expectedWorkOrderId, $originalIssueId);
     }
@@ -343,7 +346,7 @@ final class StockService
         $kind = $isReturn ? 'return' : 'issue';
         $actor = User::query()->find($actorId);
         if ($actor === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($actor)->authorize($ability, MaintenanceWorkOrder::class);
         $qty = StockDecimal::parse($quantity);
@@ -360,7 +363,7 @@ final class StockService
 
         $write = function (bool $replayOnly) use ($partId, $qty, $expectedSequence, $reason, $actorId, $key, $fingerprint, $expectedWorkOrderId, $originalIssueId, $isReturn, $ability, $kind): ?array {
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                app(AssetTransactionCoordinator::class)->acquire();
             }
             // Hints establish lock order only; every link is checked again
             // with current reads. Follow the existing WO action lock order,
@@ -371,7 +374,7 @@ final class StockService
             $company = $asset === null ? null : Company::query()->sharedLock()->find($asset->company_id);
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize($ability, MaintenanceWorkOrder::class);
             if ($expectedWorkOrderId !== null && ($hint === null || (int) $hint->id !== $expectedWorkOrderId)) {
@@ -384,6 +387,7 @@ final class StockService
             $at = CarbonImmutable::now('UTC')->startOfSecond();
             $requestState = app(ResolveMaintenanceRequestState::class)->resolve($request, $at, lockForUpdate: true);
             $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($hint->id);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $wo->company_id);
             $state = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at, lockForUpdate: true);
             $part = MaintenanceWorkOrderPart::query()->lockForUpdate()->findOrFail($partId);
             if ($request->source_system !== 'local' || $request->requester_id === null
@@ -410,6 +414,7 @@ final class StockService
                     || ! in_array($state['status'], ['in_progress', 'completed', 'closed'], true)) {
                     throw new StockConflictException('Identitas pengeluaran sudah digunakan atau tidak konsisten.');
                 }
+
                 return ['issue' => $prior, 'movement' => $historyResolver->movement($prior, $part, $wo, $qty, lock: true), 'replayed' => true];
             }
             if ($replayOnly) {
@@ -441,7 +446,7 @@ final class StockService
                 StockDecimal::add($history['issued'], $qty);
             }
 
-            $issue = new MaintenancePartIssue();
+            $issue = new MaintenancePartIssue;
             $issue->forceFill([
                 'work_order_part_id' => $part->id, 'transaction_type' => $kind, 'original_issue_id' => $originalIssueId,
                 'quantity' => StockDecimal::format($qty), 'created_by' => $actorId, 'reason' => $reason,

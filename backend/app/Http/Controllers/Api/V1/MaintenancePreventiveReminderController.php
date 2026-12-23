@@ -13,6 +13,7 @@ use App\Domain\Maintenance\Models\MaintenanceReminderEvent;
 use App\Domain\Maintenance\Models\MaintenanceReminderSignal;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
 use App\Domain\Maintenance\Queries\PreventiveReminderHistory;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolvePreventiveReminderConfig;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Maintenance\PublishPreventiveReminderConfigRequest;
@@ -32,6 +33,7 @@ final class MaintenancePreventiveReminderController extends Controller
     public function configs(Request $request, Company $company): JsonResponse
     {
         Gate::authorize('viewPreventiveReminderConfig', MaintenanceVehicleProfile::class);
+        app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $company->id);
         $filters = $this->filters($request, ['enabled' => ['sometimes', 'boolean']]);
         $query = MaintenanceReminderConfigVersion::query()->where('company_id', $company->id)->with('gaRecipients')
             ->orderByDesc('effective_from')->orderByDesc('id');
@@ -45,6 +47,7 @@ final class MaintenancePreventiveReminderController extends Controller
     public function effective(Request $request, Company $company, ResolvePreventiveReminderConfig $query): JsonResponse
     {
         Gate::authorize('viewPreventiveReminderConfig', MaintenanceVehicleProfile::class);
+        app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $company->id);
         $this->noFilters($request);
         $at = CarbonImmutable::now('UTC')->startOfSecond();
         $result = $query->resolve($company->id, $at);
@@ -71,13 +74,14 @@ final class MaintenancePreventiveReminderController extends Controller
         $this->authorizeHistory();
         $filters = $this->filters($request, $this->scopeRules() + ['has_blocked_history' => ['sometimes', 'boolean']]);
 
-        return $this->page($history->signals($filters)->paginate((int) ($filters['per_page'] ?? 15)), Data::signal(...), true);
+        return $this->page($history->signals($filters)->whereIn('owner_company_id', app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['owner_company_id']) ? (int) $filters['owner_company_id'] : null))->paginate((int) ($filters['per_page'] ?? 15)), Data::signal(...), true);
     }
 
     public function signal(Request $request, MaintenanceReminderSignal $signal, PreventiveReminderHistory $history): JsonResponse
     {
         $this->authorizeHistory();
         $this->noFilters($request);
+        app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $signal->owner_company_id);
 
         return $this->success(Data::signal($history->signals()->findOrFail($signal->id)), meta: $this->historyMeta());
     }
@@ -92,13 +96,14 @@ final class MaintenancePreventiveReminderController extends Controller
             'status' => ['sometimes', Rule::in(PreventiveReminderHistory::STATUSES)],
         ]);
 
-        return $this->page($history->deliveries($filters)->paginate((int) ($filters['per_page'] ?? 15)), Data::delivery(...), true);
+        return $this->page($history->deliveries($filters)->whereIn('owner_company_id', app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['owner_company_id']) ? (int) $filters['owner_company_id'] : null))->paginate((int) ($filters['per_page'] ?? 15)), Data::delivery(...), true);
     }
 
     public function delivery(Request $request, MaintenanceReminderDelivery $delivery, PreventiveReminderHistory $history): JsonResponse
     {
         $this->authorizeHistory();
         $this->noFilters($request);
+        app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $delivery->owner_company_id);
 
         return $this->success(Data::delivery($history->deliveries()->findOrFail($delivery->id)), meta: $this->historyMeta());
     }
@@ -107,12 +112,16 @@ final class MaintenancePreventiveReminderController extends Controller
     {
         $this->authorizeHistory();
 
+        app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $signal->owner_company_id);
+
         return $this->events($request, $signal->events());
     }
 
     public function deliveryEvents(Request $request, MaintenanceReminderDelivery $delivery): JsonResponse
     {
         $this->authorizeHistory();
+
+        app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $delivery->owner_company_id);
 
         return $this->events($request, $delivery->events());
     }

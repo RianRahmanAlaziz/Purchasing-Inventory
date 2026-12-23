@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Actions;
 
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
-use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenancePartIssue;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceRequestTransition;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrderEvent;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
@@ -27,7 +29,7 @@ final class CancelMaintenanceWorkOrder
     {
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($fresh)->authorize('cancel', MaintenanceWorkOrder::class);
         $data = OperationalCalendarInput::validate($data, [
@@ -43,13 +45,13 @@ final class CancelMaintenanceWorkOrder
 
         $write = function (bool $replayOnly) use ($workOrderId, $data, $key, $actorId): ?array {
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                app(AssetTransactionCoordinator::class)->acquire();
             }
             $hint = MaintenanceWorkOrder::query()->find($workOrderId);
             // Release unstarted work without recertifying asset master.
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize('cancel', MaintenanceWorkOrder::class);
             if ($hint === null) {
@@ -67,6 +69,7 @@ final class CancelMaintenanceWorkOrder
             $requestResolver = app(ResolveMaintenanceRequestState::class);
             $requestState = $requestResolver->resolve($parent, $at, lockForUpdate: true);
             $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($workOrderId);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $wo->company_id);
             $resolver = app(ResolveMaintenanceWorkOrderState::class);
             $state = $resolver->resolve($wo, $at, lockForUpdate: true);
             if ($requestState['status'] === 'unknown'
@@ -116,7 +119,7 @@ final class CancelMaintenanceWorkOrder
                 ->lockForUpdate()->first() !== null) {
                 throw new MaintenanceRequestConflict('Work Order memiliki histori transaksi spare part.');
             }
-            $event = new MaintenanceWorkOrderEvent();
+            $event = new MaintenanceWorkOrderEvent;
             $event->forceFill([
                 'work_order_id' => $wo->id, 'sequence_no' => $state['sequence_no'] + 1,
                 'event_type' => 'cancel', 'from_status' => $state['status'], 'to_status' => 'cancelled',
@@ -128,7 +131,7 @@ final class CancelMaintenanceWorkOrder
             if ($updated !== 1) {
                 throw new MaintenanceRequestConflict('Status Work Order telah berubah.');
             }
-            $linked = new MaintenanceRequestTransition();
+            $linked = new MaintenanceRequestTransition;
             $linked->forceFill([
                 'request_id' => $parent->id, 'sequence_no' => $requestState['sequence_no'] + 1,
                 'from_status' => 'converted_to_work_order', 'to_status' => 'approved',

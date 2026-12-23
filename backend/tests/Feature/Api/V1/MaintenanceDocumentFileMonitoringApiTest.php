@@ -78,6 +78,7 @@ final class MaintenanceDocumentFileMonitoringApiTest extends TestCase
             for ($i = 0; $i < 3; $i++) {
                 $user = User::factory()->create(['is_active' => true]);
                 $user->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($user);
                 $user->givePermissionTo(self::PERMISSIONS);
                 $users[] = (int) $user->id;
             }
@@ -133,6 +134,7 @@ final class MaintenanceDocumentFileMonitoringApiTest extends TestCase
                         $user = User::query()->findOrFail($id);
                         $user->syncRoles([]);
                         $user->syncPermissions([]);
+                        $this->forgetMaintenanceScopeFixture((int) $id);
                         DB::table('users')->where('id', $id)->delete();
                     }
                     Role::query()->findOrFail($f['role'])->delete();
@@ -505,7 +507,7 @@ final class MaintenanceDocumentFileMonitoringApiTest extends TestCase
             ->assertOk()->assertJsonPath('meta.pagination.total', 4);
         $this->getJson($this->report(['asset_active' => 1]))->assertOk()->assertJsonPath('meta.pagination.total', 0);
         $this->getJson($this->report(['asset_type' => 'heavy_equipment']))->assertOk()->assertJsonPath('meta.pagination.total', 0);
-        $this->getJson(self::BASE.'/document-monitoring?company_id=999999999')->assertOk()->assertJsonPath('meta.pagination.total', 0);
+        $this->getJson(self::BASE.'/document-monitoring?company_id=999999999')->assertForbidden();
     }
 
     public function test_monitoring_two_profiles_and_exact_filtered_total(): void

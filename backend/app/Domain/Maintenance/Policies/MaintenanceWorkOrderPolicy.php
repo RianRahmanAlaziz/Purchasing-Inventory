@@ -6,6 +6,7 @@ namespace App\Domain\Maintenance\Policies;
 
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -133,6 +134,6 @@ final class MaintenanceWorkOrderPolicy
 
     public function view(User $user, MaintenanceWorkOrder $workOrder): bool
     {
-        return $this->viewAny($user);
+        return $this->viewAny($user) && app(ResolveMaintenanceCompanyScope::class)->allows($user, (int) $workOrder->company_id);
     }
 }

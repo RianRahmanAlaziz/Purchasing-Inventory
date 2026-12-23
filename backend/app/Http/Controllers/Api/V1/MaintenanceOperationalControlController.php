@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
 use App\Domain\Maintenance\Queries\ListOperationalControl;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Support\ApiResponse;
 use Carbon\CarbonImmutable;
@@ -49,7 +50,8 @@ final class MaintenanceOperationalControlController extends Controller
             $asOf,
             isset($filters['company_id']) ? (int) $filters['company_id'] : null,
             $filters['coverage_status'] ?? null,
-            (int) ($filters['per_page'] ?? 15)
+            (int) ($filters['per_page'] ?? 15),
+            app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['company_id']) ? (int) $filters['company_id'] : null)
         );
 
         return ApiResponse::success(

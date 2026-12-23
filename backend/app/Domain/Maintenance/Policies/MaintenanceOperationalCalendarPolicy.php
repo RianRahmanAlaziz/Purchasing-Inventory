@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Maintenance\Policies;
 
 use App\Domain\Maintenance\Models\MaintenanceOperationalCalendar;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Models\User;
 
 final class MaintenanceOperationalCalendarPolicy
@@ -18,7 +19,7 @@ final class MaintenanceOperationalCalendarPolicy
 
     public function view(User $user, MaintenanceOperationalCalendar $resource): bool
     {
-        return $this->viewAny($user);
+        return $this->viewAny($user) && app(ResolveMaintenanceCompanyScope::class)->allows($user, (int) $resource->company_id);
     }
 
     public function create(User $user): bool
@@ -30,6 +31,6 @@ final class MaintenanceOperationalCalendarPolicy
 
     public function publish(User $user, MaintenanceOperationalCalendar $calendar): bool
     {
-        return $this->create($user);
+        return $this->create($user) && app(ResolveMaintenanceCompanyScope::class)->allows($user, (int) $calendar->company_id);
     }
 }

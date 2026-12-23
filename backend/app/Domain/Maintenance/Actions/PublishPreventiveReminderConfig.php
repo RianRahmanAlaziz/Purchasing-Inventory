@@ -9,6 +9,7 @@ use App\Domain\Maintenance\Exceptions\PreventiveReminderConflict;
 use App\Domain\Maintenance\Models\MaintenanceReminderConfigVersion;
 use App\Domain\Maintenance\Models\MaintenanceReminderGaRecipient;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -56,6 +57,7 @@ final class PublishPreventiveReminderConfig
             Company::query()->lockForUpdate()->findOrFail($companyId);
             $fresh = User::query()->sharedLock()->findOrFail($actor->id);
             Gate::forUser($fresh)->authorize('managePreventiveReminderConfig', MaintenanceVehicleProfile::class);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, $companyId);
 
             $existing = MaintenanceReminderConfigVersion::query()->where('company_id', $companyId)
                 ->where('effective_from', $effective)->lockForUpdate()->first();
@@ -91,12 +93,12 @@ final class PublishPreventiveReminderConfig
             $recipients = User::query()->whereIn('id', $ids)->orderBy('id')->sharedLock()->get()->keyBy('id');
             foreach ($ids as $id) {
                 $recipient = $recipients->get($id);
-                if ($recipient === null || ! Gate::forUser($recipient)->allows('receivePreventiveReminders', MaintenanceVehicleProfile::class)) {
+                if ($recipient === null || ! app(ResolveMaintenanceCompanyScope::class)->allows($recipient, $companyId) || ! Gate::forUser($recipient)->allows('receivePreventiveReminders', MaintenanceVehicleProfile::class)) {
                     throw ValidationException::withMessages(['ga_user_ids' => ['Penerima GA harus merupakan akun aktif dengan akses reminder dan hak baca Maintenance yang sesuai.']]);
                 }
             }
 
-            $config = new MaintenanceReminderConfigVersion();
+            $config = new MaintenanceReminderConfigVersion;
             $config->forceFill([
                 'company_id' => $companyId, 'effective_from' => $effective, 'enabled' => $enabled,
                 'channel' => MaintenanceReminderConfigVersion::CHANNEL,
@@ -107,7 +109,7 @@ final class PublishPreventiveReminderConfig
                 'published_by' => $fresh->id, 'published_at' => $at, 'reason' => $data['reason'],
             ])->save();
             foreach ($ids as $id) {
-                $mapping = new MaintenanceReminderGaRecipient();
+                $mapping = new MaintenanceReminderGaRecipient;
                 $mapping->forceFill(['config_version_id' => $config->id, 'user_id' => $id])->save();
             }
 

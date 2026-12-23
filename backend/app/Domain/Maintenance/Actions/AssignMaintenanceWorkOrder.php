@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Actions;
 
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Company\Models\Company;
 use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrderEvent;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
@@ -33,7 +35,7 @@ final class AssignMaintenanceWorkOrder
         };
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($fresh)->authorize('assign', MaintenanceWorkOrder::class);
         $data = OperationalCalendarInput::validate($data, [
@@ -59,7 +61,7 @@ final class AssignMaintenanceWorkOrder
 
         $write = function (bool $replayOnly) use ($workOrderId, $operation, $from, $data, $planned, $key, $actorId, $picId): ?array {
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                app(AssetTransactionCoordinator::class)->acquire();
             }
             // Hint only; the locked rows below are authoritative.
             $hint = MaintenanceWorkOrder::query()->find($workOrderId);
@@ -73,7 +75,7 @@ final class AssignMaintenanceWorkOrder
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $fresh = $users->get($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize('assign', MaintenanceWorkOrder::class);
             if ($hint === null) {
@@ -94,6 +96,7 @@ final class AssignMaintenanceWorkOrder
                 throw new MaintenanceRequestConflict('Histori pengajuan atau Work Order tidak konsisten.');
             }
             $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($workOrderId);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $wo->company_id);
             if ((int) $wo->request_id !== (int) $parent->id
                 || (int) $wo->asset_id !== $requestState['reviewed_asset_id']
                 || (int) $wo->company_id !== $requestState['reviewed_company_id']
@@ -125,6 +128,7 @@ final class AssignMaintenanceWorkOrder
                     || ! hash_equals($existing->fingerprint, $fingerprint)) {
                     throw new MaintenanceRequestConflict('Identitas penugasan sudah digunakan atau tidak konsisten.');
                 }
+
                 return ['event' => $existing, 'replayed' => true];
             }
             if ($replayOnly) {
@@ -147,7 +151,7 @@ final class AssignMaintenanceWorkOrder
                 && $state['execution_mode'] === $data['execution_mode']) {
                 throw new MaintenanceRequestConflict('Penugasan tidak berubah.');
             }
-            $event = new MaintenanceWorkOrderEvent();
+            $event = new MaintenanceWorkOrderEvent;
             $event->forceFill([
                 'work_order_id' => $wo->id, 'sequence_no' => $state['sequence_no'] + 1,
                 'event_type' => $operation, 'from_status' => $from, 'to_status' => 'assigned',

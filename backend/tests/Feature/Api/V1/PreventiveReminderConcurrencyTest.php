@@ -183,6 +183,7 @@ final class PreventiveReminderConcurrencyTest extends TestCase
     {
         $user = User::factory()->create(['is_active' => $active]);
         $user->assignRole(Role::findOrCreate('rem_scan_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         $user->givePermissionTo(['maintenance.vehicles.view', 'maintenance.vehicles.view-all-companies',
             'maintenance.meters.view', 'maintenance.plans.view', 'maintenance.documents.view',
             'maintenance.preventive-reminders.receive']);
@@ -265,6 +266,7 @@ final class PreventiveReminderConcurrencyTest extends TestCase
                         $user = User::query()->findOrFail($id);
                         $user->syncRoles([]);
                         $user->syncPermissions([]);
+                        $this->forgetMaintenanceScopeFixture((int) $id);
                         DB::table('users')->where('id', $id)->delete();
                     }
                     Role::query()->findOrFail($f['role'])->delete();

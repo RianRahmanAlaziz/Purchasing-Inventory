@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Maintenance\Models\MaintenanceDocumentRequirement;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
 use App\Domain\Maintenance\Queries\ListDocumentMonitoring;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Support\ApiResponse;
 use Carbon\CarbonImmutable;
@@ -41,12 +42,14 @@ final class MaintenanceDocumentMonitoringController extends Controller
             }
         }
         $filters = Validator::make($request->query(), $rules)->validate();
+        $filters['allowed_company_ids'] = app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['company_id']) ? (int) $filters['company_id'] : null);
         $asOf = CarbonImmutable::now('UTC')->startOfSecond();
         $page = $query->paginate($filters, $asOf);
 
         return ApiResponse::success($page->items(), 'Monitoring dokumen berhasil diambil.', meta: [
             'timezone' => 'Asia/Jakarta', 'as_of_utc' => $asOf->toIso8601String(),
             'scope' => 'global_read_provisional',
+            'company_scope_basis' => 'effective_company_scope',
             'evaluation_basis' => 'current_snapshot_not_historical_reconstruction',
             'roster_basis' => 'existing_vehicle_profiles_all_document_types_including_inactive_assets',
             'pagination' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(),

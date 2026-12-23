@@ -27,6 +27,7 @@ final class ApplicationCatalogRbacTest extends TestCase
                 'po.view',
                 'inventory.view',
                 'reports.view',
+                'maintenance.ga-dashboard.view',
             ] as $name
         ) {
             Permission::findOrCreate($name, 'web');
@@ -39,7 +40,7 @@ final class ApplicationCatalogRbacTest extends TestCase
     private function createRole(array $permissions = []): Role
     {
         $role = Role::create([
-            'name' => 'erp_test_' . strtolower(Str::random(16)),
+            'name' => 'erp_test_'.strtolower(Str::random(16)),
             'guard_name' => 'web',
         ]);
 
@@ -160,5 +161,25 @@ final class ApplicationCatalogRbacTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.key', 'reporting');
+    }
+
+    public function test_maintenance_permission_grant_and_revoke_follow_existing_rbac(): void
+    {
+        $admin = $this->createUser($this->createRole(['roles.manage']));
+        $role = $this->createRole();
+        $user = $this->createUser($role);
+        $this->login($user);
+        $this->getJson('/api/v1/erp/apps')->assertOk()->assertJsonCount(0, 'data');
+        $this->login($admin);
+        $this->patchJson("/api/v1/authorization/roles/{$role->id}", [
+            'permissions' => ['maintenance.ga-dashboard.view'],
+        ])->assertOk();
+        $this->login($user);
+        $this->getJson('/api/v1/erp/apps')->assertOk()->assertJsonPath('data.0.key', 'maintenance');
+        $this->login($admin);
+        $this->patchJson("/api/v1/authorization/roles/{$role->id}", ['permissions' => []])->assertOk();
+        $this->login($user);
+        $this->getJson('/api/v1/erp/apps')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/maintenance/ga-dashboard/companies')->assertForbidden();
     }
 }

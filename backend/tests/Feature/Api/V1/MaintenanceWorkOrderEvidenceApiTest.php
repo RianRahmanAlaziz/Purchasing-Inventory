@@ -103,6 +103,7 @@ final class MaintenanceWorkOrderEvidenceApiTest extends TestCase
                     $user = User::query()->findOrFail($id);
                     $user->syncRoles([]);
                     $user->syncPermissions([]);
+                    $this->forgetMaintenanceScopeFixture((int) $id);
                     DB::table('users')->where('id', $id)->delete();
                 }
                 foreach ($this->roles as $id) {
@@ -148,6 +149,7 @@ final class MaintenanceWorkOrderEvidenceApiTest extends TestCase
         $role = Role::findOrCreate('wo_evidence_'.Str::lower(Str::random(12)), 'web');
         $this->roles[] = $role->id;
         $user->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($user);
         $user->givePermissionTo($permissions);
         return $user;
     }

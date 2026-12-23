@@ -72,6 +72,7 @@ final class MaintenanceReminderConcurrencyTest extends TestCase
             app(PermissionRegistrar::class)->forgetCachedPermissions();
             $actor = User::factory()->create(['is_active' => true]);
             $actor->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($actor);
             $actor->givePermissionTo($names);
             $pic = User::factory()->create(['is_active' => true]);
             $company = Company::query()->create(['name' => 'PT Reminder Race '.Str::random(12)]);
@@ -147,6 +148,7 @@ final class MaintenanceReminderConcurrencyTest extends TestCase
                         $actor = User::query()->findOrFail($id);
                         $actor->syncRoles([]);
                         $actor->syncPermissions([]);
+                        $this->forgetMaintenanceScopeFixture((int) $id);
                         DB::table('users')->where('id', $id)->delete();
                     }
                     Role::query()->findOrFail($f['role'])->delete();

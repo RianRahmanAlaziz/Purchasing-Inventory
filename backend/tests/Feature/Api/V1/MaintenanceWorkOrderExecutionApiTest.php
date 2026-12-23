@@ -87,6 +87,7 @@ final class MaintenanceWorkOrderExecutionApiTest extends TestCase
 
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole(Role::findOrCreate('wo_execute_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         $user->givePermissionTo($permissions);
         return $user;
     }

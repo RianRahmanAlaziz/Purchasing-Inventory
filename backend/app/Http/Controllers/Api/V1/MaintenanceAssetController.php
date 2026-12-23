@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Maintenance\Actions\UpdateMaintenanceAssetMetadata;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Maintenance\UpdateMaintenanceAssetRequest;
 use App\Http\Resources\Api\V1\MaintenanceAssetResource;
@@ -76,6 +77,9 @@ final class MaintenanceAssetController extends Controller
                 'registrar:id,name',
                 'officeAsset.company:id,name',
             ]);
+
+        $allowed = app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['company_id']) ? (int) $filters['company_id'] : null);
+        $query->whereIn('company_id', $allowed);
 
         if (
             isset($filters['search'])
@@ -148,7 +152,7 @@ final class MaintenanceAssetController extends Controller
 
         $assets = $page->getCollection()
             ->map(
-                static fn(MaintenanceAsset $asset): array => (new MaintenanceAssetResource($asset))
+                static fn (MaintenanceAsset $asset): array => (new MaintenanceAssetResource($asset))
                     ->toArray($request)
             )
             ->values()

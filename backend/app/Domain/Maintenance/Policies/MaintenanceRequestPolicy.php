@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Domain\Maintenance\Policies;
 
 use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 
 final class MaintenanceRequestPolicy
 {
@@ -14,11 +17,11 @@ final class MaintenanceRequestPolicy
         return $user->is_active
             && (
                 $user->roles()
-                ->where('guard_name', 'web')
-                ->exists()
+                    ->where('guard_name', 'web')
+                    ->exists()
                 || $user->employee()
-                ->where('is_active', true)
-                ->exists()
+                    ->where('is_active', true)
+                    ->exists()
             );
     }
 
@@ -127,8 +130,16 @@ final class MaintenanceRequestPolicy
             return false;
         }
 
-        if ($this->viewAllCompanies($user)) {
+        if ((int) $maintenanceRequest->requester_id === (int) $user->id) {
             return true;
+        }
+
+        if ($this->viewAllCompanies($user)) {
+            $state = app(ResolveMaintenanceRequestState::class)->resolve($maintenanceRequest, CarbonImmutable::now('UTC'));
+            $company = $state['reviewed_company_id'] ?? $maintenanceRequest->reported_company_id;
+
+            return ($company === null && app(ResolveMaintenanceCompanyScope::class)->effectiveMode($user) === 'all')
+                || ($state['status'] !== 'unknown' && $company !== null && app(ResolveMaintenanceCompanyScope::class)->allows($user, (int) $company));
         }
 
         return $maintenanceRequest->requester_id !== null

@@ -11,6 +11,7 @@ use App\Domain\Maintenance\Models\MaintenanceOperationalCalendar;
 use App\Domain\Maintenance\Models\MaintenanceVehicleExemption;
 use App\Domain\Maintenance\Models\MaintenanceVehicleExemptionEvent;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -48,6 +49,7 @@ final class SaveVehicleExemption
         return DB::transaction(function () use ($data, $actor): MaintenanceVehicleExemption {
             [$asset, $profile] = $this->lockProfile((int) $data['vehicle_profile_id']);
             Gate::forUser($actor->fresh())->authorize('create', MaintenanceVehicleExemption::class);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($actor, (int) $profile->asset->company_id);
             $from = $data['from_date'];
             $to = $data['to_date'];
             $this->assertEligible($asset, $profile, $from, $to);
@@ -55,7 +57,7 @@ final class SaveVehicleExemption
             $at = CarbonImmutable::now('UTC');
             $this->assertCutoff($from, $at);
 
-            $row = new MaintenanceVehicleExemption();
+            $row = new MaintenanceVehicleExemption;
             $row->vehicle_profile_id = $profile->id;
             $row->from_date = $from;
             $row->to_date = $to;
@@ -180,7 +182,7 @@ final class SaveVehicleExemption
 
     private function audit(MaintenanceVehicleExemption $row, User $actor, ?array $before, string $reason): void
     {
-        $event = new MaintenanceVehicleExemptionEvent();
+        $event = new MaintenanceVehicleExemptionEvent;
         $event->exemption_id = $row->id;
         $event->actor_id = $actor->id;
         $event->action = $row->status;

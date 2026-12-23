@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Domain\Maintenance\Actions;
 
 use App\Domain\Asset\Models\OfficeAsset;
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Support\StockDecimal;
 use App\Domain\Item\Models\Item;
 use App\Domain\Maintenance\Exceptions\AssetRegistrationConflict;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Purchasing\Models\Order;
 use App\Domain\Purchasing\Models\PurchaseOrder;
 use App\Domain\Purchasing\Models\PurchaseOrderItem;
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 final class RegisterAssetsFromConfirmedGrn
 {
     /**
-     * @param array<string,mixed> $payload
+     * @param  array<string,mixed>  $payload
      * @return array{replayed: bool, data: array<string,mixed>}
      */
     public function execute(array $payload, User $actor): array
@@ -39,7 +41,7 @@ final class RegisterAssetsFromConfirmedGrn
         }
 
         $units = array_map(
-            static fn(array $unit): array => [
+            static fn (array $unit): array => [
                 'office_asset_id' => (int) $unit['office_asset_id'],
                 'asset_name' => $unit['asset_name'],
                 'asset_type' => $unit['asset_type'],
@@ -89,9 +91,9 @@ final class RegisterAssetsFromConfirmedGrn
                 $fingerprint,
                 $actor
             ): array {
-            if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
-            }
+                if (config('asset_integration.conflict_guard_enabled', false)) {
+                    app(AssetTransactionCoordinator::class)->acquire();
+                }
 
                 // Konsisten dengan ConfirmGoodsReceipt:
                 // PO -> Order -> GRN -> GRN Item.
@@ -124,6 +126,9 @@ final class RegisterAssetsFromConfirmedGrn
                 }
 
                 $this->authorize($actor);
+                if ($po->company_id !== null) {
+                    app(ResolveMaintenanceCompanyScope::class)->requireCompany($actor, (int) $po->company_id);
+                }
 
                 // Locking read agar retry melihat batch yang
                 // telah di-commit oleh transaksi sebelumnya.
@@ -216,8 +221,8 @@ final class RegisterAssetsFromConfirmedGrn
                 $company = $po->company_id === null
                     ? null
                     : Company::query()
-                    ->lockForUpdate()
-                    ->find($po->company_id);
+                        ->lockForUpdate()
+                        ->find($po->company_id);
 
                 if ($company === null) {
                     throw new AssetRegistrationConflict(
@@ -273,6 +278,9 @@ final class RegisterAssetsFromConfirmedGrn
 
                 foreach ($units as $unit) {
                     $office = $selected->get($unit['office_asset_id']);
+                    if ($office !== null) {
+                        app(ResolveMaintenanceCompanyScope::class)->requireCompany($actor, (int) $office->company_id);
+                    }
                     if ((int) $office->item_id !== (int) $item->id
                         || $office->source_type !== 'goods_receipt_item'
                         || (int) $office->source_id !== (int) $line->id
@@ -371,8 +379,11 @@ final class RegisterAssetsFromConfirmedGrn
                 $nextSequence = (int) $sequence->last_sequence;
 
                 foreach ($units as $unit) {
-                    ++$nextSequence;
+                    $nextSequence++;
                     $office = $selected->get($unit['office_asset_id']);
+                    if ($office !== null) {
+                        app(ResolveMaintenanceCompanyScope::class)->requireCompany($actor, (int) $office->company_id);
+                    }
                     // Kode fisik tetap milik Inventory; counter GA hanya nomor internal.
                     $code = $office->asset_code;
 
@@ -426,8 +437,7 @@ final class RegisterAssetsFromConfirmedGrn
                     'company_id' => (int) $company->id,
                     'registered_count' => $quantity,
                     'registered_units' => $used + $quantity,
-                    'remaining_units' =>
-                    $usableUnits - $used - $quantity,
+                    'remaining_units' => $usableUnits - $used - $quantity,
                     'assets' => $newAssets,
                 ];
 

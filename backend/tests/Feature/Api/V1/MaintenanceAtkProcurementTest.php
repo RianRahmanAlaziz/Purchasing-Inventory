@@ -50,6 +50,7 @@ final class MaintenanceAtkProcurementTest extends TestCase
     {
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole(Role::findOrCreate('atk_procure_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($user);
         $user->givePermissionTo($permissions);
         Sanctum::actingAs($user);
         return $user;
@@ -222,7 +223,7 @@ final class MaintenanceAtkProcurementTest extends TestCase
         $this->postJson($this->url(), $payload)->assertConflict();
         $item->forceFill(['awaiting_first_receipt' => false])->save();
         $company->delete();
-        $this->postJson($this->url(), $payload)->assertConflict();
+        $this->postJson($this->url(), $payload)->assertForbidden();
     }
 
     public function test_monthly_and_urgent_history_preserve_snapshots_and_pt_boundaries(): void

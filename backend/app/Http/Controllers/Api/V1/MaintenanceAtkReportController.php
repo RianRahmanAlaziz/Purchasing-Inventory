@@ -7,12 +7,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Item\Models\Item;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ApiResponse;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -60,8 +60,9 @@ final class MaintenanceAtkReportController extends Controller
                 || $to->greaterThan($from->addDays(self::MAX_DAYS - 1))) {
                 throw ValidationException::withMessages(['date_to' => ['Rentang tanggal harus berurutan dan maksimal 366 hari.']]);
             }
-            // Historical movements remain available for a soft-deleted PT.
+            // Resolve the historical identity; inactive PT authorization still fails closed.
             $company = Company::withTrashed()->findOrFail((int) $filters['company_id']);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($request->user(), (int) $company->id);
             $query = StockMovement::query()
                 ->where('company_id', $company->id)
                 ->where('created_at', '>=', $from->utc()->toDateTimeString())

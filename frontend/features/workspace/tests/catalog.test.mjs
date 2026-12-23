@@ -9,7 +9,7 @@ const groups = (permissions, employee_id = null) => visibleNavigation({roles:[],
 
 test("katalog menyaring tujuan tanpa izin dan fitur yang belum tersedia", () => {
   const apps = appList(catalog, groups(["grn.view","payments.view","maintenance.ga-dashboard.view"]));
-  assert.deepEqual(apps.map(app => app.key), ["inventory","finance"]);
+  assert.deepEqual(apps.map(app => app.key), ["inventory","maintenance","finance"]);
   assert.equal(activeApp(apps,"/goods-receipts").key,"inventory");
   assert.equal(activeApp(apps,"/apps/finance").key,"finance");
   assert.equal(activeApp(apps,"/invoices"),undefined);
@@ -36,4 +36,12 @@ test("non-operational apps land on allowed pages while old bookmarks remain reco
   }
   assert.equal(activeApp(apps, "/items"), undefined);
   assert.deepEqual(appList(shortcuts, groups(["documents.manage", "users.create"])), []);
+});
+
+test("Maintenance only exposes the implemented permitted dashboard and its old app alias",()=>{
+  const apps=appList(catalog,groups(["maintenance.ga-dashboard.view"]));
+  assert.equal(apps.length,1);assert.equal(apps[0].icon,"settings");assert.equal(apps[0].href,"/maintenance-dashboard");
+  assert.equal(activeApp(apps,"/apps/maintenance"),apps[0]);
+  assert.equal(activeApp(apps,"/maintenance-dashboard"),apps[0]);
+  assert.deepEqual(appList(catalog,groups(["maintenance.assets.view","maintenance.ga-reports.export"])),[]);
 });

@@ -10,6 +10,7 @@ use App\Domain\Maintenance\Exceptions\ServiceEvidenceConflict;
 use App\Domain\Maintenance\Models\MaintenancePlan;
 use App\Domain\Maintenance\Models\MaintenanceServiceSubmission;
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Maintenance\DecideServiceEvidenceRequest;
 use App\Http\Requests\V1\Maintenance\SubmitServiceEvidenceRequest;
@@ -46,6 +47,8 @@ final class MaintenanceServiceEvidenceController extends Controller
             ] : []),
         ]);
         $query = MaintenanceServiceSubmission::query()->with('decision');
+        $allowed = app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['company_id']) ? (int) $filters['company_id'] : null);
+        $query->whereHas('plan.vehicleProfile.asset', fn ($asset) => $asset->whereIn('company_id', $allowed));
         if ($plan !== null || isset($filters['plan_id'])) {
             $query->where('plan_id', $plan?->id ?? $filters['plan_id']);
         }
@@ -68,6 +71,8 @@ final class MaintenanceServiceEvidenceController extends Controller
     public function show(MaintenanceServiceSubmission $submission): JsonResponse
     {
         $this->authorizeHistory();
+
+        app(ResolveMaintenanceCompanyScope::class)->requireCompany(request()->user(), (int) $submission->plan->vehicleProfile->asset->company_id);
 
         return ApiResponse::success(MaintenanceServiceEvidenceData::submission($submission->load('decision')));
     }

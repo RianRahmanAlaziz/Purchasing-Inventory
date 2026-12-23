@@ -8,6 +8,7 @@ use App\Domain\Company\Models\Company;
 use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -36,7 +37,7 @@ final class CreateLocalMaintenanceRequest
     {
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($fresh)->authorize('create', MaintenanceRequest::class);
         // Reject actor/source/company/status/number and all other unknown keys.
@@ -77,9 +78,12 @@ final class CreateLocalMaintenanceRequest
             }
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize($ability, MaintenanceRequest::class);
+            if ($asset !== null) {
+                app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $asset->company_id);
+            }
 
             $existing = MaintenanceRequest::query()->where('idempotency_key', $key)->lockForUpdate()->first();
             if ($existing !== null) {
@@ -108,7 +112,7 @@ final class CreateLocalMaintenanceRequest
             }
 
             $at = CarbonImmutable::now('UTC')->startOfSecond();
-            $request = new MaintenanceRequest();
+            $request = new MaintenanceRequest;
             $request->forceFill([
                 // Provisional opaque server number; no approved sequence
                 // format or company code is implied.

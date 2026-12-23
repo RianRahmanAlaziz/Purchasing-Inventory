@@ -8,6 +8,7 @@ const modules = {
   finance: ["wallet", "#059669", "invoices", "payments"],
   documents: ["file", "#0284C7", "receipts"],
   reporting: ["trend", "#4F46E5", "dashboard"],
+  maintenance: ["settings", "#0891B2", "maintenance-dashboard"],
   administration: ["shield", "#475569", "users", "access"],
 };
 
@@ -18,7 +19,7 @@ export function appList(entries: AppEntry[], groups: ReturnType<typeof visibleNa
     const [icon, color, ...slugs] = modules[entry.key as keyof typeof modules];
     const links = allowed.filter(item => slugs.includes(item.slug));
     if (!links.length) return [];
-    const href = entry.key === "reporting" ? "/dashboard" : ["documents", "administration"].includes(entry.key) ? "/" + links[0].slug : "/apps/" + entry.key;
+    const href = entry.key === "reporting" ? "/dashboard" : ["documents", "administration", "maintenance"].includes(entry.key) ? "/" + links[0].slug : "/apps/" + entry.key;
     return [{ ...entry, icon, color, links, href }];
   });
 }

@@ -52,6 +52,7 @@ final class MaintenanceOperationalCalendarApiTest extends TestCase
     {
         $actor = User::factory()->create(['is_active' => true]);
         $actor->assignRole(Role::findOrCreate('calendar_test_'.Str::lower(Str::random(12)), 'web'));
+        $this->maintenanceAllCompaniesFixture($actor);
         $actor->givePermissionTo($permissions ?? array_merge(self::VIEW, self::MANAGE));
         Sanctum::actingAs($actor, ['*']);
 

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, apiList, type ApiResult } from "@/lib/api";
 
-type Result<T> = { path: string; revision: number; data: T | null; error: string; status?: number; lastPage?: number; paginationTotal?: number };
+type Result<T> = { path: string; revision: number; meta?: ApiResult<T>["meta"]; data: T | null; error: string; status?: number; lastPage?: number; paginationTotal?: number };
 
 export function useApiData<T>(path: string | null, revision = 0, list = false) {
   const [result, setResult] = useState<Result<T> | null>(null);
@@ -18,7 +18,7 @@ export function useApiData<T>(path: string | null, revision = 0, list = false) {
       ({ data, meta }) => {
         const total = meta?.pagination?.total;
         if (!controller.signal.aborted) setResult({
-          path, revision, data, error: "", lastPage: meta?.pagination?.last_page ?? meta?.last_page,
+          path, revision, data, meta, error: "", lastPage: meta?.pagination?.last_page ?? meta?.last_page,
           paginationTotal: typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total : undefined,
         });
       },
@@ -37,5 +37,5 @@ export function useApiData<T>(path: string | null, revision = 0, list = false) {
     setResult(previous => previous?.path === path && previous.revision === revision && previous.data !== null
       ? { ...previous, data: update(previous.data) } : previous);
   }
-  return { data: current?.data ?? null, error: loading ? "" : current?.error ?? "", status: current?.status, lastPage: current?.lastPage, paginationTotal: loading ? undefined : current?.paginationTotal, loading, updateData };
+  return { meta: loading ? undefined : current?.meta, data: current?.data ?? null, error: loading ? "" : current?.error ?? "", status: current?.status, lastPage: current?.lastPage, paginationTotal: loading ? undefined : current?.paginationTotal, loading, updateData };
 }

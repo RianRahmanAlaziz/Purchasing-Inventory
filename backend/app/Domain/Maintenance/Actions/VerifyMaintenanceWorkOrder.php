@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Actions;
 
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Company\Models\Company;
 use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
@@ -11,6 +12,7 @@ use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceRequestTransition;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrderEvent;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
@@ -34,7 +36,7 @@ final class VerifyMaintenanceWorkOrder
         };
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($fresh)->authorize($ability, MaintenanceWorkOrder::class);
         $data = OperationalCalendarInput::validate($data, [
@@ -50,7 +52,7 @@ final class VerifyMaintenanceWorkOrder
 
         $write = function (bool $replayOnly) use ($workOrderId, $operation, $ability, $to, $data, $key, $actorId): ?array {
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                app(AssetTransactionCoordinator::class)->acquire();
             }
             $hint = MaintenanceWorkOrder::query()->find($workOrderId);
             $asset = $hint === null ? null : MaintenanceAsset::query()->sharedLock()->find($hint->asset_id);
@@ -61,7 +63,7 @@ final class VerifyMaintenanceWorkOrder
             // request ledger -> WO header -> WO event ledger.
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize($ability, MaintenanceWorkOrder::class);
             if ($hint === null) {
@@ -79,6 +81,7 @@ final class VerifyMaintenanceWorkOrder
             $requestResolver = app(ResolveMaintenanceRequestState::class);
             $requestState = $requestResolver->resolve($parent, $at, lockForUpdate: true);
             $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($workOrderId);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $wo->company_id);
             $resolver = app(ResolveMaintenanceWorkOrderState::class);
             $state = $resolver->resolve($wo, $at, lockForUpdate: true);
             if ($requestState['status'] === 'unknown'
@@ -89,7 +92,7 @@ final class VerifyMaintenanceWorkOrder
                 throw new MaintenanceRequestConflict('Histori pengajuan atau Work Order tidak konsisten.');
             }
             if (in_array($actorId, [$state['assignee_id'], $state['started_by'], $state['last_completed_by']], true)) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             $fingerprint = hash('sha256', json_encode([
                 'maintenance-work-order:verification:v1', (string) $wo->id, $operation, $actorId,
@@ -130,7 +133,7 @@ final class VerifyMaintenanceWorkOrder
                 throw new MaintenanceRequestConflict('Aset atau kepemilikan Work Order tidak lagi valid.');
             }
 
-            $event = new MaintenanceWorkOrderEvent();
+            $event = new MaintenanceWorkOrderEvent;
             $event->forceFill([
                 'work_order_id' => $wo->id, 'sequence_no' => $state['sequence_no'] + 1,
                 'event_type' => $operation, 'from_status' => 'completed', 'to_status' => $to,
@@ -143,7 +146,7 @@ final class VerifyMaintenanceWorkOrder
                 throw new MaintenanceRequestConflict('Status Work Order telah berubah.');
             }
             if ($operation === 'close') {
-                $linked = new MaintenanceRequestTransition();
+                $linked = new MaintenanceRequestTransition;
                 $linked->forceFill([
                     'request_id' => $parent->id, 'sequence_no' => $requestState['sequence_no'] + 1,
                     'from_status' => 'converted_to_work_order', 'to_status' => 'closed',

@@ -9,6 +9,7 @@ use App\Domain\Maintenance\Exceptions\MaintenanceRequestConflict;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceRequestTransition;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Support\OperationalCalendarInput;
 use App\Models\User;
@@ -25,7 +26,7 @@ final class ReviewMaintenanceRequest
     {
         $fresh = User::query()->find($actor->id);
         if ($fresh === null) {
-            throw new AuthorizationException();
+            throw new AuthorizationException;
         }
         Gate::forUser($fresh)->authorize('review', MaintenanceRequest::class);
         if (isset($data['asset_id']) && ! is_int($data['asset_id'])) {
@@ -49,9 +50,12 @@ final class ReviewMaintenanceRequest
             }
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize('review', MaintenanceRequest::class);
+            if ($asset !== null) {
+                app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $asset->company_id);
+            }
             $row = MaintenanceRequest::query()->lockForUpdate()->findOrFail($requestId);
             // External intake and delegated reports remain outside this provisional workflow.
             if ($row->source_system !== 'local' || $row->requester_id === null
@@ -59,8 +63,9 @@ final class ReviewMaintenanceRequest
                 throw new MaintenanceRequestConflict('Pengajuan tidak dapat direview.');
             }
             if (in_array($actorId, [(int) $row->requester_id, (int) $row->recorded_by], true)) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
+            app(ResolveMaintenanceCompanyScope::class)->requireRequestCompany($fresh, $row->reported_company_id === null ? null : (int) $row->reported_company_id);
             $fingerprint = hash('sha256', json_encode([
                 'maintenance-request:review:v1', (string) $row->id, $actorId,
                 $data['asset_id'], $data['reason'],
@@ -73,6 +78,7 @@ final class ReviewMaintenanceRequest
                     || ! hash_equals($existing->fingerprint, $fingerprint)) {
                     throw new MaintenanceRequestConflict('Identitas review sudah digunakan atau tidak konsisten.');
                 }
+
                 return ['event' => $existing, 'replayed' => true];
             }
             if ($replayOnly) {
@@ -86,7 +92,7 @@ final class ReviewMaintenanceRequest
             if ($asset === null || ! $asset->is_active) {
                 throw ValidationException::withMessages(['asset_id' => ['Aset tidak tersedia atau tidak aktif.']]);
             }
-            $event = new MaintenanceRequestTransition();
+            $event = new MaintenanceRequestTransition;
             $event->forceFill([
                 'request_id' => $row->id,
                 'sequence_no' => 1,
@@ -100,6 +106,7 @@ final class ReviewMaintenanceRequest
                 'idempotency_key' => $key,
                 'fingerprint' => $fingerprint,
             ])->save();
+
             return ['event' => $event->refresh(), 'replayed' => false];
         };
 

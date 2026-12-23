@@ -107,6 +107,12 @@ final class AuditMaintenance extends Command
                 }
             }
 
+            foreach (DB::table('maintenance_company_scope_modes')->distinct()->pluck('user_id') as $userId) {
+                if (! $scopeResolver->modeHistory((int) $userId)['valid']) {
+                    $flag('company_scope_mode_history', $userId);
+                }
+            }
+
             $facilities = DB::table('maintenance_facility_checks as c')
                 ->leftJoin(
                     'maintenance_facility_check_events as e',

@@ -62,10 +62,12 @@ final class MaintenanceOperationalControlConcurrencyTest extends TestCase
             app(PermissionRegistrar::class)->forgetCachedPermissions();
             $actor = User::factory()->create(['is_active' => true]);
             $actor->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($actor);
             $actor->givePermissionTo($permissions);
 
             $decider = User::factory()->create(['is_active' => true]);
             $decider->assignRole($role);
+        $this->maintenanceAllCompaniesFixture($decider);
             $decider->givePermissionTo($permissions);
 
             $company = Company::query()->create(['name' => 'PT Ops Race '.Str::random(12)]);
@@ -137,6 +139,7 @@ final class MaintenanceOperationalControlConcurrencyTest extends TestCase
                         $actor = User::query()->findOrFail($id);
                         $actor->syncRoles([]);
                         $actor->syncPermissions([]);
+                        $this->forgetMaintenanceScopeFixture((int) $id);
                         DB::table('users')->where('id', $id)->delete();
                     }
                     Role::query()->findOrFail($f['role'])->delete();

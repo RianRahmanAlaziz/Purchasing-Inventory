@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Maintenance\Actions;
 
+use App\Domain\Asset\Services\AssetTransactionCoordinator;
 use App\Domain\Company\Models\Company;
 use App\Domain\Inventory\Exceptions\StockConflictException;
 use App\Domain\Inventory\Support\StockDecimal;
@@ -12,6 +13,7 @@ use App\Domain\Maintenance\Models\MaintenanceAsset;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrder;
 use App\Domain\Maintenance\Models\MaintenanceWorkOrderPart;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceRequestState;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceWorkOrderState;
 use App\Models\User;
@@ -38,14 +40,14 @@ final class AuthorizeMaintenanceWorkOrderPart
         $hash = hash('sha256', json_encode(['maintenance-part:plan:v1', $woId, $itemId, $qty, $expectedSequence, $reason, $actorId], JSON_THROW_ON_ERROR));
         $write = function (bool $replayOnly) use ($woId, $itemId, $qty, $expectedSequence, $reason, $key, $actorId, $hash): ?array {
             if (config('asset_integration.conflict_guard_enabled', false)) {
-                app(\App\Domain\Asset\Services\AssetTransactionCoordinator::class)->acquire();
+                app(AssetTransactionCoordinator::class)->acquire();
             }
             $hint = MaintenanceWorkOrder::query()->find($woId);
             $asset = $hint === null ? null : MaintenanceAsset::query()->sharedLock()->find($hint->asset_id);
             $company = $asset === null ? null : Company::query()->sharedLock()->find($asset->company_id);
             $fresh = User::query()->lockForUpdate()->find($actorId);
             if ($fresh === null) {
-                throw new AuthorizationException();
+                throw new AuthorizationException;
             }
             Gate::forUser($fresh)->authorize('planPart', MaintenanceWorkOrder::class);
             abort_if($hint === null, 404);
@@ -56,6 +58,7 @@ final class AuthorizeMaintenanceWorkOrderPart
             $at = CarbonImmutable::now('UTC')->startOfSecond();
             $requestState = app(ResolveMaintenanceRequestState::class)->resolve($parent, $at, lockForUpdate: true);
             $wo = MaintenanceWorkOrder::query()->lockForUpdate()->findOrFail($woId);
+            app(ResolveMaintenanceCompanyScope::class)->requireCompany($fresh, (int) $wo->company_id);
             $state = app(ResolveMaintenanceWorkOrderState::class)->resolve($wo, $at, lockForUpdate: true);
             if ($parent->source_system !== 'local' || $parent->requester_id === null
                 || (int) $parent->requester_id !== (int) $parent->recorded_by
@@ -75,6 +78,7 @@ final class AuthorizeMaintenanceWorkOrderPart
                     || $prior->reason !== $reason || ! hash_equals($prior->fingerprint, $hash)) {
                     throw new StockConflictException('Identitas kebutuhan spare part sudah digunakan.');
                 }
+
                 return ['part' => $prior, 'replayed' => true];
             }
             if ($replayOnly) {
@@ -95,7 +99,7 @@ final class AuthorizeMaintenanceWorkOrderPart
                 || trim((string) $item->unit) === '' || mb_strlen((string) $item->unit) > 100) {
                 throw new StockConflictException('SKU spare part tidak memenuhi syarat.');
             }
-            $part = new MaintenanceWorkOrderPart();
+            $part = new MaintenanceWorkOrderPart;
             $part->forceFill(['work_order_id' => $woId, 'item_id' => $itemId,
                 'qty_requested' => StockDecimal::format($qty), 'unit_snapshot' => $item->unit,
                 'authorized_by' => $actorId, 'reason' => $reason, 'created_at' => $at,

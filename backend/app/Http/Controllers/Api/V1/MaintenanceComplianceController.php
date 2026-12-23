@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
 use App\Domain\Maintenance\Queries\ListVehicleCompliance;
+use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Support\ApiResponse;
 use Carbon\CarbonImmutable;
@@ -40,6 +41,7 @@ final class MaintenanceComplianceController extends Controller
         $page = $query->paginate(
             $filters['date'], $asOf, isset($filters['company_id']) ? (int) $filters['company_id'] : null,
             $filters['obligation_status'] ?? null, (int) ($filters['per_page'] ?? 15), (int) ($filters['page'] ?? 1),
+            allowedCompanyIds: app(ResolveMaintenanceCompanyScope::class)->requireIds($request->user(), isset($filters['company_id']) ? (int) $filters['company_id'] : null),
         );
 
         return ApiResponse::success(
@@ -55,6 +57,7 @@ final class MaintenanceComplianceController extends Controller
                 'roster_basis' => 'historical_enrollment_with_unverified_legacy_candidates',
                 'evidence_basis' => 'measurement_and_original_entry_time',
                 'scope' => 'global_read_provisional',
+                'company_scope_basis' => 'effective_company_scope',
                 'pagination' => [
                     'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(),
                     'per_page' => $page->perPage(), 'total' => $page->total(),
