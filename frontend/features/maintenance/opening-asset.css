@@ -1,0 +1,22 @@
+@media screen {
+  .ga-dashboard.ma-list-page .ma-opening-filters { margin-bottom: 0; }
+  .maintenance-modal .ma-opening-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 20px;
+  }
+  .maintenance-modal .ma-opening-sub {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+  }
+  .maintenance-modal .ma-opening-preview {
+    max-height: 360px;
+    overflow: auto;
+  }
+  .maintenance-modal .ma-opening-preview ul { padding-inline-start: 18px; margin: 0; }
+  .maintenance-modal .ma-opening-preview thead { position: sticky; top: 0; z-index: 1; }
+}
+@media screen and (max-width: 600px) {
+  .maintenance-modal .ma-opening-grid { grid-template-columns: minmax(0, 1fr); }
+}

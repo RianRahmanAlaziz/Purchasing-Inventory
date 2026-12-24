@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
@@ -13,7 +13,11 @@ import {
     AssetMetadataEditor,
 } from "./AssetActions";
 import { VehicleProfileForm } from "./MaintenanceVehicles";
+import { OpeningAssetRegistration, OpeningAssetImport } from "./OpeningAssetActions";
+import { assetExportPath, openingAccess, openingTypes } from "./opening-asset-data";
+import { downloadOpeningWorkbook } from "./opening-asset-download";
 import "./maintenance.css";
+import "./opening-asset.css";
 
 type Asset = {
     id: number;
@@ -84,7 +88,12 @@ export function MaintenanceAssets() {
 
 function AssetList() {
     const user = useSession();
-    const [registering, setRegistering] = useState(false);
+    const [registering, setRegistering] = useState<"grn" | "opening" | "import" | null>(null);
+    const access = openingAccess(user);
+    const [downloadBusy, setDownloadBusy] = useState(false);
+    const downloadLock = useRef(false);
+    const [actionError, setActionError] = useState("");
+    const [actionMessage, setActionMessage] = useState("");
     const canRegister = user.roles.some(role =>
         ["super_admin", "hr"].includes(role)
     ) &&
@@ -100,6 +109,7 @@ function AssetList() {
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
+    const [assetType, setAssetType] = useState("");
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState(15);
     const [selected, setSelected] = useState<number | null>(null);
@@ -149,6 +159,8 @@ function AssetList() {
         params.set("is_active", status);
     }
 
+    if (assetType) params.set("asset_type", assetType);
+
     const result = useApiData<Asset[]>(
         validCompany
             ? `maintenance/assets?${params.toString()}`
@@ -172,6 +184,29 @@ function AssetList() {
     function reload() {
         setSelected(null);
         setRevision(value => value + 1);
+    }
+
+    function finishRegistration(message: string) {
+        setRegistering(null);
+        setActionMessage(message);
+        setPage(1);
+        reload();
+    }
+
+    async function exportAssets() {
+        if (!access.exportWorkbook || !validCompany || downloadLock.current || search !== searchInput.trim()) return;
+        downloadLock.current = true;
+        setDownloadBusy(true);
+        setActionError("");
+        setActionMessage("");
+        try {
+            await downloadOpeningWorkbook(assetExportPath(params), "master-aset.xlsx");
+        } catch (cause) {
+            setActionError(cause instanceof Error ? cause.message : "Export aset gagal.");
+        } finally {
+            downloadLock.current = false;
+            setDownloadBusy(false);
+        }
     }
 
     return (
@@ -203,16 +238,34 @@ function AssetList() {
                     {canRegister && (
                         <Button
                             disabled={!validCompany}
-                            onClick={() => setRegistering(true)}
+                            onClick={() => setRegistering("grn")}
                         >
                             <Icon name="plus" size={16} />
-                            Registrasi Aset
+                            Registrasi dari GRN
+                        </Button>
+                    )}
+                    {access.register && (
+                        <Button disabled={!validCompany} onClick={() => setRegistering("opening")}>
+                            <Icon name="plus" size={16} />
+                            Registrasi Aset Existing
+                        </Button>
+                    )}
+                    {access.importWorkbook && (
+                        <Button variant="secondary" disabled={!validCompany} onClick={() => setRegistering("import")}>Import Excel</Button>
+                    )}
+                    {access.exportWorkbook && (
+                        <Button variant="secondary" disabled={!validCompany || downloadBusy || result.loading || !!result.error || search !== searchInput.trim()}
+                            onClick={() => void exportAssets()}>
+                            {downloadBusy ? "Mengunduh..." : "Export Excel"}
                         </Button>
                     )}
                 </div>
             </div>
 
-            <div className="panel ga-filters ma-three-filters">
+            {actionError && <p className="form-error" role="alert">{actionError}</p>}
+            {actionMessage && <p role="status">{actionMessage}</p>}
+
+            <div className="panel ga-filters ma-opening-filters">
                 <label>
                     PT pemilik
 
@@ -247,6 +300,19 @@ function AssetList() {
                         <option value="">Semua status</option>
                         <option value="1">Aktif</option>
                         <option value="0">Nonaktif</option>
+                    </select>
+                </label>
+
+                <label>
+                    Jenis aset
+                    <select value={assetType} onChange={event => {
+                        resetPage();
+                        setAssetType(event.target.value);
+                    }}>
+                        <option value="">Semua jenis</option>
+                        {Object.entries(openingTypes).map(([value, label]) =>
+                            <option key={value} value={value}>{label}</option>
+                        )}
                     </select>
                 </label>
 
@@ -441,17 +507,17 @@ function AssetList() {
                 />
             )}
 
-            {registering && validCompany && (
-                <AssetRegistration
-                    companies={companies}
-                    initialCompany={companyId}
-                    onClose={() => setRegistering(false)}
-                    onSaved={() => {
-                        setRegistering(false);
-                        setPage(1);
-                        reload();
-                    }}
-                />
+            {registering === "grn" && canRegister && validCompany && (
+                <AssetRegistration companies={companies} initialCompany={companyId}
+                    onClose={() => setRegistering(null)}
+                    onSaved={() => finishRegistration("Aset dari GRN berhasil diregistrasi.")} />
+            )}
+            {registering === "opening" && access.register && validCompany && (
+                <OpeningAssetRegistration companies={companies} initialCompany={companyId}
+                    onClose={() => setRegistering(null)} onSaved={finishRegistration} />
+            )}
+            {registering === "import" && access.importWorkbook && validCompany && (
+                <OpeningAssetImport onClose={() => setRegistering(null)} onSaved={finishRegistration} />
             )}
         </div>
     );

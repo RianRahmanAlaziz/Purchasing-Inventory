@@ -42,7 +42,8 @@ async function forward(request: NextRequest, context: Context) {
     if (body?.byteLength) {
       const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
       const uploadPath = /^(?:(?:documents|invoices)(?:\/[1-9][0-9]*)?|purchase-orders\/[1-9][0-9]*\/invoice-document|items\/import(?:\/preview)?)$/.test(path);
-      const upload = method === "POST" && uploadPath && contentType === "multipart/form-data";
+      const openingUpload = path === "maintenance/opening-assets/import" || path === "maintenance/opening-assets/import/preview";
+      const upload = method === "POST" && (uploadPath || openingUpload) && contentType === "multipart/form-data";
       if (body.byteLength > (upload ? 6 : 4) * 1024 * 1024) return json({ message: "Ukuran permintaan terlalu besar." }, 413);
       if (contentType !== "application/json" && !upload) return json({ message: "Format permintaan tidak didukung." }, 415);
       headers.set("Content-Type", upload ? request.headers.get("content-type")! : "application/json");
@@ -51,7 +52,7 @@ async function forward(request: NextRequest, context: Context) {
       method,
       headers,
       body: body?.byteLength ? body : undefined,
-    }, login ? undefined : token, /^items\/import(?:\/preview)?$/.test(path) ? 60_000 : 15_000);
+    }, login ? undefined : token, /^(?:items\/import|maintenance\/opening-assets\/import)(?:\/preview)?$/.test(path) ? 60_000 : 15_000);
 
     if (upstream.status >= 500) {
       const unavailable = upstream.status === 503;
@@ -74,7 +75,10 @@ async function forward(request: NextRequest, context: Context) {
       const csvValid = upstream.headers.get("content-type")?.split(";")[0].trim().toLowerCase() === "text/csv"
         && /^attachment(?:;|$)/i.test(upstream.headers.get("content-disposition") ?? "");
       const downloadPath = /^(?:(?:documents|invoices)\/[1-9][0-9]*\/download|(?:purchase-orders|orders)\/[1-9][0-9]*\/invoice-document|items\/import\/template)$/.test(path);
-      if (upstream.ok && method === "GET" && (downloadPath || (maintenanceCsv && csvValid))) {
+      const openingWorkbook = path === "maintenance/opening-assets/import/template" || path === "maintenance/assets/export";
+      const xlsxValid = upstream.headers.get("content-type")?.split(";")[0].trim().toLowerCase() === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        && /^attachment(?:;|$)/i.test(upstream.headers.get("content-disposition") ?? "");
+      if (upstream.ok && method === "GET" && (downloadPath || (maintenanceCsv && csvValid) || (openingWorkbook && xlsxValid))) {
         return new NextResponse(upstream.body, { status: upstream.status, headers: {
           "Content-Type": upstream.headers.get("content-type") || "application/octet-stream",
           "Content-Disposition": upstream.headers.get("content-disposition") || "attachment",
