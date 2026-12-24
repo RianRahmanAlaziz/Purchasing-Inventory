@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\MaintenanceLeaseController;
 use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
 use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
 use App\Http\Controllers\Api\V1\MaintenanceNotificationController;
+use App\Http\Controllers\Api\V1\MaintenanceOpeningAssetController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalReminderController;
@@ -100,8 +101,8 @@ Route::prefix('auth')->group(function (): void {
 Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function (): void {
     Route::get('/erp/apps', ApplicationController::class)->name('erp.apps.index');
     $masterAccess = RoleMiddleware::using('super_admin');
-    require __DIR__.'/inventory.php';
-    require __DIR__.'/item-import.php';
+    require __DIR__ . '/inventory.php';
+    require __DIR__ . '/item-import.php';
     Route::get('/inventory/companies', [CompanyInventoryController::class, 'companies'])
         ->middleware(PermissionMiddleware::using('inventory.view|items.view|inventory.adjust|inventory.reconcile|grn.create|grn.view|distribution.create|inventory.transfer.view|inventory.transfer.create|inventory.transfer.send|inventory.transfer.receive|assets.view|assets.manage'));
     Route::get('/inventory/overview', [CompanyInventoryController::class, 'overview'])->middleware('can:inventory.view');
@@ -434,6 +435,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::get('/ga-dashboard/export', [MaintenanceGaReportingController::class, 'dashboardExport'])->name('ga-dashboard.export');
         Route::get('/ga-reports/audit', [MaintenanceGaReportingController::class, 'audit'])->name('ga-reports.audit');
         Route::get('/ga-reports/audit/export', [MaintenanceGaReportingController::class, 'auditExport'])->name('ga-reports.audit.export');
+
+        Route::get('/opening-asset-candidates', [MaintenanceOpeningAssetController::class, 'candidates',])->name('opening-asset-candidates.index');
+        Route::post('/asset-registrations/opening', [MaintenanceOpeningAssetController::class, 'store',])->name('asset-registrations.opening');
     });
 
     Route::prefix('notifications')->name('notifications.')->group(function (): void {
@@ -491,8 +495,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
         Route::delete('/{document}', [DocumentController::class, 'destroy'])->whereNumber('document')->middleware('can:documents.manage')->name('destroy');
         Route::get('/{document}/download', [DocumentController::class, 'download'])->whereNumber('document')->middleware('can:documents.view')->name('download');
         foreach (['send', 'receive', 'verify'] as $action) {
-            Route::post('/{document}/'.$action, [DocumentController::class, 'transition'])->whereNumber('document')->defaults('action', $action)
-                ->middleware('can:documents.'.$action)->name($action);
+            Route::post('/{document}/' . $action, [DocumentController::class, 'transition'])->whereNumber('document')->defaults('action', $action)
+                ->middleware('can:documents.' . $action)->name($action);
         }
     });
 

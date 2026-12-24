@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Maintenance\Actions\UpdateMaintenanceAssetMetadata;
 use App\Domain\Maintenance\Models\MaintenanceAsset;
+use App\Domain\Maintenance\Models\MaintenanceVehicleProfile;
 use App\Domain\Maintenance\Queries\ResolveMaintenanceCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Maintenance\UpdateMaintenanceAssetRequest;
@@ -56,6 +57,8 @@ final class MaintenanceAssetController extends Controller
                 'sometimes',
                 'boolean',
             ],
+
+            'without_vehicle_profile' => ['sometimes', 'boolean'],
 
             'per_page' => [
                 'sometimes',
@@ -141,6 +144,11 @@ final class MaintenanceAssetController extends Controller
                     FILTER_VALIDATE_BOOLEAN
                 )
             );
+        }
+
+        if ($request->boolean('without_vehicle_profile')) {
+            Gate::authorize('viewAny', MaintenanceVehicleProfile::class);
+            $query->whereDoesntHave('vehicleProfile');
         }
 
         $page = $query
