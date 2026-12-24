@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\MaintenanceMeterReadingController;
 use App\Http\Controllers\Api\V1\MaintenanceNationalHolidayController;
 use App\Http\Controllers\Api\V1\MaintenanceNotificationController;
 use App\Http\Controllers\Api\V1\MaintenanceOpeningAssetController;
+use App\Http\Controllers\Api\V1\MaintenanceOpeningWorkbookController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalCalendarController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalControlController;
 use App\Http\Controllers\Api\V1\MaintenanceOperationalReminderController;
@@ -438,6 +439,11 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function 
 
         Route::get('/opening-asset-candidates', [MaintenanceOpeningAssetController::class, 'candidates',])->name('opening-asset-candidates.index');
         Route::post('/asset-registrations/opening', [MaintenanceOpeningAssetController::class, 'store',])->name('asset-registrations.opening');
+
+        Route::get('/opening-assets/import/template', [MaintenanceOpeningWorkbookController::class, 'template'])->name('opening-assets.import.template');
+        Route::post('/opening-assets/import/preview', [MaintenanceOpeningWorkbookController::class, 'preview'])->name('opening-assets.import.preview');
+        Route::post('/opening-assets/import', [MaintenanceOpeningWorkbookController::class, 'store'])->name('opening-assets.import.store');
+        Route::get('/assets/export', [MaintenanceOpeningWorkbookController::class, 'export'])->name('assets.export');
     });
 
     Route::prefix('notifications')->name('notifications.')->group(function (): void {
