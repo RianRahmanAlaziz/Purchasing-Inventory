@@ -237,3 +237,97 @@
     margin-bottom: 0;
   }
 }
+
+@media screen and (min-width: 1201px) {
+  .ga-dashboard .ga-filters.ma-three-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media screen {
+  .ga-dashboard.ma-list-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .ga-dashboard.ma-list-page .ma-three-filters {
+    margin-bottom: 0;
+  }
+}
+
+@media screen {
+  .modal.maintenance-modal {
+    width: min(760px, calc(100% - 32px));
+    max-width: calc(100% - 32px);
+    padding: clamp(16px, 2.5vw, 28px);
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #b8cce5 transparent;
+  }
+
+  .modal.maintenance-modal-wide {
+    width: min(960px, calc(100% - 32px));
+  }
+
+  .maintenance-modal .po-form-body {
+    min-width: 0;
+    padding-inline: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #b8cce5 transparent;
+  }
+
+  .maintenance-modal .table-scroll {
+    max-width: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: #b8cce5 transparent;
+  }
+
+  .maintenance-modal .table-scroll :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-inline: 12px;
+  }
+
+  .maintenance-modal .ma-empty {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.maintenance-modal .ma-field, .ga-dashboard .ga-filters) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="hidden"]), select, textarea) {
+    min-width: 0;
+    width: 100%;
+    min-height: 42px;
+    box-sizing: border-box;
+    border: 1px solid #ccdaed;
+    border-radius: 9px;
+    background-color: #fcfdff;
+    color: var(--foreground);
+    font-size: 14px;
+    transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+  }
+
+  :is(.maintenance-modal .ma-field, .ga-dashboard .ga-filters) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="hidden"]), select, textarea):enabled:hover {
+    border-color: #95b1d5;
+  }
+
+  :is(.maintenance-modal .ma-field, .ga-dashboard .ga-filters) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="hidden"]), select, textarea):is(:focus, :focus-visible, :open) {
+    outline: none;
+    border-color: #387bc8;
+    background-color: #fff;
+    box-shadow: 0 0 0 3px #deedff;
+  }
+
+  :is(.maintenance-modal .ma-field, .ga-dashboard .ga-filters) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="hidden"]), select, textarea):disabled {
+    color: #657b96;
+    background-color: #f3f7fc;
+    cursor: not-allowed;
+    opacity: 1;
+  }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  :is(.maintenance-modal .ma-field, .ga-dashboard .ga-filters) :is(input, select, textarea) {
+    transition: none;
+  }
+}

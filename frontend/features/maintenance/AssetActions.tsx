@@ -94,7 +94,7 @@ export function AssetRegistration({
     }
 
     return (
-        <Modal
+        <Modal className="maintenance-modal maintenance-modal-wide"
             title="Registrasi Aset dari GRN"
             description="Pilih unit aset Inventory yang telah diterima dan belum terdaftar di Maintenance."
             onClose={onClose}
@@ -279,7 +279,7 @@ function RegistrationForm({
     }
 
     return (
-        <Modal
+        <Modal className="maintenance-modal"
             title="Registrasi Aset"
             onClose={() => {
                 if (!saving.current) onClose();
@@ -446,7 +446,7 @@ export function AssetMetadataEditor({
     }
 
     return (
-        <Modal
+        <Modal className="maintenance-modal"
             title={`Edit Aset — ${asset.asset_code}`}
             onClose={() => {
                 if (!saving.current) onClose();

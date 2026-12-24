@@ -1,13 +1,16 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useSession } from "@/features/auth/Session";
 import { useApiData } from "@/features/modules/hooks/useApiData";
 import { canAccessModule } from "@/features/dashboard/constants/navigation";
+import { VehicleMeters } from "./VehicleMeters";
+import { VehicleServicePlans, planViewPermissions } from "./VehicleServicePlans";
 import { api } from "@/lib/api";
 import type { MaintenanceCompany } from "./dashboard-data";
+import { Icon } from "@/components/ui/Icon";
 import "./maintenance.css";
 
 type VehicleAsset = {
@@ -55,6 +58,15 @@ export function MaintenanceVehicles() {
 }
 
 function VehicleList() {
+    const user = useSession();
+    const [creating, setCreating] = useState(false);
+    const canCreate = [
+        "maintenance.assets.view",
+        "maintenance.assets.view-all-companies",
+        "maintenance.vehicles.manage",
+        "maintenance.vehicles.manage-all-companies",
+    ].every(permission => user.permissions.includes(permission));
+
     const [company, setCompany] = useState("all");
     const [assetType, setAssetType] = useState("");
     const [input, setInput] = useState("");
@@ -97,21 +109,29 @@ function VehicleList() {
 
     const lastPage = result.lastPage ?? 1;
 
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setSearch(input.trim());
+            setPage(1);
+        }, 300);
+
+        return () => window.clearTimeout(timer);
+    }, [input]);
+
     return (
-        <div className="ga-dashboard maintenance-assets">
+        <div className="ga-dashboard maintenance-assets ma-list-page">
             <section className="panel">
                 <div className="panel-header">
                     <h2>Manajemen Kendaraan</h2>
+                    {canCreate && (
+                        <Button disabled={!valid} onClick={() => setCreating(true)}>
+                            <Icon name="plus" size={16} />
+                            Tambah Kendaraan
+                        </Button>
+                    )}
                 </div>
 
-                <form
-                    className="ga-filters"
-                    onSubmit={event => {
-                        event.preventDefault();
-                        setSearch(input.trim());
-                        setPage(1);
-                    }}
-                >
+                <div className="ga-filters ma-three-filters">
                     <label>
                         Perusahaan
                         <select
@@ -156,10 +176,7 @@ function VehicleList() {
                         />
                     </label>
 
-                    <div className="ma-search-action">
-                        <Button type="submit" disabled={!valid}>Cari</Button>
-                    </div>
-                </form>
+                </div>
             </section>
 
             {(lookup.loading || result.loading) && (
@@ -257,6 +274,21 @@ function VehicleList() {
                 </section>
             )}
 
+            {creating && valid && canCreate && (
+                <VehicleAssetPicker
+                    company={company}
+                    onClose={() => setCreating(false)}
+                    onSaved={() => {
+                        setCreating(false);
+                        setAssetType("");
+                        setInput("");
+                        setSearch("");
+                        setPage(1);
+                        setRevision(value => value + 1);
+                    }}
+                />
+            )}
+
             {selected !== null && valid && (
                 <VehicleDetail
                     key={selected}
@@ -283,6 +315,12 @@ function VehicleDetail({
 }) {
     const user = useSession();
     const [editing, setEditing] = useState(false);
+    const [showMeters, setShowMeters] = useState(false);
+    const [showPlans, setShowPlans] = useState(false);
+    const canViewPlans = planViewPermissions.every(permission => user.permissions.includes(permission));
+    const canViewMeters = user.permissions.includes(
+        "maintenance.meters.view"
+    );
     const result = useApiData<Vehicle>(
         `maintenance/vehicle-profiles/${id}`
     );
@@ -295,7 +333,29 @@ function VehicleDetail({
         "maintenance.vehicles.manage",
         "maintenance.vehicles.manage-all-companies",
     ].every(permission => user.permissions.includes(permission));
-
+    if (showPlans && vehicle?.asset && canViewPlans) {
+        return (
+            <VehicleServicePlans
+                profileId={vehicle.id}
+                assetName={vehicle.asset.asset_name}
+                assetType={vehicle.asset.asset_type}
+                meterMode={vehicle.meter_mode}
+                isActive={vehicle.asset.is_active}
+                onClose={() => setShowPlans(false)}
+            />
+        );
+    }
+    if (showMeters && vehicle?.asset && canViewMeters) {
+        return (
+            <VehicleMeters
+                profileId={vehicle.id}
+                assetName={vehicle.asset.asset_name}
+                meterMode={vehicle.meter_mode}
+                isActive={vehicle.asset.is_active}
+                onClose={() => setShowMeters(false)}
+            />
+        );
+    }
     if (editing && vehicle?.asset && canManage) {
         return (
             <VehicleProfileForm
@@ -308,7 +368,7 @@ function VehicleDetail({
     }
 
     return (
-        <Modal title="Rincian Kendaraan" onClose={onClose}>
+        <Modal className="maintenance-modal" title="Rincian Kendaraan" onClose={onClose}>
             <div className="po-form-body">
                 {result.loading && <p>Memuat rincian...</p>}
                 {result.error && <p className="form-error">{result.error}</p>}
@@ -340,6 +400,23 @@ function VehicleDetail({
                     <div className="modal-actions">
                         <Button onClick={() => setEditing(true)}>
                             Edit Profil
+                        </Button>
+                    </div>
+                )}
+                {vehicle?.asset && canViewPlans && (
+                    <div className="modal-actions">
+                        <Button variant="secondary" onClick={() => setShowPlans(true)}>
+                            Rencana Servis
+                        </Button>
+                    </div>
+                )}
+                {vehicle && canViewMeters && (
+                    <div className="modal-actions">
+                        <Button
+                            variant="secondary"
+                            onClick={() => setShowMeters(true)}
+                        >
+                            KM & Hourmeter
                         </Button>
                     </div>
                 )}
@@ -440,7 +517,7 @@ export function VehicleProfileForm({
     }
 
     return (
-        <Modal
+        <Modal className="maintenance-modal"
             title={vehicle ? "Edit Profil Kendaraan" : "Buat Profil Kendaraan"}
             description={`${asset.asset_code} — ${asset.asset_name}`}
             onClose={() => {
@@ -525,6 +602,139 @@ export function VehicleProfileForm({
                     </Button>
                 </div>
             </form>
+        </Modal>
+    );
+}
+
+function VehicleAssetPicker({
+    company,
+    onClose,
+    onSaved,
+}: {
+    company: string;
+    onClose: () => void;
+    onSaved: () => void;
+}) {
+    const [type, setType] = useState("vehicle");
+    const [input, setInput] = useState("");
+    const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
+    const [selected, setSelected] = useState<VehicleAsset | null>(null);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setSearch(input.trim());
+            setPage(1);
+        }, 300);
+        return () => window.clearTimeout(timer);
+    }, [input]);
+
+    const params = new URLSearchParams({
+        asset_type: type,
+        is_active: "1",
+        without_vehicle_profile: "1",
+        page: String(page),
+        per_page: "15",
+    });
+
+    if (company !== "all") params.set("company_id", company);
+    if (search) params.set("search", search);
+
+    const result = useApiData<VehicleAsset[]>(`maintenance/assets?${params}`);
+    const rows = !result.loading && !result.error ? result.data ?? [] : [];
+    const lastPage = result.lastPage ?? 1;
+
+    if (selected) {
+        return (
+            <VehicleProfileForm
+                asset={selected}
+                onClose={() => setSelected(null)}
+                onSaved={onSaved}
+            />
+        );
+    }
+
+    return (
+        <Modal className="maintenance-modal maintenance-modal-wide"
+            title="Tambah Kendaraan"
+            description="Pilih aset aktif yang belum memiliki profil kendaraan."
+            onClose={onClose}
+        >
+            <div className="po-form-body maintenance-assets">
+                <label className="ma-field">
+                    Jenis Aset
+                    <select value={type} onChange={event => {
+                        setType(event.target.value);
+                        setPage(1);
+                    }}>
+                        <option value="vehicle">Kendaraan</option>
+                        <option value="heavy_equipment">Alat Berat</option>
+                    </select>
+                </label>
+
+                <label className="ma-field">
+                    Cari Aset
+                    <input type="search" maxLength={100}
+                        placeholder="Nama atau kode aset..."
+                        value={input}
+                        onChange={event => setInput(event.target.value)}
+                    />
+                </label>
+
+                {result.loading && <p className="loading-state">Memuat aset...</p>}
+                {result.error && <p className="form-error" role="alert">{result.error}</p>}
+
+                {!result.loading && !result.error && (
+                    <div className="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Kode Aset</th>
+                                    <th>Nama Aset</th>
+                                    <th>PT Pemilik</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map(asset => (
+                                    <tr key={asset.id}>
+                                        <td>{asset.asset_code}</td>
+                                        <td>{asset.asset_name}</td>
+                                        <td>{asset.company?.name ?? "—"}</td>
+                                        <td>
+                                            <Button variant="secondary" onClick={() => setSelected(asset)}>
+                                                Pilih
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {!rows.length && (
+                                    <tr>
+                                        <td colSpan={4} className="ma-empty">
+                                            Tidak ada aset kendaraan yang tersedia.
+                                            Periksa Manajemen Aset terlebih dahulu.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+
+                <div className="ma-pagination">
+                    <Button variant="secondary"
+                        disabled={page <= 1 || result.loading}
+                        onClick={() => setPage(value => value - 1)}>
+                        Sebelumnya
+                    </Button>
+                    <span>{page} / {lastPage}</span>
+                    <Button variant="secondary"
+                        disabled={page >= lastPage || result.loading || !!result.error}
+                        onClick={() => setPage(value => value + 1)}>
+                        Berikutnya
+                    </Button>
+                </div>
+            </div>
         </Modal>
     );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
@@ -104,6 +104,15 @@ function AssetList() {
     const [perPage, setPerPage] = useState(15);
     const [selected, setSelected] = useState<number | null>(null);
 
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setSearch(searchInput.trim());
+            setPage(1);
+            setSelected(null);
+        }, 300);
+        return () => window.clearTimeout(timer);
+    }, [searchInput]);
+
     const lookup = useApiData<MaintenanceCompany[]>(
         "maintenance/ga-dashboard/companies",
         revision,
@@ -166,7 +175,7 @@ function AssetList() {
     }
 
     return (
-        <div className="ga-dashboard maintenance-assets">
+        <div className="ga-dashboard maintenance-assets ma-list-page">
             <div className="page-heading">
                 <div>
                     <div className="eyebrow">
@@ -203,14 +212,7 @@ function AssetList() {
                 </div>
             </div>
 
-            <form
-                className="panel ga-filters"
-                onSubmit={event => {
-                    event.preventDefault();
-                    resetPage();
-                    setSearch(searchInput.trim());
-                }}
-            >
+            <div className="panel ga-filters ma-three-filters">
                 <label>
                     PT pemilik
 
@@ -262,13 +264,7 @@ function AssetList() {
                     />
                 </label>
 
-                <div className="ma-search-action">
-                    <Button type="submit" disabled={!validCompany}>
-                        <Icon name="search" size={16} />
-                        Cari
-                    </Button>
-                </div>
-            </form>
+            </div>
 
             {lookup.loading && (
                 <p className="loading-state" role="status">
@@ -519,7 +515,7 @@ function AssetDetail({
     }
 
     return (
-        <Modal title="Rincian Aset" onClose={onClose}>
+        <Modal className="maintenance-modal" title="Rincian Aset" onClose={onClose}>
             <div className="po-form-body">
                 {result.loading && (
                     <p className="loading-state">Memuat rincian...</p>
