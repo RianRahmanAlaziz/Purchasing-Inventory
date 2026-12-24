@@ -19,8 +19,8 @@ function subscribe(update: () => void) {
   return () => window.removeEventListener("storage", update);
 }
 
-export function DashboardShell({ user, apps, children }: {
-  user: ApiUser; apps: WorkspaceApp[] | null; children: React.ReactNode;
+export function DashboardShell({ user, apps, copyrightYear, children }: {
+  user: ApiUser; apps: WorkspaceApp[] | null; copyrightYear: number; children: React.ReactNode;
 }) {
   const path = usePathname();
   // Next retains this layout during client navigation, even on pages without their own API calls.
@@ -64,7 +64,7 @@ export function DashboardShell({ user, apps, children }: {
     <div className="main-shell">
       <TopNav menuOpen={open} onMenu={() => setOpen(!open)} app={app} workspace={workspace}/>
       <main className="page-content">{denied ? <p role="alert">Anda tidak memiliki akses ke halaman ini.</p> : children}</main>
-      <footer className="page-footer">{app?.key === "purchasing" ? <>© {new Date().getFullYear()} RIS Purchasing<span>v1.0.0</span></> : brand.footer}</footer>
+      <footer className="page-footer">{app?.key === "purchasing" ? <>© {copyrightYear} RIS Purchasing<span>v1.0.0</span></> : brand.footer}</footer>
     </div>
   </div>;
   return <Session value={user}><Catalog value={apps}>

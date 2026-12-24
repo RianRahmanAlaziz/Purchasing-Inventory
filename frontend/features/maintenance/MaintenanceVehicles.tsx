@@ -9,9 +9,12 @@ import { canAccessModule } from "@/features/dashboard/constants/navigation";
 import { VehicleMeters } from "./VehicleMeters";
 import { VehicleServicePlans, planViewPermissions } from "./VehicleServicePlans";
 import { api } from "@/lib/api";
+import { OpeningAssetRegistration } from "./OpeningAssetActions";
+import { canContinueVehicleProfile, openingAccess } from "./opening-asset-data";
 import type { MaintenanceCompany } from "./dashboard-data";
 import { Icon } from "@/components/ui/Icon";
 import "./maintenance.css";
+import "./opening-asset.css";
 
 type VehicleAsset = {
     id: number;
@@ -277,6 +280,7 @@ function VehicleList() {
             {creating && valid && canCreate && (
                 <VehicleAssetPicker
                     company={company}
+                    companies={companies}
                     onClose={() => setCreating(false)}
                     onSaved={() => {
                         setCreating(false);
@@ -608,14 +612,23 @@ export function VehicleProfileForm({
 
 function VehicleAssetPicker({
     company,
+    companies,
     onClose,
     onSaved,
 }: {
     company: string;
+    companies: MaintenanceCompany[];
     onClose: () => void;
     onSaved: () => void;
 }) {
-    const [type, setType] = useState("vehicle");
+    const user = useSession();
+    const canRegister = openingAccess(user).register;
+    const scopedCompanies = companies.filter(item => company === "all" || String(item.id) === company);
+    const [opening, setOpening] = useState(false);
+    const [registeredId, setRegisteredId] = useState<number | null>(null);
+    const [notice, setNotice] = useState("");
+    const [revision, setRevision] = useState(0);
+    const [type, setType] = useState<"vehicle" | "heavy_equipment">("vehicle");
     const [input, setInput] = useState("");
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
@@ -640,9 +653,47 @@ function VehicleAssetPicker({
     if (company !== "all") params.set("company_id", company);
     if (search) params.set("search", search);
 
-    const result = useApiData<VehicleAsset[]>(`maintenance/assets?${params}`);
+    const result = useApiData<VehicleAsset[]>(opening || registeredId !== null || selected ? null : `maintenance/assets?${params}`, revision);
     const rows = !result.loading && !result.error ? result.data ?? [] : [];
     const lastPage = result.lastPage ?? 1;
+
+    function returnToPicker() {
+        setOpening(false);
+        setRegisteredId(null);
+        setSelected(null);
+        setInput("");
+        setSearch("");
+        setPage(1);
+        setRevision(value => value + 1);
+    }
+
+    if (opening && canRegister) {
+        return <OpeningAssetRegistration
+            companies={scopedCompanies}
+            initialCompany={company}
+            vehicleType={type}
+            onClose={() => setOpening(false)}
+            onSaved={(message, assetId) => {
+                setNotice(message + " Lanjutkan pembuatan profil kendaraan.");
+                setOpening(false);
+                setInput("");
+                setSearch("");
+                setPage(1);
+                setRevision(value => value + 1);
+                if (assetId !== undefined) setRegisteredId(assetId);
+            }}
+        />;
+    }
+
+    if (registeredId !== null) {
+        return <RegisteredVehicleProfile
+            id={registeredId}
+            type={type}
+            companies={scopedCompanies}
+            onClose={returnToPicker}
+            onSaved={onSaved}
+        />;
+    }
 
     if (selected) {
         return (
@@ -664,8 +715,9 @@ function VehicleAssetPicker({
                 <label className="ma-field">
                     Jenis Aset
                     <select value={type} onChange={event => {
-                        setType(event.target.value);
+                        setType(event.target.value as "vehicle" | "heavy_equipment");
                         setPage(1);
+                        setNotice("");
                     }}>
                         <option value="vehicle">Kendaraan</option>
                         <option value="heavy_equipment">Alat Berat</option>
@@ -680,6 +732,17 @@ function VehicleAssetPicker({
                         onChange={event => setInput(event.target.value)}
                     />
                 </label>
+
+                {notice && <p role="status">{notice}</p>}
+
+                {canRegister && scopedCompanies.length > 0 && (
+                    <div className="ga-actions">
+                        <Button onClick={() => setOpening(true)}>
+                            <Icon name="plus" size={16} />
+                            Registrasi Aset Existing
+                        </Button>
+                    </div>
+                )}
 
                 {result.loading && <p className="loading-state">Memuat aset...</p>}
                 {result.error && <p className="form-error" role="alert">{result.error}</p>}
@@ -711,8 +774,8 @@ function VehicleAssetPicker({
                                 {!rows.length && (
                                     <tr>
                                         <td colSpan={4} className="ma-empty">
-                                            Tidak ada aset kendaraan yang tersedia.
-                                            Periksa Manajemen Aset terlebih dahulu.
+                                            Tidak ada aset kendaraan tanpa profil yang tersedia.
+                                            {canRegister ? " Gunakan Registrasi Aset Existing jika kendaraan belum terdaftar." : " Hubungi pengelola aset untuk registrasi."}
                                         </td>
                                     </tr>
                                 )}
@@ -733,6 +796,41 @@ function VehicleAssetPicker({
                         onClick={() => setPage(value => value + 1)}>
                         Berikutnya
                     </Button>
+                </div>
+            </div>
+        </Modal>
+    );
+}
+
+
+function RegisteredVehicleProfile({
+    id, type, companies, onClose, onSaved,
+}: {
+    id: number;
+    type: "vehicle" | "heavy_equipment";
+    companies: MaintenanceCompany[];
+    onClose: () => void;
+    onSaved: () => void;
+}) {
+    const [revision, setRevision] = useState(0);
+    const result = useApiData<VehicleAsset>(`maintenance/assets/${id}`, revision);
+    const asset = !result.loading && !result.error ? result.data : null;
+    const allowed = canContinueVehicleProfile(asset, id, type, companies);
+
+    if (asset && allowed) {
+        return <VehicleProfileForm asset={asset} onClose={onClose} onSaved={onSaved} />;
+    }
+
+    return (
+        <Modal className="maintenance-modal" title="Lanjutkan Profil Kendaraan"
+            description="Aset telah tersimpan. Anda dapat kembali ke daftar kandidat tanpa mendaftarkan aset ulang."
+            onClose={onClose}>
+            <div className="po-form-body ma-form">
+                {result.loading ? <p className="loading-state" role="status">Memuat data aset...</p> :
+                    <p className="form-error" role="alert">{result.error || "Aset tidak aktif, berbeda jenis, atau tidak berada dalam cakupan PT."}</p>}
+                <div className="modal-actions">
+                    <Button variant="secondary" onClick={onClose}>Kembali ke Daftar Aset</Button>
+                    <Button disabled={result.loading} onClick={() => setRevision(value => value + 1)}>Coba Lagi</Button>
                 </div>
             </div>
         </Modal>

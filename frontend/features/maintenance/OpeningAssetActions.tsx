@@ -6,17 +6,23 @@ import { Modal } from "@/components/ui/Modal";
 import { api } from "@/lib/api";
 import { useApiData } from "@/features/modules/hooks/useApiData";
 import type { MaintenanceCompany } from "./dashboard-data";
-import { canCommitPreview, importBody, openingPayload, openingTypes, workbookFileError, type Candidate, type OpeningFields, type Preview } from "./opening-asset-data";
+import { canCommitPreview, importBody, openingPayload, openingTypes, registeredAssetId, workbookFileError, type Candidate, type OpeningFields, type Preview } from "./opening-asset-data";
 import { downloadOpeningWorkbook } from "./opening-asset-download";
 
-type Props = { companies: MaintenanceCompany[]; initialCompany: string; onClose: () => void; onSaved: (message: string) => void };
+type Props = {
+  companies: MaintenanceCompany[];
+  initialCompany: string;
+  onClose: () => void;
+  onSaved: (message: string, assetId?: number) => void;
+  vehicleType?: "vehicle" | "heavy_equipment";
+};
 const errorMessage = (cause: unknown) => cause instanceof Error ? cause.message : "Permintaan gagal. Silakan coba kembali.";
 
-export function OpeningAssetRegistration({ companies, initialCompany, onClose, onSaved }: Props) {
+export function OpeningAssetRegistration({ companies, initialCompany, onClose, onSaved, vehicleType }: Props) {
   const [method, setMethod] = useState<"manual" | "inventory">("manual");
   const [fields, setFields] = useState<OpeningFields>({
     companyId: companies.some(c => String(c.id) === initialCompany) ? initialCompany : companies.length === 1 ? String(companies[0].id) : "",
-    name: "", assetType: "", reference: "", serial: "", location: "", notes: "", acquiredOn: "", reason: "",
+    name: "", assetType: vehicleType ?? "", reference: "", serial: "", location: "", notes: "", acquiredOn: "", reason: "",
   });
   const [candidate, setCandidate] = useState<Candidate | null>(null);
   const [searchInput, setSearchInput] = useState("");
@@ -38,7 +44,9 @@ export function OpeningAssetRegistration({ companies, initialCompany, onClose, o
   const result = useApiData<Candidate[]>(method === "inventory" && !candidate ? "maintenance/opening-asset-candidates?" + params : null);
   const rows = !result.loading && !result.error ? result.data ?? [] : [];
   const payload = openingPayload(method, fields, candidate);
-  const allowed = !!payload && companies.some(c => c.id === payload.company_id);
+  const allowed = !!payload && companies.some(c => c.id === payload.company_id)
+    && (!vehicleType || payload.asset_type === vehicleType);
+  const availableTypes = Object.entries(openingTypes).filter(([value]) => !vehicleType || value === vehicleType);
   function change<K extends keyof OpeningFields>(key: K, value: OpeningFields[K]) {
     setFields(current => ({ ...current, [key]: value }));
   }
@@ -53,13 +61,13 @@ export function OpeningAssetRegistration({ companies, initialCompany, onClose, o
     try {
       const signature = JSON.stringify(payload);
       if (submission.current?.signature !== signature) submission.current = { signature, key: crypto.randomUUID() };
-      await api("maintenance/asset-registrations/opening", { method: "POST", body: { ...payload, idempotency_key: submission.current.key } });
-      onSaved("Aset existing berhasil diregistrasi.");
+      const { data } = await api<{ id: number }>("maintenance/asset-registrations/opening", { method: "POST", body: { ...payload, idempotency_key: submission.current.key } });
+      onSaved("Aset existing berhasil diregistrasi.", registeredAssetId(data));
     } catch (cause) { setError(errorMessage(cause)); }
     finally { saving.current = false; setBusy(false); }
   }
   return (
-    <Modal className="maintenance-modal maintenance-modal-wide" title="Registrasi Aset Existing"
+    <Modal className="maintenance-modal maintenance-modal-wide ma-opening-registration" title="Registrasi Aset Existing"
       description="Daftarkan aset yang sudah dimiliki perusahaan tanpa membuat PO, GRN, atau mutasi stok baru."
       onClose={() => { if (!saving.current) onClose(); }}>
       <form className="po-form-body ma-form" onSubmit={event => { event.preventDefault(); void save(); }}>
@@ -112,9 +120,9 @@ export function OpeningAssetRegistration({ companies, initialCompany, onClose, o
               <input required minLength={2} maxLength={200} disabled={busy} value={fields.name} onChange={event => change("name", event.target.value)} />
             </label>
             <label className="ma-field">Jenis aset
-              <select required disabled={busy} value={fields.assetType} onChange={event => change("assetType", event.target.value)}>
+              <select required disabled={busy || !!vehicleType} value={fields.assetType} onChange={event => change("assetType", event.target.value)}>
                 <option value="">Pilih jenis aset</option>
-                {Object.entries(openingTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {availableTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
             {method === "manual" && <>
@@ -142,7 +150,7 @@ export function OpeningAssetRegistration({ companies, initialCompany, onClose, o
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="modal-actions">
             <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Batal</Button>
-            <Button type="submit" disabled={busy || !allowed}>{busy ? "Menyimpan..." : "Registrasikan Aset"}</Button>
+            <Button type="submit" disabled={busy || !allowed}>{busy ? "Menyimpan..." : vehicleType ? "Simpan & Lanjut Profil" : "Registrasikan Aset"}</Button>
           </div>
         </>}
       </form>

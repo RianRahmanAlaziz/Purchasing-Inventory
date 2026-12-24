@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { cacheLife } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/layouts/DashboardShell";
@@ -10,6 +11,12 @@ import { appList } from "@/features/workspace/catalog";
 import { Maintenance } from "@/features/workspace/Maintenance";
 import { maintenanceDelay } from "@/lib/availability";
 import { brand } from "@/lib/brand";
+
+async function getCurrentYear() {
+  "use cache";
+  cacheLife("days");
+  return new Date().getFullYear();
+}
 
 async function Workspace({ children }: { children: React.ReactNode }) {
   const token = (await cookies()).get(sessionCookie)?.value;
@@ -30,7 +37,8 @@ async function Workspace({ children }: { children: React.ReactNode }) {
   if (catalog?.status === 401) redirect("/login");
   const entries = catalog?.ok ? (await catalog.json().catch(() => null))?.data : null;
   const apps = Array.isArray(entries) ? appList(entries, visibleNavigation(user)) : null;
-  return <DashboardShell user={user} apps={apps}>{children}</DashboardShell>;
+  const copyrightYear = await getCurrentYear();
+  return <DashboardShell user={user} apps={apps} copyrightYear={copyrightYear}>{children}</DashboardShell>;
 }
 
 export default function CmsLayout({ children }: { children: React.ReactNode }) {

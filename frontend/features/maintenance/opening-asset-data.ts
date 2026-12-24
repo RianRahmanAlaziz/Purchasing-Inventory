@@ -71,3 +71,19 @@ export function importBody(file: File, preview: Preview, key: string) {
   body.set("idempotency_key", key);
   return body;
 }
+
+export function registeredAssetId(data: unknown): number | undefined {
+  if (!data || typeof data !== "object" || !("id" in data)) return undefined;
+  const id = data.id;
+  return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
+export function canContinueVehicleProfile(
+  asset: { id: number; is_active: boolean; asset_type: string; company?: { id: number } | null } | null,
+  id: number,
+  type: "vehicle" | "heavy_equipment",
+  companies: readonly { id: number }[],
+) {
+  return !!asset && asset.id === id && asset.is_active === true && asset.asset_type === type
+    && companies.some(company => company.id === asset.company?.id);
+}
